@@ -362,9 +362,6 @@ span.anexo-nome { color: var(--espresso); text-decoration: none; }
 /* Calendário: cabeçalho, Semana e Hoje */
 .cal-layout { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
 .cal-principal { min-width: 0; }
-@media (min-width: 900px) {
-  .cal-layout:has(> .fila:not(:empty)) { grid-template-columns: minmax(0, 1fr) 280px; align-items: start; }
-}
 .cal-topo { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
 .cal-topo h2 { flex: 1; min-width: 0; font-size: 17px; text-transform: none; }
 .cal-topo .btn { padding: 7px 12px; }
@@ -389,7 +386,7 @@ span.anexo-nome { color: var(--espresso); text-decoration: none; }
 /* Semana: a grade rola na horizontal no celular, com a coluna das horas fixa */
 .semana-rolagem { overflow-x: auto; margin: 0 -16px; padding: 0 16px 6px; }
 .semana-grade { display: grid; grid-template-columns: 44px repeat(7, minmax(96px, 1fr)); min-width: 720px; border-top: 1px solid var(--linha); }
-/* No computador a semana inteira cabe ao lado da fila, até o domingo. */
+/* No computador a semana inteira cabe na largura da página, até o domingo. */
 @media (min-width: 900px) {
   body:has(#tela-semana:not([hidden])) main { max-width: 1240px; }
   .semana-grade { min-width: 0; grid-template-columns: 44px repeat(7, minmax(72px, 1fr)); }
@@ -454,31 +451,7 @@ span.anexo-nome { color: var(--espresso); text-decoration: none; }
 .resultado-trecho { font-size: 14px; overflow-wrap: anywhere; }
 .resultado mark { background: var(--latte); color: var(--espresso); font-weight: 600; border-radius: 3px; padding: 0 2px; }
 
-/* Fila "Para encaixar" */
-.fila { background: var(--espuma); border-radius: var(--raio); padding: 12px; min-width: 0; }
-.fila h3 { color: var(--texto-suave); margin-bottom: 8px; }
-.fila-lista { display: grid; gap: 6px; }
-.fila-item { background: var(--creme); border-left: 4px solid var(--cor-fila, var(--linha)); border-radius: 10px; padding: 8px 10px; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; min-width: 0; }
-.fila-item:focus-visible { outline: 2px solid var(--caramelo); }
-.fila-item.selecionado { background: var(--latte); outline: 2px solid var(--espresso); outline-offset: -1px; }
-.fila-item.arrastando { opacity: .35; }
-.fila-topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-.fila-card { font-weight: 600; overflow-wrap: anywhere; }
-.fila-sub { font-size: 12px; color: var(--texto-suave); overflow-wrap: anywhere; }
-.fila-etiqueta { flex: none; background: var(--nao-feito); color: var(--espuma); font-size: 11px; font-weight: 600; border-radius: 999px; padding: 1px 8px; }
-.fila-fantasma { position: fixed; z-index: 90; pointer-events: none; opacity: .92; box-shadow: 0 8px 20px rgba(var(--sombra-rgb), .3); }
-@media (min-width: 900px) {
-  .fila { position: sticky; top: 108px; max-height: calc(100vh - 128px); overflow-y: auto; }
-}
 
-/* Faixa "Escolha um horário" (fica por cima das abas até escolher ou cancelar) */
-.escolha-faixa { display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: var(--barra); color: var(--barra-texto); padding: 10px 14px; box-shadow: 0 -4px 14px rgba(var(--sombra-rgb), .25); }
-body:has(#tela-semana:not([hidden])) .escolha-faixa:not([hidden]), body:has(#tela-hoje:not([hidden])) .escolha-faixa:not([hidden]) { display: block; }
-.escolha-linha { display: flex; align-items: center; justify-content: space-between; gap: 10px; max-width: 980px; margin: 0 auto; }
-.escolha-texto { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
-.escolha-faixa .btn { color: var(--espresso); background: var(--espuma); }
-.escolha-faixa .erro { color: var(--barra-suave); font-weight: 600; margin: 4px auto 0; max-width: 980px; min-height: 0; }
-body.escolhendo-horario .faixa .livre, body.escolhendo-horario .linha-do-tempo .livre { border-color: var(--caramelo); background: rgba(var(--caramelo-rgb), .16); }
 
 /* Cumprido e não feito */
 .bloco-area-estado { display: grid; gap: 8px; }
@@ -625,6 +598,12 @@ body.escolhendo-horario .faixa .livre, body.escolhendo-horario .linha-do-tempo .
 .modelos-lista { display: grid; gap: 6px; }
 .modelo-item { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--linha); padding-top: 8px; }
 .modelo-info { flex: 1; display: grid; }
+.modelo-dia-form { display: grid; gap: 8px; }
+.modelo-dia-form select, .modelo-dia-form input { width: 100%; background: var(--espuma); border: 1px solid var(--borda-campo); border-radius: 10px; padding: 10px 12px; }
+.modelo-dia-form select:focus, .modelo-dia-form input:focus { outline: 2px solid var(--caramelo); outline-offset: 0; }
+.modelo-dia-form #modelo-dia-salvar { justify-self: end; }
+.modelo-data { flex: none; background: var(--espuma); border: 1px solid var(--borda-campo); border-radius: 10px; padding: 6px 8px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.modelo-data:focus { outline: 2px solid var(--caramelo); outline-offset: 0; }
 .modelo-contagem { font-weight: 600; }
 #modelo-nome { flex: 1; min-width: 0; background: var(--espuma); border: 1px solid var(--borda-campo); border-radius: 10px; padding: 9px 12px; }
 

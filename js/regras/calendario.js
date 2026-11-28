@@ -132,6 +132,17 @@ export function inicioMaisUmaHora(ini, blocosDoDia, fim) {
   return end > ini ? { start_min: ini, end_min: end } : null;
 }
 
+// Uma hora a partir de `ini`, sem entrar em bloco já marcado nem passar do fim do período.
+export function umaHoraLivre(ini, blocosDoDia, fim) {
+  // Blocos colados: repete até sair de todos (cada volta avança, então termina).
+  let start = ini;
+  for (let dentro = blocosDoDia.find((b) => b.start_min <= start && b.end_min > start); dentro;
+    dentro = blocosDoDia.find((b) => b.start_min <= start && b.end_min > start)) start = dentro.end_min;
+  const proximo = blocosDoDia.filter((b) => b.start_min > start).reduce((m, b) => Math.min(m, b.start_min), Infinity);
+  const end = Math.min(start + 60, proximo, fim, 1440);
+  return end > start ? { start_min: start, end_min: end } : null;
+}
+
 export function ajustarAFatia(min, fatia) {
   return Math.min(1440, Math.max(0, Math.round(min / fatia) * fatia));
 }

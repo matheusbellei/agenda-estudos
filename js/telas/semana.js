@@ -2,10 +2,8 @@
 import { abrirModelos } from './modelos.js';
 import { registrarTela, irPara } from './casca.js';
 import { criar, elementoBloco, abrirBloco, ligarCabecaECorpo, idDoBloco } from './bloco.js';
-import { mostrarDia } from './hoje.js';
 import { diasDaSemana, somaDias, isoDe, horaTexto, rotuloSemana, DIAS_CURTOS, inicioDaSemana } from '../regras/datas.js';
-import { blocosDoPeriodo, faixasDaSemana, limitesDoDia, horariosLivres, posicionar, inicioMaisUmaHora, trechoLivreNoMinuto } from '../regras/calendario.js';
-import { montarFila, selecaoAtual, agendarSelecionada, agendarEntrada, umaHoraLivre, avisarSelecao } from './fila.js';
+import { blocosDoPeriodo, faixasDaSemana, limitesDoDia, horariosLivres, posicionar, trechoLivreNoMinuto } from '../regras/calendario.js';
 
 // Altura de cada faixa da grade: os blocos são desenhados numa camada por cima, proporcionais à duração.
 const ALTURA_FAIXA = 72;
@@ -38,12 +36,8 @@ export function iniciarSemana({ estado }) {
   const topo = criar('div', { class: 'cal-topo' }, ant, titulo, hoje, prox, modelos);
 
   const grade = criar('div', { class: 'semana-grade', id: 'sem-grade' });
-  const fila = criar('aside', { id: 'fila-semana', class: 'fila' });
   secao.replaceChildren(criar('div', { class: 'cal-layout' },
-    criar('div', { class: 'cal-principal' }, topo, criar('div', { class: 'semana-rolagem' }, grade)), fila));
-
-  // Faixa -> { date, slot }: a hora que um toque ou um arrasto de item da fila cria ali.
-  const alvos = new WeakMap();
+    criar('div', { class: 'cal-principal' }, topo, criar('div', { class: 'semana-rolagem' }, grade))));
 
   // Camada de blocos de cada dia -> o que é preciso para achar a hora de um ponto tocado no corpo de um bloco.
   const infoDoDia = new WeakMap();
@@ -57,17 +51,6 @@ export function iniciarSemana({ estado }) {
     const min = Math.max(d.inicio, piso, Math.floor(bruto / d.fatia) * d.fatia);
     const hora = inicioMaisUmaHora(min, d.doDia, d.fim);
     return hora && { date: d.date, ...hora };
-  }
-
-  function soltarNaFaixa(entrada, x, y) {
-    const sob = document.elementFromPoint(x, y);
-    if (sob?.closest('.bloco')) {
-      const alvo = horaNoPonto(sob.closest('.dia-blocos'), y, Number(sob.closest('.bloco').dataset.inicio) || 0);
-      if (alvo) agendarEntrada(estado, entrada, alvo);
-      return;
-    }
-    const alvo = sob ? alvos.get(sob.closest('.faixa')) : null;
-    if (alvo?.slot) agendarEntrada(estado, entrada, { date: alvo.date, ...alvo.slot });
   }
 
   function desenhar() {
@@ -89,30 +72,24 @@ export function iniciarSemana({ estado }) {
       celulas.push(criar('div', { class: 'hora', style: `grid-column:1;grid-row:${i + 2}`, texto: horaTexto(f.start_min) }));
     });
     dias.forEach((iso, c) => {
-      const nome = criar('button', { type: 'button', class: 'dia-nome', style: `grid-column:${c + 2};grid-row:1`, 'aria-label': `Abrir ${iso.slice(8)}/${iso.slice(5, 7)} em Hoje` },
+      const nome = criar('div', { class: 'dia-nome', style: `grid-column:${c + 2};grid-row:1` },
         criar('span', { texto: DIAS_CURTOS[c] }), criar('b', { texto: String(Number(iso.slice(8))) }));
-      nome.addEventListener('click', () => mostrarDia(iso));
       const coluna = criar('div', { class: `dia${iso === hojeIso ? ' hoje' : ''}`, 'data-data': iso }, nome);
       const doDia = todos.filter((b) => b.date === iso);
       porDia[c].forEach((f, i) => {
         const faixa = criar('div', { class: 'faixa', 'data-inicio': String(f.start_min), style: `grid-column:${c + 2};grid-row:${i + 2}` });
-        // Com um item da fila escolhido, a hora começa no início do trecho livre da faixa.
         const livres = horariosLivres(f.blocos, f.start_min, f.end_min);
-        const slot = livres.length ? umaHoraLivre(livres[0].start_min, doDia, fim) : null;
-        alvos.set(faixa, { date: iso, slot });
         // Trecho livre só aparece com ao menos metade da faixa: tocar nele cria ou agenda ali.
         livres.filter((l) => l.end_min - l.start_min >= (f.end_min - f.start_min) / 2).forEach((l) => {
           const livre = criar('div', { class: 'livre', 'data-inicio': String(l.start_min), texto: 'Livre',
             style: `top:calc(${px(l.start_min - f.start_min)} + 3px);height:calc(${px(l.end_min - l.start_min)} - 6px)` });
           livre.addEventListener('click', (ev) => {
             ev.stopPropagation();
-            if (selecaoAtual()) { agendarSelecionada(estado, { date: iso, ...umaHoraLivre(l.start_min, doDia, fim) }); return; }
             abrirBloco({ novo: true, date: iso, start_min: l.start_min, end_min: l.end_min });
           });
           faixa.append(livre);
         });
         faixa.addEventListener('click', (ev) => {
-          if (selecaoAtual()) { if (slot) agendarSelecionada(estado, { date: iso, ...slot }); else avisarSelecao('Sem espaço livre nesta faixa.'); return; }
           // Vão entre dois blocos (curto demais para ganhar o "Livre"): tocar nele marca um compromisso ali.
           const minuto = f.start_min + (ev.clientY - faixa.getBoundingClientRect().top) / pxPorMin;
           const trecho = trechoLivreNoMinuto(doDia, minuto, inicio, fim);
@@ -139,9 +116,7 @@ export function iniciarSemana({ estado }) {
         ligarCabecaECorpo(el, original, {
           aoCorpo: (e) => {
             const alvo = horaNoPonto(camada, e.clientY, b.start_min);
-            if (!alvo) { if (selecaoAtual()) avisarSelecao('Sem espaço livre neste horário.'); return; }
-            if (selecaoAtual()) agendarSelecionada(estado, alvo);
-            else abrirBloco({ novo: true, ...alvo });
+            if (alvo) abrirBloco({ novo: true, ...alvo });
           },
         });
         camada.append(el);
@@ -150,7 +125,6 @@ export function iniciarSemana({ estado }) {
       celulas.push(coluna);
     });
     grade.replaceChildren(...celulas);
-    montarFila(fila, { estado, hoje: hojeIso, aoSoltar: soltarNaFaixa });
     // Com o dia inteiro na grade, a semana de hoje abre perto da hora atual (só na primeira vez e no botão Hoje).
     if (rolarParaAgora && dias.includes(hojeIso)) {
       rolarParaAgora = false;

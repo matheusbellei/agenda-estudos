@@ -68,32 +68,6 @@ class TestSobreposicao(PlanejarBase):
         self.folha_aberta()
         self.assertEqual(p.input_value('#bloco-titulo'), 'Expediente')
 
-    def test_fila_escolhida_toque_no_corpo_na_semana_agenda_ali(self):
-        self.semear(commitments=[EXP])
-        p = self.page
-        self.item_fila('cA').click()
-        x, y = self.ponto_no_corpo(self.bloco_sel(V_EXP), f'.dia[data-data="{SEG}"] .faixa[data-inicio="720"]')
-        p.mouse.click(x, y)
-        p.wait_for_function("window.__memdb.blocks.length === 1")
-        b = self.db()['blocks'][0]
-        self.assertEqual((b['kind'], b['date'], b['start_min'], b['end_min'], b['title']), ('study', SEG, 720, 780, 'A'))
-
-    def test_soltar_item_da_fila_sobre_o_expediente_no_hoje(self):
-        self.semear(commitments=[EXP])
-        p = self.page
-        p.set_viewport_size({'width': 1280, 'height': 800})
-        self.ir_para_hoje()
-        item = self.item_fila('cT', 'hoje').bounding_box()
-        x, y = self.ponto_no_corpo(f'.linha-do-tempo .bloco[data-bloco="{V_EXP}"]', '.fatia[data-inicio="720"]')
-        x0, y0 = item['x'] + item['width'] / 2, item['y'] + item['height'] / 2
-        p.mouse.move(x0, y0); p.mouse.down()
-        p.mouse.move(x0 - 40, y0 + 10, steps=4)
-        p.mouse.move(x, y, steps=8)
-        p.mouse.up()
-        p.wait_for_function("window.__memdb.blocks.length === 1")
-        b = self.db()['blocks'][0]
-        self.assertEqual((b['kind'], b['date'], b['start_min'], b['end_min']), ('study', SEG, 720, 780))
-
     def test_formulario_nao_avisa_sobreposicao(self):
         self.semear(commitments=[EXP])
         p = self.page

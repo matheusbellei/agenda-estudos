@@ -54,7 +54,6 @@ class TestSemana(CalendarioBase):
         for dia in ('2026-11-16', '2026-11-22'):
             self.assertEqual(p.locator(f'.dia[data-data="{dia}"] .faixa').count(), 12)  # dia inteiro em faixas de 2h
             self.assertEqual(p.locator(f'.dia[data-data="{dia}"] .faixa .livre').count(), 12)
-        self.assertEqual(p.locator('#fila-semana').count(), 1)
 
     def test_navegar_entre_semanas(self):
         self.login(); p = self.page
@@ -289,12 +288,31 @@ class TestSemana(CalendarioBase):
         self.assertEqual((b['kind'], b['title'], b['card_id']), ('study', 'Francês avançado', self.db()['cards'][0]['id']))
         self.assertEqual(p.locator(f'.dia[data-data="{TER}"] .bloco:has-text("Francês avançado")').count(), 1)
 
-    def test_nome_do_dia_abre_o_dia_em_hoje(self):
+    def test_nome_do_dia_nao_abre_o_dia(self):
         self.login(); p = self.page
         p.click('.dia-nome:has-text("Qua")')
-        p.wait_for_selector('#tela-hoje', state='visible')
-        self.assertIn('18 de novembro', p.inner_text('#dia-titulo'))
-        self.assertEqual(p.locator('#tela-semana').is_visible(), False)
+        self.assertTrue(p.is_visible('#tela-semana'))
+        self.assertEqual(p.locator('#tela-hoje').is_visible(), False)
+
+    def test_este_e_os_proximos_atualiza_o_dia_que_ja_tinha_bloco(self):
+        self.login(); p = self.page
+        self.criar_repetido()
+        # sexta vira bloco gravado (Este dia) e depois é editada com Este e os próximos
+        p.click(f'.dia[data-data="{SEX}"] .bloco .bloco-cabeca')
+        self.folha_aberta()
+        p.fill('#bloco-inicio', '10:00')
+        p.click('#bloco-salvar'); p.click('[data-escopo="dia"]')
+        p.wait_for_function("window.__memdb.blocks.length === 1")
+        p.click(f'.dia[data-data="{SEX}"] .bloco .bloco-cabeca')
+        self.folha_aberta()
+        p.fill('#bloco-titulo', 'Plantão')
+        p.click('#bloco-salvar'); p.click('[data-escopo="proximos"]')
+        p.wait_for_function("window.__memdb.commitments.length === 2")
+        nova = [c for c in self.db()['commitments'] if c['valid_from'] == SEX][0]
+        blocos = self.db()['blocks']
+        self.assertEqual(len(blocos), 1)
+        self.assertEqual((blocos[0]['date'], blocos[0]['title'], blocos[0]['commitment_id']), (SEX, 'Plantão', nova['id']))
+        self.assertIn('Plantão', p.inner_text(f'.dia[data-data="{SEX}"]'))
 
     def test_faixa_de_180_minutos(self):
         self.preparar(settings=[{'week_slot_min': 180}])

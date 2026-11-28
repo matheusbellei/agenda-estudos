@@ -163,19 +163,15 @@ class TestAgenda(UITest):
         self.assertTrue(p.is_visible('#tela-semana'))
         self.assertEqual(p.inner_text('#cabecalho-titulo'), 'Agenda')
 
-    def test_dia_pelo_nome_e_volta_para_a_semana_dele(self):
+    def test_nome_do_dia_na_semana_nao_muda_de_tela(self):
         self.login(); p = self.page
         p.click('#sem-prox')
-        p.click('#sem-grade .dia-nome >> nth=2')  # quarta da semana seguinte
-        p.wait_for_selector('#tela-hoje', state='visible')
-        self.assertIn('ativo', p.get_attribute('#menu [data-tela="agenda"]', 'class'))
-        p.click('#dia-semana')
-        p.wait_for_selector('#tela-semana', state='visible')
+        p.click('#sem-grade .dia-nome >> nth=2')
+        self.assertTrue(p.is_visible('#tela-semana'))
         self.assertIn('23 a 29 de novembro', p.inner_text('#sem-titulo'))
 
     def test_agenda_no_menu_abre_a_semana(self):
         self.login(); p = self.page
-        p.click('#sem-grade .dia-nome >> nth=0'); p.wait_for_selector('#tela-hoje', state='visible')
         self.ir('quadro')
         p.click('#menu-botao'); p.click('#menu [data-tela="agenda"]')
         self.assertTrue(p.is_visible('#tela-semana'))

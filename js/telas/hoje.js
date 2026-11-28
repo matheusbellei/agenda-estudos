@@ -2,10 +2,9 @@
 import { mostrarSemana } from './semana.js';
 import { registrarTela, irPara } from './casca.js';
 import { criar, elementoBloco, abrirBloco, ligarCabecaECorpo, gravarBloco } from './bloco.js';
-import { ajustarAFatia } from '../regras/calendario.js';
+import { ajustarAFatia, umaHoraLivre } from '../regras/calendario.js';
 import { somaDias, isoDe, rotuloDia, horaTexto } from '../regras/datas.js';
 import { blocosDoPeriodo, horariosLivres, limitesDoDia, posicionar, inicioMaisUmaHora } from '../regras/calendario.js';
-import { montarFila, selecaoAtual, agendarSelecionada, agendarEntrada, umaHoraLivre, avisarSelecao } from './fila.js';
 
 const PX_POR_MIN = 1.4;
 // Recuo, por nível, de um bloco em cascata.
@@ -37,17 +36,16 @@ export function iniciarHoje({ estado }) {
     criar('i', { class: 'ti ti-calendar-week', 'aria-hidden': 'true' }), ' Semana');
   semana.addEventListener('click', () => mostrarSemana(diaAtual));
   const topo = criar('div', { class: 'cal-topo' }, ant, titulo, hoje, prox, semana);
-  const fila = criar('aside', { id: 'fila-hoje', class: 'fila' });
   const principal = criar('div', { class: 'cal-principal' }, topo);
   const aviso = criar('div', { class: 'erro', id: 'dia-aviso', role: 'alert' });
   const linha = criar('div', { class: 'linha-do-tempo' });
   principal.append(aviso, linha);
-  secao.replaceChildren(criar('div', { class: 'cal-layout' }, principal, fila));
+  secao.replaceChildren(criar('div', { class: 'cal-layout' }, principal));
 
   let arrastando = false;
   let bloquearClique = false;
 
-  let desenhado = { blocos: [], inicio: 0, fim: 1440, fatia: 30 }; // o que está na tela, para o toque e o arrasto da fila
+  let desenhado = { blocos: [], inicio: 0, fim: 1440, fatia: 30 }; // o que está na tela, para o toque e o arrasto
 
   // Hora nova a partir do ponto `y` na linha do tempo (corpo de um bloco): fatia para baixo e uma hora.
   // `piso`: início do bloco tocado — o novo nunca começa antes dele.
@@ -57,21 +55,10 @@ export function iniciarHoje({ estado }) {
     return inicioMaisUmaHora(min, desenhado.blocos, desenhado.fim);
   }
 
-  // Uma hora a partir da fatia, sem entrar em bloco já marcado. Com item da fila escolhido, agenda direto.
+  // Uma hora a partir da fatia, sem entrar em bloco já marcado.
   function novoNaFatia(ini, blocos, fim) {
     const hora = umaHoraLivre(ini, blocos, fim);
-    if (!hora) { if (selecaoAtual()) avisarSelecao('Sem espaço livre neste horário.'); return; }
-    if (selecaoAtual()) agendarSelecionada(estado, { date: diaAtual, ...hora });
-    else abrirBloco({ novo: true, date: diaAtual, ...hora });
-  }
-
-  function soltarNaFatia(entrada, x, y) {
-    const sob = document.elementFromPoint(x, y);
-    const fatia = sob?.closest('.fatia');
-    const tocado = sob?.closest('.linha-do-tempo .bloco');
-    const hora = tocado ? horaNoPonto(y, Number(tocado.dataset.inicio) || desenhado.inicio)
-      : fatia ? umaHoraLivre(Number(fatia.dataset.inicio), desenhado.blocos, desenhado.fim) : null;
-    if (hora) agendarEntrada(estado, entrada, { date: diaAtual, ...hora });
+    if (hora) abrirBloco({ novo: true, date: diaAtual, ...hora });
   }
 
   async function gravarArrasto(bloco, patch) {
@@ -186,9 +173,7 @@ export function iniciarHoje({ estado }) {
         aoCorpo: (e) => {
           if (bloquearClique) return;
           const hora = horaNoPonto(e.clientY, b.start_min);
-          if (!hora) { if (selecaoAtual()) avisarSelecao('Sem espaço livre neste horário.'); return; }
-          if (selecaoAtual()) agendarSelecionada(estado, { date: diaAtual, ...hora });
-          else abrirBloco({ novo: true, date: diaAtual, ...hora });
+          if (hora) abrirBloco({ novo: true, date: diaAtual, ...hora });
         },
       });
       ligarArrasto(el, b, 'mover', inicio);
@@ -213,7 +198,6 @@ export function iniciarHoje({ estado }) {
       const fatias = [...linha.querySelectorAll('.fatia')].filter((f) => Number(f.dataset.inicio) <= min);
       fatias[fatias.length - 1]?.scrollIntoView({ block: 'start' });
     }
-    montarFila(fila, { estado, hoje: isoDe(agora), aoSoltar: soltarNaFatia });
   }
 
   document.addEventListener('dia-mudou', ({ detail }) => {

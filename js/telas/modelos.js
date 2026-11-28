@@ -7,6 +7,11 @@ import { somaDias, rotuloSemana, DIAS_CURTOS, diaDaSemana } from '../regras/data
 
 const mesmoNome = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const dataCurta = (d) => `${DIAS_CURTOS[diaDaSemana(d) - 1]} ${d.slice(8)}/${d.slice(5, 7)}`;
+// Dia por extenso para o seletor: "Sábado, 28 de novembro".
+const dataLonga = (d) => {
+  const texto = new Date(`${d}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
+};
 const ehDia = (m) => m.tipo === 'dia';
 
 // Fixas só entram se a opção das Configurações estiver ligada; quando ficariam de fora, pergunta em vez de salvar em silêncio.
@@ -27,7 +32,7 @@ export function abrirModelos({ estado, segunda }) {
   const nome = criar('input', { id: 'modelo-nome', type: 'text', maxlength: '60', placeholder: 'Semana de prova', autocomplete: 'off' });
   const salvar = criar('button', { type: 'button', class: 'btn btn-principal', id: 'modelo-salvar', texto: 'Salvar' });
   const diaSel = criar('select', { id: 'modelo-dia-escolha' },
-    ...Array.from({ length: 7 }, (_, i) => { const d = somaDias(segunda, i); const o = criar('option', { value: d }); o.textContent = dataCurta(d); return o; }));
+    ...Array.from({ length: 7 }, (_, i) => { const d = somaDias(segunda, i); const o = criar('option', { value: d }); o.textContent = dataLonga(d); return o; }));
   const nomeDia = criar('input', { id: 'modelo-dia-nome', type: 'text', maxlength: '60', placeholder: 'Dia de prova', autocomplete: 'off' });
   const salvarDia = criar('button', { type: 'button', class: 'btn btn-principal', id: 'modelo-dia-salvar', texto: 'Salvar dia' });
   const erro = criar('div', { class: 'erro', id: 'modelo-erro', role: 'alert' });
@@ -36,7 +41,7 @@ export function abrirModelos({ estado, segunda }) {
     criar('label', { class: 'campo' }, criar('span', { texto: `Salvar ${rotulo} como modelo de semana` }),
       criar('div', { class: 'linha-botoes' }, nome, salvar)),
     criar('label', { class: 'campo' }, criar('span', { texto: 'Ou salvar um dia como modelo de dia' }),
-      criar('div', { class: 'linha-botoes' }, diaSel, nomeDia, salvarDia)),
+      criar('div', { class: 'modelo-dia-form' }, diaSel, nomeDia, salvarDia)),
     erro, criar('h3', { texto: 'Seus modelos' }), lista);
 
   function desenharLista() {

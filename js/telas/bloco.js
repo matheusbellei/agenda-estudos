@@ -503,7 +503,8 @@ export function abrirBloco(arg) {
       executar(async () => {
         const { kind, ...vinculos } = doCard();
         await gravarBloco(estado, arg, { ...v, ...vinculos, ...patchEstado(), commitment_id: null });
-        for (const b of estado.dados.blocks.filter((x) => x.commitment_id === regra.id && x.date >= arg.date)) {
+        // O bloco editado já foi gravado acima: não entra na limpeza dos dias seguintes.
+        for (const b of estado.dados.blocks.filter((x) => x.commitment_id === regra.id && x.date >= arg.date && x.id !== arg.id)) {
           if (b.status === 'planned') await estado.excluir('blocks', b.id);
           else await estado.alterar('blocks', b.id, { commitment_id: null });
         }
@@ -535,7 +536,8 @@ export function abrirBloco(arg) {
         // Este e os próximos: a regra antiga termina na véspera; a nova começa neste dia com a mudança.
         const nova = await estado.criar('commitments', { ...regraNova(), valid_from: arg.date });
         if (mudou) await gravarBloco(estado, arg, { ...v, ...vinculos, ...patch, commitment_id: nova.id });
-        for (const b of estado.dados.blocks.filter((x) => x.commitment_id === regra.id && x.date >= arg.date)) {
+        // O bloco editado já foi gravado com a regra nova: não entra na troca dos dias seguintes.
+        for (const b of estado.dados.blocks.filter((x) => x.commitment_id === regra.id && x.date >= arg.date && x.id !== arg.id)) {
           if (b.status === 'planned') await estado.excluir('blocks', b.id);
           else await estado.alterar('blocks', b.id, { commitment_id: nova.id });
         }
