@@ -392,6 +392,7 @@ create table if not exists public.modelos (
   owner_id      uuid not null default auth.uid() references auth.users(id) on delete cascade,
   nome          text not null check (length(trim(nome)) between 1 and 60),
   blocos        jsonb not null default '[]'::jsonb check (jsonb_typeof(blocos) = 'array'),
+  tipo          text not null default 'semana' check (tipo in ('semana', 'dia')),
   criado_em     timestamptz not null default now(),
   atualizado_em timestamptz not null default now()
 );

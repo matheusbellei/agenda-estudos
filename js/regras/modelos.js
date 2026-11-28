@@ -9,19 +9,23 @@ const CAMPOS = (b) => ({
 
 // Blocos da semana viram itens do modelo. Vínculos que só valem naquela semana (revisão, fixa de card) ficam de fora;
 // as ocorrências dos compromissos fixos só entram se `comFixas`.
-export function itensDoModelo({ blocks, commitments }, segunda, comFixas) {
-  const domingo = somaDias(segunda, 6);
-  return blocosDoPeriodo(commitments, blocks, segunda, domingo)
+export function itensDoModelo({ blocks, commitments }, segunda, comFixas, fim = somaDias(segunda, 6)) {
+  return blocosDoPeriodo(commitments, blocks, segunda, fim)
     .filter((b) => !b.cancelled && (comFixas || !b.commitment_id))
     .sort((a, b) => (a.date === b.date ? a.start_min - b.start_min : a.date.localeCompare(b.date)))
     .map((b) => ({ dia: diaDaSemana(b.date), ...CAMPOS(b), commitment_id: b.commitment_id ?? null }));
 }
 
+// Um dia só: os itens saem com dia 1, para aplicar em qualquer data (a data entra como `segunda`).
+export function itensDoDia(dados, dia, comFixas) {
+  return itensDoModelo(dados, dia, comFixas, dia).map((i) => ({ ...i, dia: 1 }));
+}
+
 const fixaVale = (commitment, data) => !!commitment && blocosDoPeriodo([commitment], [], data, data).length > 0;
 
 // O que sai e o que entra ao aplicar um modelo na semana de `segunda`. Os dias antes de hoje não mudam.
-export function planoDeAplicacao({ itens, dados, segunda, hoje, manterCumpridos, manterNaoFeitos }) {
-  const domingo = somaDias(segunda, 6);
+export function planoDeAplicacao({ itens, dados, segunda, hoje, manterCumpridos, manterNaoFeitos, fim = somaDias(segunda, 6) }) {
+  const domingo = fim;
   const contagem = { planejados: 0, cumpridos: 0, nao_feitos: 0 };
   const remover = [];
   for (const b of dados.blocks) {

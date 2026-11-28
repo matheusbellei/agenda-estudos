@@ -1,74 +1,109 @@
-// Modelos de semana: salvar a semana mostrada e aplicar um modelo nela (de hoje em diante), com aviso do que sai.
+// Modelos: de semana (a semana mostrada) e de dia (um dia salvo e aplicado em qualquer data), com aviso do que sai.
 import { criar } from './bloco.js';
 import { abrirJanela } from './janela.js';
 import { hojeDoApp } from './hoje-do-app.js';
-import { itensDoModelo, planoDeAplicacao, textoDaContagem } from '../regras/modelos.js';
-import { somaDias, rotuloSemana } from '../regras/datas.js';
+import { itensDoModelo, itensDoDia, planoDeAplicacao, textoDaContagem } from '../regras/modelos.js';
+import { somaDias, rotuloSemana, DIAS_CURTOS, diaDaSemana } from '../regras/datas.js';
 
 const mesmoNome = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+const dataCurta = (d) => `${DIAS_CURTOS[diaDaSemana(d) - 1]} ${d.slice(8)}/${d.slice(5, 7)}`;
+const ehDia = (m) => m.tipo === 'dia';
+
+// Fixas só entram se a opção das Configurações estiver ligada; quando ficariam de fora, pergunta em vez de salvar em silêncio.
+// Devolve os itens a salvar, ou null se o usuário desistir.
+function itensParaSalvar(sem, com) {
+  if (!com.length) return { erro: 'Não há blocos para salvar.' };
+  if (!sem.length) {
+    if (!window.confirm('Só há compromissos fixos aqui, e a opção de modelos não os inclui. Salvar o modelo com eles?')) return null;
+    return { itens: com };
+  }
+  if (com.length > sem.length && !window.confirm(`${com.length - sem.length} compromisso(s) fixo(s) ficam de fora do modelo. Salvar assim mesmo?`)) return null;
+  return { itens: sem };
+}
 
 export function abrirModelos({ estado, segunda }) {
-  const rotulo = rotuloSemana([segunda, somaDias(segunda, 6)]);
+  const fim = somaDias(segunda, 6);
+  const rotulo = rotuloSemana([segunda, fim]);
   const nome = criar('input', { id: 'modelo-nome', type: 'text', maxlength: '60', placeholder: 'Semana de prova', autocomplete: 'off' });
   const salvar = criar('button', { type: 'button', class: 'btn btn-principal', id: 'modelo-salvar', texto: 'Salvar' });
+  const diaSel = criar('select', { id: 'modelo-dia-escolha' },
+    ...Array.from({ length: 7 }, (_, i) => { const d = somaDias(segunda, i); const o = criar('option', { value: d }); o.textContent = dataCurta(d); return o; }));
+  const nomeDia = criar('input', { id: 'modelo-dia-nome', type: 'text', maxlength: '60', placeholder: 'Dia de prova', autocomplete: 'off' });
+  const salvarDia = criar('button', { type: 'button', class: 'btn btn-principal', id: 'modelo-dia-salvar', texto: 'Salvar dia' });
   const erro = criar('div', { class: 'erro', id: 'modelo-erro', role: 'alert' });
   const lista = criar('div', { class: 'modelos-lista' });
-  const { janela, fechar } = abrirJanela('modelos-janela', 'Modelos de semana',
-    criar('label', { class: 'campo' }, criar('span', { texto: `Salvar ${rotulo} como modelo` }),
+  const { janela, fechar } = abrirJanela('modelos-janela', 'Modelos',
+    criar('label', { class: 'campo' }, criar('span', { texto: `Salvar ${rotulo} como modelo de semana` }),
       criar('div', { class: 'linha-botoes' }, nome, salvar)),
+    criar('label', { class: 'campo' }, criar('span', { texto: 'Ou salvar um dia como modelo de dia' }),
+      criar('div', { class: 'linha-botoes' }, diaSel, nomeDia, salvarDia)),
     erro, criar('h3', { texto: 'Seus modelos' }), lista);
 
   function desenharLista() {
     const modelos = [...estado.dados.modelos].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
     lista.replaceChildren(...(modelos.length ? modelos.map((m) => {
       const n = (m.blocos || []).length;
-      const aplicar = criar('button', { type: 'button', class: 'btn btn-mini modelo-aplicar', texto: 'Aplicar nesta semana' });
+      const dia = ehDia(m);
+      const data = criar('input', { type: 'date', class: 'modelo-data', 'aria-label': `Data para aplicar ${m.nome}`, value: segunda });
+      const aplicar = criar('button', { type: 'button', class: 'btn btn-mini modelo-aplicar', texto: dia ? 'Aplicar na data' : 'Aplicar nesta semana' });
       const excluir = criar('button', { type: 'button', class: 'btn-icone modelo-excluir', 'aria-label': `Excluir ${m.nome}` }, criar('i', { class: 'ti ti-trash', 'aria-hidden': 'true' }));
-      aplicar.addEventListener('click', () => { fechar(); abrirAviso({ estado, segunda, modelo: m }); });
+      aplicar.addEventListener('click', () => {
+        fechar();
+        if (dia) abrirAviso({ estado, segunda: data.value, fim: data.value, modelo: m, dia: true });
+        else abrirAviso({ estado, segunda, fim, modelo: m });
+      });
       excluir.addEventListener('click', async () => {
         if (!window.confirm(`Excluir o modelo "${m.nome}"?`)) return;
         try { await estado.excluir('modelos', m.id); desenharLista(); } catch (err) { erro.textContent = err.message || 'Não foi possível excluir.'; }
       });
       return criar('div', { class: 'modelo-item', 'data-modelo': m.id },
-        criar('div', { class: 'modelo-info' }, criar('b', { texto: m.nome }), criar('span', { class: 'suave', texto: `${n} ${n === 1 ? 'bloco' : 'blocos'}` })),
-        aplicar, excluir);
-    }) : [criar('p', { class: 'suave', texto: 'Nenhum modelo ainda. Monte uma semana e salve aqui.' })]));
+        criar('div', { class: 'modelo-info' }, criar('b', { texto: m.nome }),
+          criar('span', { class: 'suave', texto: `${dia ? 'Dia' : 'Semana'} · ${n} ${n === 1 ? 'bloco' : 'blocos'}` })),
+        ...(dia ? [data] : []), aplicar, excluir);
+    }) : [criar('p', { class: 'suave', texto: 'Nenhum modelo ainda. Monte uma semana ou um dia e salve aqui.' })]));
   }
   desenharLista();
 
   let ocupado = false;
+  async function gravar(nomeTexto, itens, tipo) {
+    const existente = estado.dados.modelos.find((m) => mesmoNome(m.nome, nomeTexto));
+    if (existente && !window.confirm('Já existe um modelo com esse nome. Substituir?')) return false;
+    if (existente) await estado.alterar('modelos', existente.id, { blocos: itens, tipo, atualizado_em: new Date().toISOString() });
+    else await estado.criar('modelos', { nome: nomeTexto, blocos: itens, tipo });
+    desenharLista();
+    return true;
+  }
+  const falhou = (err) => {
+    // Outro aparelho salvou o mesmo nome agora há pouco.
+    erro.textContent = /registro igual/.test(err.message || '') ? 'Já existe um modelo com esse nome.' : err.message || 'Não foi possível salvar o modelo.';
+  };
+
   salvar.addEventListener('click', async () => {
     if (ocupado) return;
     const texto = nome.value.trim();
     if (!texto) { erro.textContent = 'Dê um nome ao modelo.'; return; }
-    // Compromissos fixos só entram se a opção das Configurações estiver ligada; aqui pergunta em vez de salvar em silêncio.
-    const sem = itensDoModelo(estado.dados, segunda, false);
-    const com = itensDoModelo(estado.dados, segunda, true);
-    if (!com.length) { erro.textContent = 'Esta semana não tem blocos para salvar.'; return; }
-    let itens = sem;
-    if (!sem.length) {
-      if (!window.confirm('Esta semana só tem compromissos fixos, e a opção de modelos não os inclui. Salvar o modelo com eles?')) return;
-      itens = com;
-    } else if (com.length > sem.length && !window.confirm(`${com.length - sem.length} compromisso(s) fixo(s) desta semana ficam de fora do modelo. Salvar assim mesmo?`)) {
-      return;
-    }
-    const existente = estado.dados.modelos.find((m) => mesmoNome(m.nome, texto));
-    if (existente && !window.confirm('Já existe um modelo com esse nome. Substituir?')) return;
+    const escolha = itensParaSalvar(itensDoModelo(estado.dados, segunda, false, fim), itensDoModelo(estado.dados, segunda, true, fim));
+    if (!escolha) return;
+    if (escolha.erro) { erro.textContent = 'Esta semana não tem blocos para salvar.'; return; }
     ocupado = true; erro.textContent = '';
-    try {
-      if (existente) await estado.alterar('modelos', existente.id, { blocos: itens, atualizado_em: new Date().toISOString() });
-      else await estado.criar('modelos', { nome: texto, blocos: itens });
-      nome.value = '';
-      desenharLista();
-    } catch (err) {
-      // Outro aparelho salvou o mesmo nome agora há pouco.
-      erro.textContent = /registro igual/.test(err.message || '') ? 'Já existe um modelo com esse nome.' : err.message || 'Não foi possível salvar o modelo.';
-    } finally { ocupado = false; }
+    try { if (await gravar(texto, escolha.itens, 'semana')) nome.value = ''; } catch (err) { falhou(err); } finally { ocupado = false; }
+  });
+
+  salvarDia.addEventListener('click', async () => {
+    if (ocupado) return;
+    const texto = nomeDia.value.trim();
+    if (!texto) { erro.textContent = 'Dê um nome ao modelo de dia.'; return; }
+    const dia = diaSel.value;
+    const escolha = itensParaSalvar(itensDoDia(estado.dados, dia, false), itensDoDia(estado.dados, dia, true));
+    if (!escolha) return;
+    if (escolha.erro) { erro.textContent = `${dataCurta(dia)} não tem blocos para salvar.`; return; }
+    ocupado = true; erro.textContent = '';
+    try { if (await gravar(texto, escolha.itens, 'dia')) nomeDia.value = ''; } catch (err) { falhou(err); } finally { ocupado = false; }
   });
   return janela;
 }
 
-function abrirAviso({ estado, segunda, modelo }) {
+function abrirAviso({ estado, segunda, fim, modelo, dia = false }) {
   const hoje = hojeDoApp(estado);
   const caixa = (id, texto) => {
     const c = criar('input', { type: 'checkbox', id });
@@ -81,12 +116,13 @@ function abrirAviso({ estado, segunda, modelo }) {
   const erro = criar('div', { class: 'erro', id: 'modelo-aviso-erro', role: 'alert' });
   const confirmar = criar('button', { type: 'button', class: 'btn btn-principal', id: 'modelo-confirmar', texto: 'Aplicar modelo' });
   const cancelar = criar('button', { type: 'button', class: 'btn', id: 'modelo-cancelar', texto: 'Cancelar' });
+  const quando = dia ? dataCurta(segunda) : rotuloSemana([segunda, fim]);
   const passado = segunda < hoje ? criar('p', { class: 'suave', texto: 'Os dias que já passaram não mudam.' }) : '';
-  const { fechar } = abrirJanela('modelo-aviso', `Aplicar "${modelo.nome}" em ${rotuloSemana([segunda, somaDias(segunda, 6)])}?`,
-    criar('p', { texto: 'Os blocos planejados desta semana serão substituídos pelos do modelo.' }), passado,
+  const { fechar } = abrirJanela('modelo-aviso', `Aplicar "${modelo.nome}" em ${quando}?`,
+    criar('p', { texto: dia ? 'Os blocos planejados deste dia serão substituídos pelos do modelo.' : 'Os blocos planejados desta semana serão substituídos pelos do modelo.' }), passado,
     lCumpridos, lNaoFeitos, contagem, erro, criar('div', { class: 'linha-botoes' }, confirmar, cancelar));
 
-  const plano = () => planoDeAplicacao({ itens: modelo.blocos || [], dados: estado.dados, segunda, hoje,
+  const plano = () => planoDeAplicacao({ itens: modelo.blocos || [], dados: estado.dados, segunda, fim, hoje,
     manterCumpridos: cumpridos.checked, manterNaoFeitos: naoFeitos.checked });
   const contar = () => { contagem.textContent = textoDaContagem(plano().contagem); };
   cumpridos.addEventListener('change', contar);

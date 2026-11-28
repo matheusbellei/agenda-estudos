@@ -47,7 +47,7 @@ class TestCard(QuadroBase):
 
     def test_trocar_lista_no_card(self):
         self.preparar_card(); p = self.page; self.abrir()
-        p.select_option('#card-lista', self.ids['Em andamento'])
+        p.click('#card-lista'); p.click(f"#card-lista-lista [data-lista=\"{self.ids['Em andamento']}\"]")
         p.wait_for_function(f"window.__memdb.cards[0].list_id === '{self.ids['Em andamento']}'")
 
     def test_itens_progresso_e_done_at(self):

@@ -204,12 +204,16 @@ export function abrirBloco(arg) {
   const modoCard = listaPadrao ? 'perguntar' : 'nunca';
   const criarCard = criar('input', { id: 'bloco-criar-card', type: 'checkbox' });
   const novoCardTitulo = criar('input', { id: 'bloco-novo-card-titulo', type: 'text', maxlength: '200', autocomplete: 'off' });
-  const novoCardLista = criar('select', { id: 'bloco-novo-card-lista' },
-    ...listas.map((l) => { const o = criar('option', { value: l.id }); o.textContent = l.name; return o; }));
-  if (listaPadrao) novoCardLista.value = listaPadrao.id;
+  let novoCardListaId = listaPadrao ? listaPadrao.id : '';
+  const novoCardLista = criarEscolha({
+    id: 'bloco-novo-card-lista', rotulo: 'Lista', chave: 'lista',
+    opcoes: () => listas.map((l) => ({ id: l.id, conteudo: criar('span', { texto: l.name }), selecionada: l.id === novoCardListaId })),
+    resumo: () => listas.find((l) => l.id === novoCardListaId)?.name || 'Escolher lista',
+    aoEscolher: (id) => { if (id) novoCardListaId = id; novoCardLista.atualizar(); },
+  });
   let novoCardTituloEditado = false;
   novoCardTitulo.addEventListener('input', () => { novoCardTituloEditado = true; });
-  const detalhesNovoCard = criar('div', { class: 'bloco-novo-card-campos' }, campo('Título do card', novoCardTitulo), campo('Lista', novoCardLista));
+  const detalhesNovoCard = criar('div', { class: 'bloco-novo-card-campos' }, campo('Título do card', novoCardTitulo), criar('div', { class: 'campo' }, novoCardLista.el));
   const caixaNovoCard = criar('div', { class: 'bloco-novo-card' },
     criar('label', { class: 'repetir' }, criarCard, criar('span', { texto: 'Criar card para este bloco' })), detalhesNovoCard);
   function atualizarNovoCard() {
@@ -457,7 +461,7 @@ export function abrirBloco(arg) {
     // Cria o card antes do bloco. Se o bloco falhar depois, tentar de novo usa o card já criado.
     async function garantirCard() {
       if (!querCard || cardId) return;
-      const listaId = modoCard === 'perguntar' ? novoCardLista.value : listaPadrao.id;
+      const listaId = modoCard === 'perguntar' ? novoCardListaId : listaPadrao.id;
       const lista = listas.find((l) => l.id === listaId);
       const irmaos = estado.dados.cards.filter((c) => c.list_id === listaId);
       const card = await estado.criar('cards', {

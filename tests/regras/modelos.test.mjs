@@ -61,3 +61,19 @@ test('textoDaContagem', () => {
   assert.equal(textoDaContagem({ planejados: 1, cumpridos: 0, nao_feitos: 0 }), 'Sai 1 planejado.');
   assert.equal(textoDaContagem({ planejados: 0, cumpridos: 0, nao_feitos: 0 }), 'Nenhum bloco sai.');
 });
+
+test('itensDoDia: só os blocos daquele dia, com dia 1 (aplica em qualquer data)', async () => {
+  const { itensDoDia, planoDeAplicacao } = await import('../../js/regras/modelos.js');
+  const dados = {
+    blocks: [
+      { id: 'a', date: '2026-11-18', start_min: 540, end_min: 600, kind: 'commitment', title: 'Aula', status: 'planned' },
+      { id: 'b', date: '2026-11-19', start_min: 600, end_min: 660, kind: 'commitment', title: 'Outro', status: 'planned' },
+    ],
+    commitments: [], cards: [], items: [], categories: [],
+  };
+  const itens = itensDoDia(dados, '2026-11-18', false);
+  assert.deepEqual(itens.map((i) => [i.title, i.dia]), [['Aula', 1]]);
+  const plano = planoDeAplicacao({ itens, dados: { ...dados, commitments: [], cards: [], items: [], categories: [] }, segunda: '2026-11-25', fim: '2026-11-25', hoje: '2026-11-20', manterCumpridos: true, manterNaoFeitos: true });
+  assert.deepEqual(plano.criar.map((b) => b.date), ['2026-11-25']);
+  assert.deepEqual(plano.remover, []);
+});

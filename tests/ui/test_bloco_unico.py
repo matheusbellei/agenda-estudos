@@ -40,9 +40,9 @@ class TestBlocoUnico(CalendarioBase):
         self.escolher('#bloco-tag', 'cat1')
         p.check('#bloco-criar-card')
         self.assertEqual(p.input_value('#bloco-novo-card-titulo'), 'Vocabulário em Espanhol')
-        self.assertEqual(p.input_value('#bloco-novo-card-lista'), 'L1')
+        self.assertEqual(p.inner_text('#bloco-novo-card-lista'), 'Em andamento')
         p.fill('#bloco-novo-card-titulo', 'Espanhol: vocabulário')
-        p.select_option('#bloco-novo-card-lista', 'L2')
+        p.click('#bloco-novo-card-lista'); p.click('#bloco-novo-card-lista-lista [data-lista="L2"]')
         p.click('#bloco-salvar')
         p.wait_for_function("window.__memdb.blocks.length === 1")
         card = self.db()['cards'][0]
@@ -55,7 +55,7 @@ class TestBlocoUnico(CalendarioBase):
         self.novo_bloco(lists=LISTAS, settings=[{'auto_card': 'sempre', 'auto_card_list_id': 'L2'}]); p = self.page
         self.assertTrue(p.is_visible('#bloco-criar-card'))
         p.check('#bloco-criar-card')
-        self.assertEqual(p.input_value('#bloco-novo-card-lista'), 'L1')  # a lista ativa
+        self.assertEqual(p.inner_text('#bloco-novo-card-lista-rotulo ~ button, #bloco-novo-card-lista'), 'Em andamento')  # a lista ativa
         p.uncheck('#bloco-criar-card')
         p.fill('#bloco-titulo', 'Leitura')
         p.click('#bloco-salvar')

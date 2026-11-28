@@ -559,16 +559,11 @@ export function iniciarCard({ estado, store }) {
   const opcoesDeLista = (select) => select.replaceChildren(...[...estado.dados.lists].sort((a, b) => a.position - b.position)
     .map((l) => criar('option', { value: l.id, texto: l.name })));
 
+  // Lista do card: o mesmo suspenso da agenda. `listaAtual` é o que o card mostra agora.
+  let listaAtual = '';
   function desenharLista(c) {
-    nodos.blocoLista.hidden = c.is_fixed;
-    if (c.is_fixed) return;
-    const assinatura = estado.dados.lists.map((l) => `${l.id}|${l.name}|${l.position}`).join(';') + (c.list_id ? '' : '|sem');
-    if (nodos.assinaturaListas !== assinatura) {
-      nodos.assinaturaListas = assinatura;
-      opcoesDeLista(nodos.lista);
-      if (!c.list_id) nodos.lista.prepend(criar('option', { value: '', texto: 'Sem lista' }));
-    }
-    nodos.lista.value = c.list_id || '';
+    listaAtual = c.list_id || '';
+    nodos.lista.atualizar();
   }
 
   function desenharFixa(c) {
@@ -633,8 +628,20 @@ export function iniciarCard({ estado, store }) {
     const progressoCaixa = criar('div', { class: 'card-progresso' }, progresso, criar('span', { class: 'barra-mini' }, barra));
     const { tag: escolhaTag, sub: escolhaSub } = criarEscolhasDeCategoria();
     const tagOutras = criar('p', { class: 'suave', id: 'card-tag-outras', hidden: '' });
-    const lista = criar('select', { id: 'card-lista', 'aria-label': 'Lista do card' });
-    const blocoLista = criar('label', { class: 'campo' }, criar('span', { texto: 'Lista' }), lista);
+    const lista = criarEscolha({
+      id: 'card-lista', rotulo: 'Lista', chave: 'lista',
+      opcoes: () => {
+        const ls = [...estado.dados.lists].sort((a, b) => a.position - b.position);
+        return [...(listaAtual ? [] : [{ id: '', conteudo: criar('span', { class: 'escolha-nada', texto: 'Sem lista' }), selecionada: true }]),
+          ...ls.map((l) => ({ id: l.id, conteudo: criar('span', { texto: l.name }), selecionada: l.id === listaAtual }))];
+      },
+      resumo: () => estado.dados.lists.find((l) => l.id === listaAtual)?.name || 'Sem lista',
+      aoEscolher: (id) => {
+        if (!id || id === listaAtual) return;
+        tentar(() => moverCard(estado, card(), id, posicaoNoFim(cardsDaLista(estado, id).filter((x) => x.id !== cardId))));
+      },
+    });
+    const blocoLista = criar('div', { class: 'campo' }, lista.el);
     const fixa = criar('div', { id: 'card-estado-fixa' });
     const notas = criar('div', { id: 'card-notas' });
     const itens = criar('div', { id: 'card-itens' });
@@ -691,10 +698,6 @@ export function iniciarCard({ estado, store }) {
     };
     titulo.addEventListener('change', renomear);
     titulo.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); titulo.blur(); } });
-    lista.addEventListener('change', () => {
-      if (!lista.value) return;
-      tentar(() => moverCard(estado, card(), lista.value, posicaoNoFim(cardsDaLista(estado, lista.value).filter((x) => x.id !== cardId))));
-    });
     notasCard = montarNotas(notas, 'cards', c.id);
     linkAbrir.addEventListener('click', () => { linkForm.hidden = !linkForm.hidden; if (!linkForm.hidden) linkUrl.focus(); });
     linkForm.addEventListener('submit', async (e) => {
