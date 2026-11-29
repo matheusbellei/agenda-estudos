@@ -217,8 +217,8 @@ export function iniciarFlashcards({ estado }) {
     // Um grupo de cima com limites manda: avisa que estes não valem.
     const deCima = grupo && grupoQueDefineLimites(estado.dados.baralhos, grupo.id);
     const avisoDeCima = criar('p', { class: 'aviso-sobreposto', id: 'grupo-sobreposto', hidden: '' });
-    if (deCima) { avisoDeCima.hidden = false; avisoDeCima.textContent = `Os limites do grupo ${deCima.nome} valem no lugar destes (o grupo mais de cima manda).`; }
-    const mostrarLimites = () => { camposLimites.hidden = !limites.checked; };
+    if (deCima) { avisoDeCima.hidden = false; avisoDeCima.textContent = `Os limites são definidos pelo grupo ${deCima.nome}. Para mudar, abra esse grupo.`; }
+    const mostrarLimites = () => { camposLimites.hidden = !!deCima || !limites.checked; };
     limites.addEventListener('change', mostrarLimites);
     mostrarLimites();
     const erro = criar('div', { class: 'erro', id: 'grupo-erro', role: 'alert' });
@@ -228,9 +228,11 @@ export function iniciarFlashcards({ estado }) {
     const { fechar } = abrirJanela('grupo-janela', grupo ? 'Grupo de baralhos' : 'Novo grupo',
       criar('label', { class: 'campo' }, criar('span', { texto: 'Nome' }), nome),
       criar('label', { class: 'campo' }, criar('span', { texto: 'Dentro do grupo' }), pai),
-      criar('label', { class: 'campo-check' }, limites, criar('span', { texto: 'Definir limites para os baralhos deste grupo' })),
-      camposLimites, avisoDeCima,
-      criar('p', { class: 'suave', texto: 'Valem para cada baralho de dentro, no lugar dos limites dele.' }),
+      // Com um grupo de cima definindo os limites, as opções de limite deste grupo não existem: só o aviso.
+      ...(deCima ? [avisoDeCima] : [
+        criar('label', { class: 'campo-check' }, limites, criar('span', { texto: 'Definir limites para os baralhos deste grupo' })),
+        camposLimites, avisoDeCima,
+        criar('p', { class: 'suave', texto: 'Valem para cada baralho de dentro, no lugar dos limites dele.' })]),
       erro, criar('div', { class: 'linha-botoes' }, salvar, excluir));
     nome.focus();
     salvar.addEventListener('click', async () => {
@@ -240,10 +242,10 @@ export function iniciarFlashcards({ estado }) {
       try {
         // Campo vazio não vale como 0.
         const n = novosG.value.trim() === '' ? NaN : Number(novosG.value); const r = revisoesG.value.trim() === '' ? NaN : Number(revisoesG.value);
-        if (limites.checked && (!Number.isInteger(n) || n < 0 || n > 999 || !Number.isInteger(r) || r < 0 || r > 9999)) {
+        if (!deCima && limites.checked && (!Number.isInteger(n) || n < 0 || n > 999 || !Number.isInteger(r) || r < 0 || r > 9999)) {
           erro.textContent = 'Use de 0 a 999 novos e de 0 a 9999 revisões por dia.'; return;
         }
-        const dados = { nome: texto, pai_id: pai.value || null, limites_do_grupo: limites.checked, ...(limites.checked ? { novos_dia: n, revisoes_dia: r } : {}) };
+        const dados = { nome: texto, pai_id: pai.value || null, ...(deCima ? {} : { limites_do_grupo: limites.checked, ...(limites.checked ? { novos_dia: n, revisoes_dia: r } : {}) }) };
         if (grupo) await estado.alterar('baralhos', grupo.id, dados);
         else await estado.criar('baralhos', { ...dados, e_grupo: true });
         fechar();

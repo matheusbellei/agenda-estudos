@@ -345,7 +345,8 @@ class TestLimitesDoGrupo(FlashBase):
         self.entrar(baralhos=[g, BG('E', 'Espanhol', 'G', grupo=True)]); p = self.page
         self.ir('flashcards')
         p.click('.baralho-grupo[data-baralho="E"] > .baralho-grupo-linha .grupo-nome'); p.wait_for_selector('#grupo-janela')
-        self.assertIn('Os limites do grupo Idiomas valem no lugar destes', p.inner_text('#grupo-janela'))
+        self.assertIn('Os limites são definidos pelo grupo Idiomas', p.inner_text('#grupo-janela'))
+        self.assertEqual(p.locator('#grupo-limites, #grupo-novos, #grupo-revisoes').count(), 0)
 
     def test_trocar_o_grupo_no_baralho_atualiza_a_trava_na_hora(self):
         g = dict(BG('G', 'Idiomas', grupo=True), limites_do_grupo=True, novos_dia=5, revisoes_dia=50)
