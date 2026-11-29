@@ -146,13 +146,6 @@ class TestEstado(PlanejarBase):
         self.assertFalse(p.evaluate("document.querySelector('#folha-bloco').hidden"))
         self.assertEqual(self.db()['blocks'][0]['status'], 'planned')
 
-    def test_bloco_curto_no_hoje_mostra_o_icone_de_nota(self):
-        self.semear(blocos=[dict(kind='commitment', title='Aula', date=SEG, start_min=600, end_min=620, status='missed', instead_note='Faltei')])
-        self.ir_para_hoje()
-        self.assertTrue(self.page.is_visible('#tela-hoje .bloco-curto .bloco-nota'))
-        self.assertFalse(self.page.is_visible('#tela-hoje .bloco-curto .bloco-no-lugar'))
-
-
 class TestVinculos(PlanejarBase):
     def test_escolher_card_por_coluna(self):
         self.semear()

@@ -305,6 +305,10 @@ export function iniciarQuadro({ estado, abrirCard }) {
       barra.firstChild.style.width = `${Math.round((feitos / total) * 100)}%`;
       meta.push(barra);
     }
+    if (card.due_date) {
+      const atrasado = !card.completed_at && card.due_date < isoDe(new Date());
+      meta.push(criar('span', { class: `quadro-vence${atrasado ? ' atrasado' : ''}`, title: 'Vencimento', texto: `${card.due_date.slice(8)}/${card.due_date.slice(5, 7)}` }));
+    }
     if (card.notes && card.notes.trim()) meta.push(criar('span', { class: 'cartao-nota', title: 'Tem anotações', 'aria-label': 'Tem anotações', texto: '≡' }));
     const el = criar('div', { class: 'cartao-card', 'data-card': card.id, role: 'button', tabindex: '0' },
       menu,

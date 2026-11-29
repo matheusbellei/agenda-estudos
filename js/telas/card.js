@@ -4,8 +4,6 @@ import { emOrdem, nomeCompleto, categoriaDoCard, trocarTag, escolherSubtag } fro
 import { criarEscolha, fecharEscolhaAberta } from './escolha.js';
 import { chipCategoria } from './ajustes.js';
 import { progresso } from '../regras/fila.js';
-import { horasDoCard, formatarHoras } from '../regras/acompanhamento.js';
-import { agoraNoFuso } from '../regras/lembretes.js';
 import { abrirFormularioFlash, itemDeFlash } from './flashcards.js';
 import { estudar } from './flash-sessao.js';
 import { irPara as irParaTela } from './casca.js';
@@ -14,30 +12,12 @@ import { hojeDoApp } from './hoje-do-app.js';
 import { caminhosNoMarkdown, comEnderecos, semEnderecos, nomeParaCaminho } from '../regras/anexos.js';
 import { criarEditor, modoVisual } from '../editor.js';
 import { registrarTextoNaoSalvo } from './folhas.js';
+import { criarRascunho } from './card-rascunho.js';
 
 const DIAS = [[1, 'Seg'], [2, 'Ter'], [3, 'Qua'], [4, 'Qui'], [5, 'Sex'], [6, 'Sáb'], [7, 'Dom']];
-const ESPERA_GRAVAR = 1500;
 const LIMITE_ANEXO = 10 * 1024 * 1024;
-
-// Rascunho local de uma anotação ainda não gravada: sobrevive a recarregar a página.
-// Enquanto o aviso de um rascunho antigo está aberto, o que se digita vai para a chave `:novo`,
-// para o rascunho antigo continuar guardado até o usuário escolher "Recuperar" ou "Descartar".
-const NOVO = ':novo';
-const OUTRO = ':outro';
-const chaveRascunho = (tabela, id, sufixo = '') => `rascunho:${tabela}:${id}${sufixo}`;
-function lerRascunho(tabela, id, sufixo = '') {
-  try { return JSON.parse(localStorage.getItem(chaveRascunho(tabela, id, sufixo)) || 'null'); } catch { return null; }
-}
-function guardarRascunho(tabela, id, texto, base, sufixo = '') {
-  try { localStorage.setItem(chaveRascunho(tabela, id, sufixo), JSON.stringify({ texto, base, em: new Date().toISOString() })); } catch { /* sem espaço: segue sem rascunho */ }
-}
-// Sem `sufixo`, apaga as duas chaves da anotação.
-function apagarRascunho(tabela, id, sufixo) {
-  try {
-    for (const s of sufixo === undefined ? ['', NOVO, OUTRO] : [sufixo]) localStorage.removeItem(chaveRascunho(tabela, id, s));
-  } catch { /* nada a fazer */ }
-}
-const CONFLITO = 'Esta anotação foi alterada em outro aparelho.';
+const CONFLITO = 'Esta anotação foi alterada em outro aparelho. Cancele e abra o card de novo para ver a versão mais recente.';
+const DESCARTAR = 'Descartar as alterações deste card?';
 const enderecoValido = (texto) => {
   try { return ['http:', 'https:'].includes(new URL(texto).protocol); } catch { return false; }
 };
@@ -45,264 +25,143 @@ const enderecoValido = (texto) => {
 let abrirImpl = () => {};
 export function abrirCard(id, opcoes) { return abrirImpl(id, opcoes); }
 
-export function iniciarCard({ estado, store }) {
+export function iniciarCard({ estado: real, store }) {
+  // `estado` é a cópia de trabalho do card aberto (nada vai ao banco até Salvar); `real` é o estado de verdade.
+  let estado = real;
   const folha = criar('div', { id: 'folha-card', class: 'folha-card', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Card', hidden: '' });
   document.body.append(folha);
 
   let cardId = null;
   let nodos = null; // referências do que foi montado para o card aberto
-  const pendentes = new Map(); // chave da anotação -> { reg, timer, emCurso }
   let notasCard = null;        // editor das anotações gerais
   let notasItem = null;        // { id, reg }: só um editor de item montado por vez
 
   const card = () => estado.dados.cards.find((c) => c.id === cardId);
   const itensDoCard = () => itensOrdenados(estado).filter((i) => i.card_id === cardId);
   const erro = (msg) => { if (nodos) nodos.erro.textContent = msg || ''; };
-  const situacao = (msg) => { if (nodos) nodos.salvar.textContent = msg; };
   async function tentar(acao) {
     erro('');
     try { await acao(); return true; } catch (err) { erro(err.message || 'Não foi possível salvar.'); return false; }
   }
 
-  // ---- anotações: um editor por anotação, com rascunho local até a gravação dar certo
-  const chaveNota = (reg) => `${reg.tabela}:${reg.id}`;
+  // ---- anotações: um editor por anotação; o texto só vai para a cópia de trabalho ao coletar
   const linhaDe = (reg) => estado.dados[reg.tabela].find((x) => x.id === reg.id);
   const textoDe = (reg) => semEnderecos(reg.editor.markdown(), reg.mapa);
+  const urlDeArquivo = (caminho) => {
+    const f = estado.arquivos?.get(caminho);
+    return f ? URL.createObjectURL(f) : store.signedUrl(caminho);
+  };
 
-  // `base` é o texto que o editor recebeu (ou o último gravado por ele): só se grava por cima se o banco ainda o tiver.
   function montarNotas(container, tabela, id) {
     const texto = estado.dados[tabela].find((x) => x.id === id)?.notes || '';
-    const reg = { tabela, id, editor: null, mapa: {}, vivo: true, base: texto, avisoAberto: false, conflito: false };
+    const reg = { tabela, id, editor: null, mapa: {}, vivo: true, base: texto };
     const criarJa = (mapa) => {
       if (!reg.vivo) return;
       reg.mapa = mapa;
-      reg.aviso = criar('div', { class: 'rascunho-lugar' });
-      reg.conflitoEl = criar('div', { class: 'conflito-lugar' });
       const corpo = criar('div', { class: 'notas-editor' });
-      container.replaceChildren(reg.aviso, reg.conflitoEl, corpo);
+      container.replaceChildren(corpo);
       reg.editor = criarEditor(corpo, {
         markdown: comEnderecos(texto, mapa),
-        aoMudar: () => mudou(reg),
+        aoMudar: () => estado.marcarSujo?.(),
         aoColarImagem: (arquivo) => colarImagem(reg, arquivo),
       });
-      oferecerRascunho(reg);
+      reg.inicial = textoDe(reg); // o editor pode normalizar o texto: só conta como mudança o que sair disto
     };
     // No modo visual as imagens anexadas precisam de URL temporária para aparecer.
     const caminhos = modoVisual(texto) ? [...new Set(caminhosNoMarkdown(texto))] : [];
     if (!caminhos.length) criarJa({});
     else {
-      Promise.all(caminhos.map((c) => store.signedUrl(c).then((u) => [c, u], () => null)))
+      Promise.all(caminhos.map((c) => Promise.resolve(urlDeArquivo(c)).then((u) => [c, u], () => null)))
         .then((pares) => criarJa(Object.fromEntries(pares.filter(Boolean))));
     }
     reg.destruir = () => { reg.vivo = false; reg.editor?.destruir(); container.replaceChildren(); };
     return reg;
   }
 
-  // Oferece um rascunho por vez, na ordem: principal, `:novo` (digitado com o aviso aberto, que vira principal
-  // ao ser oferecido) e `:outro` (texto digitado guardado por "Ver a versão mais recente" com um aviso aberto).
-  function oferecerRascunho(reg) {
-    const { aviso } = reg;
-    if (!aviso || reg.avisoAberto) return;
-    const gravado = linhaDe(reg)?.notes ?? '';
-    let r = null;
-    let sufixo = '';
-    for (const s of ['', NOVO, OUTRO]) {
-      const x = lerRascunho(reg.tabela, reg.id, s);
-      if (!x) continue;
-      if (x.texto === gravado) { apagarRascunho(reg.tabela, reg.id, s); continue; }
-      if (x.texto === textoDe(reg)) continue; // é o que já está no editor (e talvez ainda por gravar)
-      r = x; sufixo = s; break;
+  // Passa o que está nos editores e no título para a cópia de trabalho (só o que mudou).
+  async function coletar() {
+    if (!nodos) return;
+    const novo = nodos.titulo.value.trim();
+    if (novo && novo !== card().title) await estado.alterar('cards', cardId, { title: novo });
+    for (const reg of [notasCard, notasItem?.reg]) {
+      if (!reg?.editor) continue;
+      const texto = textoDe(reg);
+      const linha = linhaDe(reg);
+      if (linha && texto !== reg.inicial) { await estado.alterar(reg.tabela, reg.id, { notes: texto }); reg.inicial = texto; }
     }
-    if (!r) return;
-    if (sufixo === NOVO) {
-      guardarRascunho(reg.tabela, reg.id, r.texto, r.base);
-      apagarRascunho(reg.tabela, reg.id, NOVO);
-      sufixo = '';
-    }
-    const recuperar = criar('button', { type: 'button', class: 'btn', 'data-acao': 'recuperar', texto: 'Recuperar' });
-    const descartarBtn = criar('button', { type: 'button', class: 'btn', 'data-acao': 'descartar', texto: 'Descartar' });
-    const fecharAviso = () => { aviso.replaceChildren(); reg.avisoAberto = false; };
-    recuperar.addEventListener('click', () => {
-      fecharAviso();
-      apagarRascunho(reg.tabela, reg.id, NOVO);
-      if (sufixo) apagarRascunho(reg.tabela, reg.id, sufixo);
-      reg.editor.definir(comEnderecos(r.texto, reg.mapa));
-      mudou(reg);
-      oferecerRascunho(reg);
-    });
-    descartarBtn.addEventListener('click', () => {
-      fecharAviso();
-      apagarRascunho(reg.tabela, reg.id, sufixo);
-      // O que foi digitado com o aviso aberto e ainda não foi gravado volta a ser o rascunho principal.
-      if (!sufixo && pendentes.has(chaveNota(reg))) {
-        guardarRascunho(reg.tabela, reg.id, textoDe(reg), reg.base);
-        apagarRascunho(reg.tabela, reg.id, NOVO);
-      }
-      oferecerRascunho(reg);
-    });
-    reg.avisoAberto = true;
-    aviso.replaceChildren(criar('div', { class: 'rascunho', role: 'status' },
-      criar('span', { texto: 'Há um rascunho não salvo' }), recuperar, descartarBtn));
   }
+  const textoMudou = () => [notasCard, notasItem?.reg].some((reg) => reg?.editor && textoDe(reg) !== reg.inicial);
+  const sujo = () => !!nodos && (estado.sujo || textoMudou() || nodos.titulo.value.trim() !== (card()?.title ?? ''));
+  registrarTextoNaoSalvo(() => !folha.hidden && sujo());
 
-  function mostrarConflito(reg) {
-    const chave = chaveNota(reg);
-    const ver = criar('button', { type: 'button', class: 'btn', 'data-acao': 'ver-recente', texto: 'Ver a versão mais recente' });
-    const manter = criar('button', { type: 'button', class: 'btn', 'data-acao': 'manter', texto: 'Manter a minha' });
-    ver.addEventListener('click', () => tentar(async () => {
+  // Antes de gravar, confere no banco se a anotação ainda é a que foi aberta: se outro aparelho a mudou, não sobrescreve.
+  async function conferirConflitos() {
+    for (const reg of [notasCard, notasItem?.reg]) {
+      if (!reg?.editor) continue;
+      const texto = textoDe(reg);
+      if (texto === reg.inicial) continue;
       const atual = await store.get(reg.tabela, reg.id);
-      if (!atual) throw new Error('Esta anotação não existe mais.');
-      // O texto do usuário já está no rascunho (guardado a cada alteração) e será oferecido de novo.
-      // Se ele foi digitado com o aviso de outro rascunho aberto, está em `:novo`: vai para `:outro`,
-      // para nem "Recuperar" (que descarta o `:novo`) nem novas digitações o apagarem.
-      const novo = lerRascunho(reg.tabela, reg.id, NOVO);
-      if (novo) { guardarRascunho(reg.tabela, reg.id, novo.texto, novo.base, OUTRO); apagarRascunho(reg.tabela, reg.id, NOVO); }
-      const p = pendentes.get(chave);
-      clearTimeout(p?.timer);
-      pendentes.delete(chave);
-      reg.conflito = false;
-      reg.conflitoEl?.replaceChildren();
-      reg.base = atual.notes;
-      estado.substituirLocal(reg.tabela, atual);
-      reg.editor.definir(comEnderecos(atual.notes, reg.mapa));
-      situacao('');
-      oferecerRascunho(reg);
-    }));
-    manter.addEventListener('click', () => {
-      const p = pendentes.get(chave);
-      if (!p) return;
-      p.forcar = true;
-      descarregar(chave);
-    });
-    reg.conflitoEl?.replaceChildren(criar('div', { class: 'conflito', role: 'alert' },
-      criar('span', { texto: CONFLITO }), criar('div', { class: 'linha-botoes' }, ver, manter)));
-  }
-
-  function mudou(reg) {
-    guardarRascunho(reg.tabela, reg.id, textoDe(reg), reg.base, reg.avisoAberto ? NOVO : '');
-    situacao('Salvando…');
-    const chave = chaveNota(reg);
-    const p = pendentes.get(chave) || { reg, timer: null, emCurso: null };
-    clearTimeout(p.timer);
-    p.reg = reg;
-    p.timer = setTimeout(() => descarregar(chave), ESPERA_GRAVAR);
-    pendentes.set(chave, p);
-  }
-
-  // Antes de gravar, confere no banco se a anotação ainda é a `base`: se outro aparelho a mudou, não sobrescreve.
-  async function gravarNota(chave, p) {
-    const { reg } = p;
-    const linha = linhaDe(reg);
-    const texto = textoDe(reg);
-    if (!linha) { pendentes.delete(chave); apagarRascunho(reg.tabela, reg.id); return true; }
-    try {
-      if (texto !== reg.base) {
-        if (!p.forcar) {
-          const atual = await store.get(reg.tabela, reg.id);
-          if (atual && atual.notes !== reg.base && atual.notes !== texto) {
-            // Fica pendente e com rascunho, como numa falha: o card só fecha depois de o usuário escolher.
-            reg.conflito = true;
-            mostrarConflito(reg);
-            situacao('Não salvo');
-            return false;
-          }
-        }
-        await estado.alterar(reg.tabela, reg.id, { notes: texto });
-        reg.base = texto;
-      }
-    } catch (err) {
-      // Fica pendente e com rascunho: fechar, arquivar ou trocar de card não seguem até gravar.
-      erro(err.message || 'Não foi possível salvar.');
-      situacao('Não salvo');
-      return false;
+      if (atual && atual.notes !== reg.base && atual.notes !== texto) throw new Error(CONFLITO);
     }
-    p.forcar = false;
-    if (reg.conflito) { reg.conflito = false; reg.conflitoEl?.replaceChildren(); }
-    if (reg.vivo && textoDe(reg) !== texto) return true; // digitou durante a gravação: o resto já está agendado
-    if (!p.timer) pendentes.delete(chave);
-    // Com o aviso de rascunho aberto, o rascunho antigo continua guardado até o usuário escolher.
-    apagarRascunho(reg.tabela, reg.id, reg.avisoAberto ? NOVO : undefined);
-    erro('');
-    situacao('Salvo');
-    return true;
   }
-
-  function descarregar(chave) {
-    const p = pendentes.get(chave);
-    if (!p) return Promise.resolve(true);
-    clearTimeout(p.timer);
-    p.timer = null;
-    if (!p.emCurso) p.emCurso = gravarNota(chave, p).finally(() => { p.emCurso = null; });
-    return p.emCurso;
-  }
-  // Repete enquanto surgir texto novo durante uma gravação.
-  async function descarregarTudo() {
-    for (let volta = 0; volta < 5 && pendentes.size; volta++) {
-      const resultados = await Promise.all([...pendentes.keys()].map(descarregar));
-      if (resultados.includes(false)) return false;
-    }
-    return !pendentes.size;
-  }
-  function descartar(tabela, id) {
-    const chave = `${tabela}:${id}`;
-    clearTimeout(pendentes.get(chave)?.timer);
-    pendentes.delete(chave);
-    apagarRascunho(tabela, id);
-  }
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') descarregarTudo(); });
-  window.addEventListener('pagehide', () => { descarregarTudo(); });
-  registrarTextoNaoSalvo(() => pendentes.size > 0);
-
 
   function fecharNotasItem() {
     if (!notasItem) return;
-    notasItem.reg.destruir();
-    const l = linhas.get(notasItem.id);
+    const { reg, id } = notasItem;
+    if (reg.editor && linhaDe(reg) && textoDe(reg) !== reg.inicial) estado.alterar('items', id, { notes: textoDe(reg) });
+    reg.destruir();
+    const l = linhas.get(id);
     if (l) { l.el.classList.remove('aberto'); l.expandir.setAttribute('aria-expanded', 'false'); }
     notasItem = null;
   }
 
   function ocultar() {
     fecharEscolhaAberta();
-    pendentes.forEach((p) => clearTimeout(p.timer));
-    pendentes.clear();
     notasCard?.destruir();
     notasCard = null;
-    fecharNotasItem();
+    if (notasItem) { notasItem.reg.destruir(); notasItem = null; }
     folha.hidden = true;
     folha.replaceChildren();
     document.body.classList.remove('sem-rolagem');
     cardId = null;
     nodos = null;
+    estado = real;
   }
+  // Fechar sem salvar pergunta antes se há alteração.
   async function fechar() {
-    if (!(await descarregarTudo())) return;
+    if (sujo() && !window.confirm(DESCARTAR)) return false;
     ocultar();
+    return true;
+  }
+  async function cancelar() { ocultar(); }
+  async function salvarTudo() {
+    if (!nodos) return;
+    nodos.salvarBtn.disabled = true;
+    try {
+      if (!(await tentar(async () => {
+        await conferirConflitos();
+        await coletar();
+        await estado.salvar(store);
+      }))) return;
+      ocultar();
+    } finally { if (nodos) nodos.salvarBtn.disabled = false; }
   }
 
   // ---- anexos
-  async function enviarArquivo(arquivo, idDoCard) {
+  // O arquivo só sobe ao tocar em Salvar: aqui só se escolhe o caminho e se guarda o arquivo na cópia.
+  function prepararArquivo(arquivo, idDoCard) {
     if (arquivo.size > LIMITE_ANEXO) throw new Error('O arquivo passa do limite de 10 MB.');
     const caminho = `${store.currentUser().id}/${idDoCard}/${crypto.randomUUID()}-${nomeParaCaminho(arquivo.name)}`;
-    await store.uploadFile(caminho, arquivo);
-    return caminho;
-  }
-  async function criarAnexoDeArquivo(arquivo, idDoCard, itemId = null) {
-    const caminho = await enviarArquivo(arquivo, idDoCard);
-    try {
-      await estado.criar('attachments', { card_id: idDoCard, item_id: itemId, kind: 'file', name: arquivo.name || 'arquivo', path: caminho });
-    } catch (err) {
-      store.removeFile(caminho).catch(() => {});
-      throw err;
-    }
+    estado.arquivos.set(caminho, arquivo);
     return caminho;
   }
   async function colarImagem(reg, arquivo) {
     erro('');
     try {
       const idDoCard = reg.tabela === 'cards' ? reg.id : linhaDe(reg).card_id;
-      const caminho = await criarAnexoDeArquivo(arquivo, idDoCard, reg.tabela === 'items' ? reg.id : null);
-      const url = await store.signedUrl(caminho);
+      const caminho = prepararArquivo(arquivo, idDoCard);
+      await estado.criar('attachments', { card_id: idDoCard, item_id: reg.tabela === 'items' ? reg.id : null, kind: 'file', name: arquivo.name || 'arquivo', path: caminho });
+      const url = URL.createObjectURL(arquivo);
       reg.mapa[caminho] = url;
       return url;
     } catch (err) {
@@ -314,7 +173,7 @@ export function iniciarCard({ estado, store }) {
     const janela = window.open('about:blank', '_blank');
     if (janela) janela.opener = null;
     try {
-      const url = await store.signedUrl(caminho);
+      const url = await urlDeArquivo(caminho);
       if (janela) janela.location.href = url; else window.location.href = url;
     } catch (err) {
       janela?.close();
@@ -326,11 +185,7 @@ export function iniciarCard({ estado, store }) {
     const excluirBtn = criar('button', { type: 'button', class: 'btn-icone', 'data-acao': 'excluir', 'aria-label': 'Excluir anexo', title: 'Excluir anexo', texto: '×' });
     excluirBtn.addEventListener('click', () => {
       if (!window.confirm('Excluir este anexo?')) return;
-      tentar(async () => {
-        await estado.excluir('attachments', a.id);
-        // O arquivo sem linha só ocupa espaço; não vale travar a exclusão por isso.
-        if (a.path) await store.removeFile(a.path).catch(() => {});
-      });
+      tentar(() => estado.excluir('attachments', a.id));
     });
     let nome;
     const extras = [];
@@ -349,15 +204,9 @@ export function iniciarCard({ estado, store }) {
       entrada.addEventListener('change', () => {
         const arquivo = entrada.files[0];
         if (!arquivo) return;
-        const idDoCard = cardId;
         tentar(async () => {
-          const caminho = await enviarArquivo(arquivo, idDoCard);
-          try {
-            await estado.alterar('attachments', a.id, { kind: 'file', path: caminho, url: null, name: arquivo.name });
-          } catch (err) {
-            store.removeFile(caminho).catch(() => {});
-            throw err;
-          }
+          const caminho = prepararArquivo(arquivo, cardId);
+          await estado.alterar('attachments', a.id, { kind: 'file', path: caminho, url: null, name: arquivo.name });
         }).finally(() => { entrada.value = ''; });
       });
       extras.push(criar('p', { class: 'anexo-aviso', texto: 'Arquivo do Trello: anexe de novo' }), anexar, entrada);
@@ -380,17 +229,12 @@ export function iniciarCard({ estado, store }) {
   const linhas = new Map();
   const grupos = new Map();
 
-  // Abrir as anotações de um item fecha as do item que estava aberto, depois de gravá-las.
-  async function expandir(itemId, abrir) {
+  // Abrir as anotações de um item fecha as do item que estava aberto (o texto dele vai para a cópia de trabalho).
+  function expandir(itemId, abrir) {
     const l = linhas.get(itemId);
     if (!l) return;
     const aberto = abrir ?? notasItem?.id !== itemId;
-    if (notasItem && (!aberto || notasItem.id !== itemId)) {
-      const anterior = notasItem;
-      if (pendentes.has(chaveNota(anterior.reg)) && !(await descarregar(chaveNota(anterior.reg)))) return;
-      if (notasItem !== anterior) return; // outra ação trocou o item enquanto gravava
-      fecharNotasItem();
-    }
+    if (notasItem && (!aberto || notasItem.id !== itemId)) fecharNotasItem();
     if (!aberto || notasItem) return;
     l.el.classList.add('aberto');
     l.expandir.setAttribute('aria-expanded', 'true');
@@ -404,6 +248,12 @@ export function iniciarCard({ estado, store }) {
     const btn = (acao, texto, rotulo) => criar('button', { type: 'button', class: 'btn-icone item-acao', 'data-acao': acao, 'aria-label': rotulo, title: rotulo, texto });
     const expandirBtn = btn('expandir', '▾', 'Anotações do item');
     expandirBtn.setAttribute('aria-expanded', 'false');
+    // Item com texto nas anotações: a seta fica marcada, para dar para ver sem abrir.
+    const marcar = () => {
+      const comTexto = !!atual()?.notes?.trim();
+      expandirBtn.classList.toggle('tem-notas', comTexto);
+      expandirBtn.title = comTexto ? 'Anotações do item (tem texto)' : 'Anotações do item';
+    };
     const subir = btn('subir', '↑', 'Subir item');
     const descer = btn('descer', '↓', 'Descer item');
     const excluir = btn('excluir', '×', 'Excluir item');
@@ -434,11 +284,10 @@ export function iniciarCard({ estado, store }) {
     descer.addEventListener('click', () => mover(1));
     excluir.addEventListener('click', () => {
       if (!window.confirm('Excluir este item?')) return;
-      descartar('items', id);
-      if (notasItem?.id === id) fecharNotasItem();
+      if (notasItem?.id === id) { notasItem.reg.destruir(); notasItem = null; }
       tentar(() => estado.excluir('items', id));
     });
-    return { el, feito, titulo, notas, expandir: expandirBtn };
+    return { el, feito, titulo, notas, expandir: expandirBtn, marcar };
   }
 
   function criarGrupo(nome) {
@@ -474,6 +323,7 @@ export function iniciarCard({ estado, store }) {
         if (!linhas.has(item.id)) linhas.set(item.id, criarLinha(item.id));
         const l = linhas.get(item.id);
         l.feito.checked = item.done;
+        l.marcar();
         if (document.activeElement !== l.titulo) l.titulo.value = item.title;
         return l.el;
       });
@@ -603,6 +453,7 @@ export function iniciarCard({ estado, store }) {
     const c = card();
     if (!c) { ocultar(); return; }
     if (document.activeElement !== nodos.titulo) nodos.titulo.value = c.title;
+    if (document.activeElement !== nodos.vencimento) nodos.vencimento.value = c.due_date || '';
     const { feitos, total } = progresso(c.id, itensDoCard());
     nodos.progressoCaixa.hidden = !total;
     nodos.progresso.textContent = `${feitos} de ${total}`;
@@ -618,7 +469,6 @@ export function iniciarCard({ estado, store }) {
     desenharAnexos();
   }
 
-  // ---- montagem
   function montar(c) {
     linhas.clear(); grupos.clear();
     const fecharBtn = criar('button', { type: 'button', class: 'btn-icone', id: 'card-fechar', 'aria-label': 'Fechar', title: 'Fechar', texto: '←' });
@@ -653,17 +503,20 @@ export function iniciarCard({ estado, store }) {
     const arquivar = criar('button', { type: 'button', class: 'btn', id: 'card-arquivar' });
     const excluir = criar('button', { type: 'button', class: 'btn perigo', id: 'card-excluir', texto: 'Excluir card' });
     const erroEl = criar('div', { class: 'erro', id: 'card-erro', role: 'alert' });
-    const salvar = criar('span', { id: 'card-salvar', class: 'card-salvar', 'aria-live': 'polite' });
+    const cancelarBtn = criar('button', { type: 'button', class: 'btn', id: 'card-cancelar', texto: 'Cancelar' });
+    const salvarBtn = criar('button', { type: 'button', class: 'btn btn-principal', id: 'card-salvar', texto: 'Salvar' });
+    const vencimento = criar('input', { type: 'date', id: 'card-vencimento', 'aria-label': 'Vencimento' });
+    const vencimentoLimpar = criar('button', { type: 'button', class: 'btn', id: 'card-vencimento-limpar', texto: 'Limpar' });
     const anexos = criar('div', { id: 'card-anexos' });
     const flashEstudar = criar('button', { type: 'button', class: 'btn btn-principal', id: 'card-flash-estudar' });
     // Ao sair da sessão, volta para este card (por cima do Quadro).
     flashEstudar.addEventListener('click', async () => {
       const id = cardId; // fechar() limpa o card aberto
-      await fechar();
+      if (!(await fechar())) return;
       estudar({ cardId: id }, () => { irParaTela('quadro'); abrirCard(id); });
     });
     const flashAdicionar = criar('button', { type: 'button', class: 'btn', id: 'card-flash-adicionar' }, criar('i', { class: 'ti ti-plus', 'aria-hidden': 'true' }), ' Adicionar');
-    flashAdicionar.addEventListener('click', () => abrirFormularioFlash(estado, { cardId }));
+    flashAdicionar.addEventListener('click', () => abrirFormularioFlash(real, { cardId }));
     const flashLista = criar('div', { class: 'flash-lista' });
     const flashResumo = criar('p', { class: 'suave' });
     const linkAbrir = criar('button', { type: 'button', class: 'btn', id: 'anexo-link-abrir', texto: 'Adicionar link' });
@@ -674,11 +527,13 @@ export function iniciarCard({ estado, store }) {
 
     folha.replaceChildren(
       criar('header', { class: 'card-cabecalho' },
-        criar('div', { class: 'card-cabecalho-linha' }, fecharBtn, titulo, salvar), progressoCaixa),
+        criar('div', { class: 'card-cabecalho-linha' }, fecharBtn, titulo), progressoCaixa),
       criar('div', { class: 'card-corpo' },
         criar('section', { class: 'card-categoria' }, criar('h3', { texto: 'Categoria' }),
           criar('div', { class: 'card-escolhas' }, escolhaTag.el, escolhaSub.el), tagOutras),
         criar('section', {}, blocoLista),
+        criar('section', { class: 'card-vencimento' }, criar('h3', { texto: 'Vencimento' }),
+          criar('div', { class: 'linha-botoes' }, vencimento, vencimentoLimpar)),
         criar('section', { id: 'card-na-agenda', class: 'card-na-agenda' }, fixa),
         criar('section', {}, criar('h3', { texto: 'Anotações' }), notas),
         criar('section', {}, criar('h3', { texto: 'Itens' }), itens, criar('div', { class: 'linha-botoes' }, novoGrupoBtn), grupoForm),
@@ -687,10 +542,15 @@ export function iniciarCard({ estado, store }) {
         criar('section', {}, criar('h3', { texto: 'Anexos' }), anexos,
           criar('div', { class: 'linha-botoes' }, linkAbrir), linkForm),
         erroEl,
-        criar('div', { class: 'card-acoes' }, arquivar, excluir)));
-    nodos = { titulo, progresso, progressoCaixa, barra, escolhaTag, escolhaSub, tagOutras, lista, blocoLista, fixa, notas, itens, arquivar, erro: erroEl, salvar, anexos, flashEstudar, flashLista, flashResumo };
+        criar('div', { class: 'card-acoes' }, arquivar, excluir)),
+      criar('footer', { class: 'card-barra-salvar' }, cancelarBtn, salvarBtn));
+    nodos = { titulo, progresso, progressoCaixa, barra, escolhaTag, escolhaSub, tagOutras, lista, blocoLista, fixa, notas, itens, arquivar, erro: erroEl, anexos, flashEstudar, flashLista, flashResumo, salvarBtn, vencimento };
 
     fecharBtn.addEventListener('click', fechar);
+    cancelarBtn.addEventListener('click', cancelar);
+    salvarBtn.addEventListener('click', salvarTudo);
+    vencimento.addEventListener('change', () => tentar(() => estado.alterar('cards', cardId, { due_date: vencimento.value || null })));
+    vencimentoLimpar.addEventListener('click', () => { vencimento.value = ''; tentar(() => estado.alterar('cards', cardId, { due_date: null })); });
     const renomear = () => {
       const novo = titulo.value.trim();
       if (!novo) { titulo.value = card().title; return; }
@@ -723,30 +583,26 @@ export function iniciarCard({ estado, store }) {
           }
         });
     });
+    // Arquivar e excluir valem na hora (são do card inteiro); o que estava por salvar se perde.
     arquivar.addEventListener('click', async () => {
-      const atual = card();
-      if (atual.archived) { await tentar(() => restaurarCard(estado, atual)); return; }
-      if (!(await descarregarTudo())) return;
-      if (await tentar(() => arquivarCard(estado, cardId))) ocultar();
+      const atual = real.dados.cards.find((x) => x.id === cardId);
+      if (atual.archived) { await tentar(() => restaurarCard(real, atual)); return; }
+      if (sujo() && !window.confirm(DESCARTAR)) return;
+      if (await tentar(() => arquivarCard(real, cardId))) ocultar();
     });
     excluir.addEventListener('click', async () => {
       if (!window.confirm(PERGUNTA_EXCLUIR_CARD)) return;
       const id = cardId;
-      const ok = await tentar(() => excluirCard(estado, id));
-      if (ok) {
-        // Card e itens não existem mais: o que estava por gravar e os rascunhos deles vão junto.
-        for (const chave of [...pendentes.keys()]) { const [t, x] = chave.split(':'); descartar(t, x); }
-        apagarRascunho('cards', id);
-        ocultar();
-      }
+      if (await tentar(() => excluirCard(real, id))) ocultar();
     });
   }
 
   abrirImpl = async function abrir(id, opcoes = {}) {
-    if (!estado.dados.cards.some((c) => c.id === id)) return;
-    if (!(await descarregarTudo())) return;
-    ocultar();
+    if (!real.dados.cards.some((c) => c.id === id)) return;
+    if (!folha.hidden && !(await fechar())) return;
     cardId = id;
+    estado = criarRascunho(real, id);
+    estado.aoMudar(() => { if (cardId && !folha.hidden) atualizar(); });
     // Visível antes de montar: o editor visual mede a largura da barra ao ser criado.
     folha.hidden = false;
     montar(card());
@@ -766,5 +622,10 @@ export function iniciarCard({ estado, store }) {
     if (e.target.matches?.('#card-titulo, .item-titulo')) { e.target.blur(); return; }
     fechar();
   });
-  estado.aoMudar(() => { if (cardId && !folha.hidden) atualizar(); });
+  real.aoMudar(() => {
+    if (!cardId || folha.hidden) return;
+    if (!real.dados.cards.some((c) => c.id === cardId)) { ocultar(); return; }
+    estado.sincronizar?.();
+    atualizar();
+  });
 }

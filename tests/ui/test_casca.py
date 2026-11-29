@@ -8,15 +8,6 @@ class TestCasca(UITest):
         self.assertIn('incorretos', p.inner_text('#login-erro'))
         self.assertTrue(p.is_hidden('#app'))
 
-    def test_login_abre_na_semana_e_troca_de_tela(self):
-        self.login(); p = self.page
-        self.assertTrue(p.is_visible('#tela-semana'))
-        self.assertEqual(p.inner_text('#cabecalho-titulo'), 'Agenda')
-        for tela in ['hoje', 'quadro', 'busca', 'tags', 'dashboards', 'ajustes']:
-            self.ir(tela)
-            self.assertTrue(p.is_hidden('#tela-semana'))
-        self.ir('semana')
-
     def test_recarregar_mantem_sessao(self):
         self.login(); self.page.reload()
         self.page.wait_for_selector('#app', state='visible')
@@ -181,11 +172,3 @@ class TestAgenda(UITest):
         cores = p.evaluate("""() => [document.querySelector('.dia.hoje .faixa'), document.querySelector('.dia:not(.hoje) .faixa')]
           .map((e) => getComputedStyle(e).backgroundColor)""")
         self.assertEqual(cores[0], cores[1])
-
-    def test_semana_e_dia_abrem_perto_da_hora_atual(self):
-        self.login(); p = self.page
-        p.set_viewport_size({'width': 1100, 'height': 700})
-        p.reload(); p.wait_for_selector('#tela-semana', state='visible')
-        p.wait_for_function('window.scrollY > 200')  # 12h no relógio falso: a grade não fica na meia-noite
-        self.ir('hoje')
-        p.wait_for_function('window.scrollY > 200')

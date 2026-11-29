@@ -15,8 +15,7 @@ import { iniciarBloco, abrirBloco } from './telas/bloco.js';
 import { blocosDoPeriodo } from './regras/calendario.js';
 import { refDoBloco } from './regras/lembretes.js';
 import { sincronizar as sincronizarAparelho } from './notificacoes.js';
-import { iniciarSemana } from './telas/semana.js';
-import { iniciarHoje, mostrarDia } from './telas/hoje.js';
+import { iniciarSemana, mostrarSemana } from './telas/semana.js';
 import { iniciarBusca } from './telas/busca.js';
 import { isoDe } from './regras/datas.js';
 import { haTextoNaoSalvo } from './telas/folhas.js';
@@ -48,8 +47,7 @@ if ('serviceWorker' in navigator && !window.__TEST_STORE__) {
   iniciarCard({ estado, store });
   iniciarBloco({ estado, abrirCard });
   iniciarSemana({ estado, abrirCard });
-  iniciarHoje({ estado, abrirCard });
-  iniciarBusca({ estado, abrirCard, mostrarDia });
+  iniciarBusca({ estado, abrirCard, mostrarDia: mostrarSemana });
   let dentro = false;
   let ultimoDia = null;
   let voltando = null;
@@ -84,7 +82,7 @@ if ('serviceWorker' in navigator && !window.__TEST_STORE__) {
     const ref = u.searchParams.get('bloco');
     if (!data || !/^\d{4}-\d{2}-\d{2}$/.test(data)) return;
     history.replaceState(null, '', location.pathname);
-    mostrarDia(data);
+    mostrarSemana(data);
     const bloco = ref && blocosDoPeriodo(estado.dados.commitments, estado.dados.blocks, data, data).find((b) => refDoBloco(b) === ref);
     if (bloco) abrirBloco(bloco);
   }

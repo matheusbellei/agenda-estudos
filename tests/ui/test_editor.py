@@ -25,7 +25,7 @@ class TestEditorVisual(UITest):
         p.wait_for_selector('#card-notas .toastui-editor-ww-container .toastui-editor-contents')
 
     def fechar(self):
-        self.page.click('#card-fechar')
+        self.page.click('#card-salvar')
         self.page.wait_for_selector('#folha-card', state='hidden')
 
     def test_biblioteca_carregou(self):
@@ -104,12 +104,12 @@ class TestEditorVisual(UITest):
           dt.items.add(new File([new Uint8Array([137, 80, 78, 71])], 'quadro.png', { type: 'image/png' }));
           const ev = new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true });
           document.querySelector(ww).dispatchEvent(ev); }""", WW)
-        p.wait_for_function('window.__memdb.attachments.length === 1')
+        p.wait_for_selector(WW + ' img')
+        self.assertEqual(len(self.db()['attachments']), 0)  # só grava ao salvar
+        self.fechar()
         a = self.db()['attachments'][0]
         self.assertEqual((a['kind'], a['name']), ('file', 'quadro.png'))
         self.assertTrue(a['path'].startswith('u1/'))
-        p.wait_for_selector(WW + ' img')
-        self.fechar()
         self.assertIn(f"](anexo:{a['path']})", self.db()['cards'][0]['notes'])
 
     def test_quebra_forcada_nao_cola_palavras_ao_editar(self):
@@ -184,7 +184,6 @@ class TestEditorVisual(UITest):
         p.evaluate("""(ww) => { const dt = new DataTransfer();
           dt.items.add(new File([new Uint8Array([137, 80, 78, 71])], 'foto [1].png', { type: 'image/png' }));
           document.querySelector(ww).dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }""", WW)
-        p.wait_for_function('window.__memdb.attachments.length === 1')
         p.wait_for_selector(WW + ' img')
         self.fechar()
         a = self.db()['attachments'][0]

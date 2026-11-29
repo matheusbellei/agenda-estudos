@@ -45,6 +45,7 @@ create table public.cards (
   archived_at  timestamptz,  -- quando foi arquivado (grupos do Arquivo)
   created_at   timestamptz not null default now(),
   completed_at timestamptz,
+  due_date    date,
   is_fixed     boolean not null default false,
   fixed_days   int[] not null default '{}',
   trello_id    text,

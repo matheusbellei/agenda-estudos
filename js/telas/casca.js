@@ -1,8 +1,8 @@
 // Casca do app: login, abas e troca de telas.
 const telas = {};
-// Agenda (item do menu) = Semana; o dia (tela "hoje") abre tocando no nome do dia e volta para a Semana.
-const AGENDA = ['hoje', 'semana'];
-const TITULOS = { hoje: 'Agenda', semana: 'Agenda', quadro: 'Quadro', busca: 'Busca', tags: 'Tags', dashboards: 'Dashboards', flashcards: 'Flashcards', 'flash-sessao': 'Estudar flashcards', ajustes: 'Configurações' };
+// Agenda (item do menu) = Semana.
+const AGENDA = ['semana'];
+const TITULOS = { semana: 'Agenda', quadro: 'Quadro', busca: 'Busca', tags: 'Tags', dashboards: 'Dashboards', flashcards: 'Flashcards', 'flash-sessao': 'Estudar flashcards', ajustes: 'Configurações' };
 const $ = (s) => document.querySelector(s);
 
 export function registrarTela(nome, { mostrar }) {

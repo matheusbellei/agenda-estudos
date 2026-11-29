@@ -1,0 +1,6 @@
+js/telas/fixas.js
+js/telas/revisao.js
+js/telas/fila.js
+js/telas/hoje.js
+tests/ui/test_fixas.py
+tests/ui/test_revisao.py

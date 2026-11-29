@@ -13,7 +13,8 @@ class CardTagBase(QuadroBase):
         p.wait_for_selector('#folha-card', state='visible')
 
     def fechar(self):
-        self.page.click('#card-fechar')
+        # Salva e fecha: o card só grava ao tocar em Salvar.
+        self.page.click('#card-salvar')
         self.page.wait_for_selector('#folha-card', state='hidden')
 
     def preparar_tags(self):
@@ -34,9 +35,11 @@ class CardTagBase(QuadroBase):
         return sorted(cc['category_id'] for cc in self.db()['card_categories'] if cc['card_id'] == self.cid)
 
     def esperar(self, ids):
-        alvo = sorted(ids)
-        self.page.wait_for_function(
-            f"JSON.stringify(window.__memdb.card_categories.filter(c => c.card_id === '{self.cid}').map(c => c.category_id).sort()) === '{json.dumps(alvo).replace(' ', '')}'")
+        """Salva o card, confere o que ficou gravado e reabre para o teste seguir."""
+        self.page.click('#card-salvar')
+        self.page.wait_for_selector('#folha-card', state='hidden')
+        self.assertEqual(self.do_card(), sorted(ids))
+        self.abrir()
 
     def escolher_tag(self, nome):
         p = self.page
@@ -152,12 +155,9 @@ class TestCardTag(CardTagBase):
         self.preparar_tags(); p = self.page
         self.seed('card_categories', [{'card_id': self.cid, 'category_id': self.cat['Orações']}])
         p.reload(); p.wait_for_selector('#app', state='visible'); self.ir('quadro'); self.abrir()
-        p.evaluate("window.__memAtraso = { removeWhere: 300, insert: 300 }")
         p.click('#card-subtags'); p.click(f'#card-subtags-lista [data-cat="{self.cat["Estudo pessoal"]}"]')
         p.click('#card-subtags'); p.click('#card-subtags-lista [data-cat=""]')
-        p.wait_for_timeout(200); p.wait_for_function('!window.__memGravando')
-        p.wait_for_timeout(800); p.wait_for_function('!window.__memGravando')
-        self.assertEqual(self.do_card(), [self.cat['Espiritual']])
+        self.esperar([self.cat['Espiritual']])
 
     def test_mesma_tag_em_card_antigo_nao_apaga_nada(self):
         self.preparar_tags(); p = self.page

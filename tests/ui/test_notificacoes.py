@@ -156,7 +156,7 @@ class TestLembreteNoBloco(NotifBase):
         self.page.goto(self.base + '?bloco=b1&data=2026-11-18')
         self.page.wait_for_selector('#folha-bloco:not([hidden])')
         self.assertEqual(self.page.input_value('#bloco-titulo'), 'Aula de espanhol')
-        self.assertTrue(self.page.is_visible('#tela-hoje'))
+        self.assertTrue(self.page.is_visible('#tela-semana'))
 
     def test_bloco_gravado_de_fixa_mostra_o_proprio_lembrete_e_nao_o_da_fixa(self):
         self.page.add_init_script(SIMULADOR)

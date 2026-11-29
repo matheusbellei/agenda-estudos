@@ -282,6 +282,7 @@ body.sem-rolagem { overflow: hidden; }
 .item-feito { width: 20px; height: 20px; flex: none; accent-color: var(--cumprido); margin: 0 6px 0 0; }
 .item-titulo { flex: 1; min-width: 0; background: none; border: 1px solid transparent; border-radius: 8px; padding: 7px 6px; }
 .item-titulo:focus { background: var(--creme); border-color: var(--borda-campo); outline: none; }
+.item-acao.tem-notas { color: var(--caramelo); font-weight: 700; }
 .item-acao { padding: 6px 7px; font-size: 16px; flex: none; min-width: 30px; }
 .item:has(.item-feito:checked) .item-titulo { text-decoration: line-through; color: var(--texto-suave); }
 .item-detalhe { display: none; padding: 0 10px 10px; }
@@ -306,7 +307,10 @@ body.sem-rolagem { overflow: hidden; }
 #backup-resumo { margin-top: 12px; overflow-wrap: anywhere; }
 
 /* Anotações: situação da gravação, rascunho e editor visual na paleta */
-.card-salvar { flex: none; font-size: 12px; color: var(--barra-suave); white-space: nowrap; }
+.card-barra-salvar { position: sticky; bottom: 0; z-index: 2; display: flex; justify-content: flex-end; gap: 8px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--creme); border-top: 1px solid var(--borda-campo); }
+.card-vencimento input[type="date"] { min-height: 44px; padding: 6px 12px; background: var(--espuma); border: 1px solid var(--borda-campo); border-radius: 10px; }
+.quadro-vence { font-size: .75rem; color: var(--texto-suave); }
+.quadro-vence.atrasado { color: var(--barra-suave); font-weight: 600; }
 .rascunho { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: var(--latte); border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; font-size: 13px; }
 .rascunho span { flex: 1 1 160px; font-weight: 500; }
 .rascunho .btn { padding: 6px 12px; }

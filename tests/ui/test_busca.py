@@ -73,14 +73,14 @@ class TestBusca(UITest):
         self.buscar('a')
         p.wait_for_selector('#busca-resultados:has-text("pelo menos 2")')
 
-    def test_no_lugar_abre_o_dia_em_hoje(self):
+    def test_no_lugar_abre_a_semana_do_dia(self):
         self.preparar(); p = self.page
         self.buscar('parque')
         p.wait_for_selector(f'.resultado[data-bloco="{self.bloco}"]')
         self.assertIn('No lugar · 17/11', p.inner_text('.resultado'))
         p.click('.resultado')
-        p.wait_for_selector('#tela-hoje', state='visible')
-        self.assertIn('17 de novembro', p.inner_text('#dia-titulo'))
+        p.wait_for_selector('#tela-semana', state='visible')
+        self.assertIn('16 a 22 de novembro', p.inner_text('#sem-titulo'))
         self.assertEqual(p.locator('#folha-card').is_visible(), False)
 
     def test_filtro_por_categoria(self):
@@ -112,6 +112,7 @@ class TestBusca(UITest):
         p.wait_for_selector('#folha-card', state='visible')
         p.fill('#card-titulo', 'Francês avançado B')
         p.press('#card-titulo', 'Enter')
+        p.click('#card-salvar')
         p.wait_for_function("window.__memdb.cards.some(c => c.title === 'Francês avançado B')")
         p.wait_for_selector('#busca-resultados .resultado:has-text("Francês avançado B")')
 
