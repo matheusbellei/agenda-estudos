@@ -108,6 +108,53 @@ class TestAplicarModelo(ModelosBase):
         self.assertEqual(self.blocos('2026-11-16', '2026-11-29'), antes)
 
 
+class TestLimparEOrganizar(ModelosBase):
+    def preparar(self):
+        self.entrar(blocks=[
+            B('2026-11-17', 480, titulo='Ter passado'), B('2026-11-19', 480, titulo='Qui planejado'), B('2026-11-19', 600, 'done', titulo='Qui cumprido'),
+            B('2026-11-20', 480, titulo='Sex planejado')])
+
+    def test_botao_chama_organizar_e_dias_passados_ficam_desativados(self):
+        self.preparar(); p = self.page
+        self.assertIn('Organizar', p.inner_text('#semana-modelos'))
+        self.abrir()
+        self.assertEqual(p.inner_text('#modelos-janela .menu-folha > h3'), 'Organizar')
+        self.assertTrue(p.locator('#limpar-dia-escolha option[value="2026-11-17"]').is_disabled())
+        self.assertEqual(p.input_value('#limpar-dia-escolha'), QUA)
+
+    def test_limpar_dia_remove_so_o_planejado_do_dia(self):
+        self.preparar(); p = self.page
+        self.abrir()
+        p.select_option('#limpar-dia-escolha', '2026-11-19'); p.click('#limpar-dia')
+        p.wait_for_selector('#modelo-aviso')
+        self.assertEqual(p.inner_text('#modelo-contagem'), 'Sai 1 planejado.')
+        p.click('#modelo-confirmar')
+        p.wait_for_function("!window.__memdb.blocks.some(b => b.title === 'Qui planejado' && !b.cancelled)")
+        self.assertEqual(self.blocos('2026-11-16', '2026-11-22'), [
+            ('2026-11-17', 480, 'Ter passado', 'planned'), ('2026-11-19', 600, 'Qui cumprido', 'done'), ('2026-11-20', 480, 'Sex planejado', 'planned')])
+
+    def test_limpar_semana_nao_mexe_no_passado(self):
+        self.preparar(); p = self.page
+        self.abrir(); p.click('#limpar-semana')
+        p.wait_for_selector('#modelo-aviso')
+        p.uncheck('#modelo-manter-cumpridos')
+        self.assertEqual(p.inner_text('#modelo-contagem'), 'Saem 2 planejados e 1 cumprido.')
+        p.click('#modelo-confirmar')
+        p.wait_for_function("!window.__memdb.blocks.some(b => b.title === 'Sex planejado' && !b.cancelled)")
+        self.assertEqual(self.blocos('2026-11-16', '2026-11-22'), [('2026-11-17', 480, 'Ter passado', 'planned')])
+
+    def test_substituir_o_dia_com_modelo_de_dia(self):
+        self.entrar(modelos=[{'id': 'D1', 'nome': 'Dia de prova', 'tipo': 'dia', 'blocos': [dict(ITENS[0], dia=1)]}],
+                    blocks=[B('2026-11-20', 480, titulo='Sex planejado')]); p = self.page
+        self.abrir()
+        self.assertEqual(p.inner_text('.modelo-item[data-modelo="D1"] .modelo-aplicar'), 'Substituir o dia')
+        p.select_option('.modelo-item[data-modelo="D1"] .modelo-data', '2026-11-20')
+        p.click('.modelo-item[data-modelo="D1"] .modelo-aplicar'); p.wait_for_selector('#modelo-aviso')
+        p.click('#modelo-confirmar')
+        p.wait_for_function("window.__memdb.blocks.some(b => b.title === 'Do modelo seg' && b.date === '2026-11-20')")
+        self.assertEqual(self.blocos('2026-11-20', '2026-11-20'), [('2026-11-20', 420, 'Do modelo seg', 'planned')])
+
+
 class TestAjusteFixasNoModelo(ModelosBase):
     def test_opcao_grava_na_hora(self):
         self.entrar(); self.ir('ajustes'); p = self.page

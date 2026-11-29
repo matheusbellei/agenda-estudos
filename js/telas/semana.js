@@ -30,8 +30,8 @@ export function iniciarSemana({ estado }) {
   prox.addEventListener('click', () => { referencia = somaDias(referencia, 7); desenhar(); });
   hoje.addEventListener('click', () => { referencia = isoDe(new Date()); rolarParaAgora = true; desenhar(); });
   let rolarParaAgora = true;
-  const modelos = criar('button', { type: 'button', class: 'btn', id: 'semana-modelos', 'aria-label': 'Modelos de semana' },
-    criar('i', { class: 'ti ti-template', 'aria-hidden': 'true' }), ' Modelos');
+  const modelos = criar('button', { type: 'button', class: 'btn', id: 'semana-modelos', 'aria-label': 'Organizar a semana' },
+    criar('i', { class: 'ti ti-adjustments-horizontal', 'aria-hidden': 'true' }), ' Organizar');
   modelos.addEventListener('click', () => abrirModelos({ estado, segunda: inicioDaSemana(referencia) }));
   const topo = criar('div', { class: 'cal-topo' }, ant, titulo, hoje, prox, modelos);
 

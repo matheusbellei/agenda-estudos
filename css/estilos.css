@@ -600,16 +600,25 @@ span.anexo-nome { color: var(--espresso); text-decoration: none; }
 
 .janela-extra { z-index: 76; }
 .modelos-lista { display: grid; gap: 6px; }
-.modelo-item { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--linha); padding-top: 8px; }
+.modelo-item { display: grid; gap: 8px; border-top: 1px solid var(--linha); padding-top: 8px; }
+.modelo-topo { display: flex; align-items: center; gap: 8px; }
+.org-secao { display: grid; gap: 8px; background: var(--espuma); border: 1px solid var(--linha); border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+.org-secao h3 { margin: 0; font-size: 15px; }
+.org-ajuda { margin: 0; font-size: 13px; }
+.org-linha { display: flex; gap: 8px; align-items: center; }
+.org-linha > select, .org-linha > input { flex: 1; min-width: 0; }
+.org-linha-fim { justify-content: flex-end; }
+.org-secao select, .org-secao input[type=text] { background: var(--creme); border: 1px solid var(--borda-campo); border-radius: 10px; padding: 9px 12px; }
+.org-secao select:focus, .org-secao input:focus { outline: 2px solid var(--caramelo); outline-offset: 0; }
 .modelo-info { flex: 1; display: grid; }
 .modelo-dia-form { display: grid; gap: 8px; }
-.modelo-dia-form select, .modelo-dia-form input { width: 100%; background: var(--espuma); border: 1px solid var(--borda-campo); border-radius: 10px; padding: 10px 12px; }
+.modelo-dia-form select, .modelo-dia-form input { width: 100%; background: var(--creme); border: 1px solid var(--borda-campo); border-radius: 10px; padding: 10px 12px; }
 .modelo-dia-form select:focus, .modelo-dia-form input:focus { outline: 2px solid var(--caramelo); outline-offset: 0; }
 .modelo-dia-form #modelo-dia-salvar { justify-self: end; }
-.modelo-data { flex: none; background: var(--espuma); border: 1px solid var(--borda-campo); border-radius: 10px; padding: 6px 8px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.modelo-data { background: var(--creme); border: 1px solid var(--borda-campo); border-radius: 10px; padding: 6px 8px; font-size: 13px; font-variant-numeric: tabular-nums; }
 .modelo-data:focus { outline: 2px solid var(--caramelo); outline-offset: 0; }
 .modelo-contagem { font-weight: 600; }
-#modelo-nome { flex: 1; min-width: 0; background: var(--espuma); border: 1px solid var(--borda-campo); border-radius: 10px; padding: 9px 12px; }
+#modelo-nome { flex: 1; min-width: 0; background: var(--creme); border: 1px solid var(--borda-campo); border-radius: 10px; padding: 9px 12px; }
 
 /* ===== Flashcards ===== */
 #tela-flashcards, #tela-flash-sessao { display: grid; gap: 10px; }

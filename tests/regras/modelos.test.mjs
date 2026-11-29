@@ -77,3 +77,13 @@ test('itensDoDia: só os blocos daquele dia, com dia 1 (aplica em qualquer data)
   assert.deepEqual(plano.criar.map((b) => b.date), ['2026-11-25']);
   assert.deepEqual(plano.remover, []);
 });
+
+test('planoDeAplicacao sem itens serve para limpar: só sai o que é de hoje em diante e nada entra', () => {
+  const blocks = [b('2026-11-17', 600), b('2026-11-18', 600), b('2026-11-19', 600, { status: 'done' }), b('2026-11-20', 600, { cancelled: true })];
+  const dia = planoDeAplicacao({ itens: [], dados: dados(blocks), segunda: '2026-11-19', fim: '2026-11-19', hoje: '2026-11-18', manterCumpridos: false, manterNaoFeitos: true });
+  assert.deepEqual(dia.criar, []);
+  assert.equal(dia.remover.length, 1);
+  const semana = planoDeAplicacao({ itens: [], dados: dados(blocks), segunda: SEG, hoje: '2026-11-18', manterCumpridos: true, manterNaoFeitos: true });
+  assert.deepEqual(semana.criar, []);
+  assert.deepEqual(semana.contagem, { planejados: 1, cumpridos: 0, nao_feitos: 0 });
+});

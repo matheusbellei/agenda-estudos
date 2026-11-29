@@ -26,31 +26,65 @@ function itensParaSalvar(sem, com) {
   return { itens: sem };
 }
 
+// Seletor dos 7 dias da semana mostrada; dias que já passaram ficam desativados e o padrão é hoje (ou o primeiro dia que ainda vale).
+function seletorDeDia({ segunda, hoje, id, rotulo }) {
+  const sel = criar('select', { id, 'aria-label': rotulo });
+  for (let i = 0; i < 7; i += 1) {
+    const d = somaDias(segunda, i);
+    const o = criar('option', { value: d });
+    o.textContent = d < hoje ? `${dataLonga(d)} (já passou)` : d === hoje ? `${dataLonga(d)} (hoje)` : dataLonga(d);
+    o.disabled = d < hoje;
+    sel.append(o);
+  }
+  const padrao = [...sel.options].find((o) => !o.disabled);
+  if (padrao) sel.value = padrao.value;
+  else sel.disabled = true;
+  return sel;
+}
+
 export function abrirModelos({ estado, segunda }) {
   const fim = somaDias(segunda, 6);
   const rotulo = rotuloSemana([segunda, fim]);
-  const nome = criar('input', { id: 'modelo-nome', type: 'text', maxlength: '60', placeholder: 'Semana de prova', autocomplete: 'off' });
-  const salvar = criar('button', { type: 'button', class: 'btn btn-principal', id: 'modelo-salvar', texto: 'Salvar' });
-  const diaSel = criar('select', { id: 'modelo-dia-escolha' },
+  const hoje = hojeDoApp(estado);
+  const semanaPassou = fim < hoje;
+  const nome = criar('input', { id: 'modelo-nome', type: 'text', maxlength: '60', placeholder: 'Semana de prova', autocomplete: 'off', 'aria-label': 'Nome do modelo de semana' });
+  const salvar = criar('button', { type: 'button', class: 'btn btn-principal', id: 'modelo-salvar', texto: 'Salvar semana' });
+  const diaSel = criar('select', { id: 'modelo-dia-escolha', 'aria-label': 'Dia a salvar' },
     ...Array.from({ length: 7 }, (_, i) => { const d = somaDias(segunda, i); const o = criar('option', { value: d }); o.textContent = dataLonga(d); return o; }));
-  const nomeDia = criar('input', { id: 'modelo-dia-nome', type: 'text', maxlength: '60', placeholder: 'Dia de prova', autocomplete: 'off' });
+  const nomeDia = criar('input', { id: 'modelo-dia-nome', type: 'text', maxlength: '60', placeholder: 'Dia de prova', autocomplete: 'off', 'aria-label': 'Nome do modelo de dia' });
   const salvarDia = criar('button', { type: 'button', class: 'btn btn-principal', id: 'modelo-dia-salvar', texto: 'Salvar dia' });
+  const limparDiaSel = seletorDeDia({ segunda, hoje, id: 'limpar-dia-escolha', rotulo: 'Dia a limpar' });
+  const limparDia = criar('button', { type: 'button', class: 'btn', id: 'limpar-dia', texto: 'Limpar dia' });
+  const limparSemana = criar('button', { type: 'button', class: 'btn', id: 'limpar-semana', texto: 'Limpar semana' });
+  limparDia.disabled = limparDiaSel.disabled;
+  limparSemana.disabled = semanaPassou;
   const erro = criar('div', { class: 'erro', id: 'modelo-erro', role: 'alert' });
   const lista = criar('div', { class: 'modelos-lista' });
-  const { janela, fechar } = abrirJanela('modelos-janela', 'Modelos',
-    criar('label', { class: 'campo' }, criar('span', { texto: `Salvar ${rotulo} como modelo de semana` }),
-      criar('div', { class: 'linha-botoes' }, nome, salvar)),
-    criar('label', { class: 'campo' }, criar('span', { texto: 'Ou salvar um dia como modelo de dia' }),
+  const secao = (titulo, ajuda, ...filhos) => criar('section', { class: 'org-secao' },
+    criar('h3', { texto: titulo }), ...(ajuda ? [criar('p', { class: 'suave org-ajuda', texto: ajuda })] : []), ...filhos);
+  const { janela, fechar } = abrirJanela('modelos-janela', 'Organizar',
+    secao('Limpar', 'Tira os blocos planejados. Dias que já passaram não mudam.',
+      criar('div', { class: 'org-linha' }, limparDiaSel, limparDia),
+      criar('div', { class: 'org-linha org-linha-fim' }, limparSemana)),
+    secao('Salvar a semana', `Guarda os blocos de ${rotulo} para repetir depois.`,
+      criar('div', { class: 'org-linha' }, nome, salvar)),
+    secao('Salvar um dia', 'Guarda os blocos de um dia para colocar em qualquer data.',
       criar('div', { class: 'modelo-dia-form' }, diaSel, nomeDia, salvarDia)),
-    erro, criar('h3', { texto: 'Seus modelos' }), lista);
+    erro,
+    secao('Seus modelos', null, lista));
+
+  limparDia.addEventListener('click', () => { fechar(); abrirAviso({ estado, segunda: limparDiaSel.value, fim: limparDiaSel.value, dia: true }); });
+  limparSemana.addEventListener('click', () => { fechar(); abrirAviso({ estado, segunda, fim }); });
 
   function desenharLista() {
     const modelos = [...estado.dados.modelos].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
     lista.replaceChildren(...(modelos.length ? modelos.map((m) => {
       const n = (m.blocos || []).length;
       const dia = ehDia(m);
-      const data = criar('input', { type: 'date', class: 'modelo-data', 'aria-label': `Data para aplicar ${m.nome}`, value: segunda });
-      const aplicar = criar('button', { type: 'button', class: 'btn btn-mini modelo-aplicar', texto: dia ? 'Aplicar na data' : 'Aplicar nesta semana' });
+      const data = seletorDeDia({ segunda, hoje, id: `modelo-data-${m.id}`, rotulo: `Dia em que ${m.nome} entra` });
+      data.classList.add('modelo-data');
+      const aplicar = criar('button', { type: 'button', class: 'btn btn-mini modelo-aplicar', texto: dia ? 'Substituir o dia' : 'Substituir a semana' });
+      if (dia ? data.disabled : semanaPassou) aplicar.disabled = true;
       const excluir = criar('button', { type: 'button', class: 'btn-icone modelo-excluir', 'aria-label': `Excluir ${m.nome}` }, criar('i', { class: 'ti ti-trash', 'aria-hidden': 'true' }));
       aplicar.addEventListener('click', () => {
         fechar();
@@ -62,10 +96,12 @@ export function abrirModelos({ estado, segunda }) {
         try { await estado.excluir('modelos', m.id); desenharLista(); } catch (err) { erro.textContent = err.message || 'Não foi possível excluir.'; }
       });
       return criar('div', { class: 'modelo-item', 'data-modelo': m.id },
-        criar('div', { class: 'modelo-info' }, criar('b', { texto: m.nome }),
-          criar('span', { class: 'suave', texto: `${dia ? 'Dia' : 'Semana'} · ${n} ${n === 1 ? 'bloco' : 'blocos'}` })),
-        ...(dia ? [data] : []), aplicar, excluir);
-    }) : [criar('p', { class: 'suave', texto: 'Nenhum modelo ainda. Monte uma semana ou um dia e salve aqui.' })]));
+        criar('div', { class: 'modelo-topo' },
+          criar('div', { class: 'modelo-info' }, criar('b', { texto: m.nome }),
+            criar('span', { class: 'suave', texto: `${dia ? 'Dia' : 'Semana'} · ${n} ${n === 1 ? 'bloco' : 'blocos'}` })),
+          excluir),
+        criar('div', { class: 'org-linha' }, ...(dia ? [data] : []), aplicar));
+    }) : [criar('p', { class: 'suave', texto: 'Nenhum modelo ainda. Salve uma semana ou um dia acima.' })]));
   }
   desenharLista();
 
@@ -108,7 +144,7 @@ export function abrirModelos({ estado, segunda }) {
   return janela;
 }
 
-function abrirAviso({ estado, segunda, fim, modelo, dia = false }) {
+function abrirAviso({ estado, segunda, fim, modelo = null, dia = false }) {
   const hoje = hojeDoApp(estado);
   const caixa = (id, texto) => {
     const c = criar('input', { type: 'checkbox', id });
@@ -119,15 +155,19 @@ function abrirAviso({ estado, segunda, fim, modelo, dia = false }) {
   const [naoFeitos, lNaoFeitos] = caixa('modelo-manter-nao-feitos', 'Manter os blocos marcados como não feitos');
   const contagem = criar('p', { id: 'modelo-contagem', class: 'modelo-contagem' });
   const erro = criar('div', { class: 'erro', id: 'modelo-aviso-erro', role: 'alert' });
-  const confirmar = criar('button', { type: 'button', class: 'btn btn-principal', id: 'modelo-confirmar', texto: 'Aplicar modelo' });
+  const confirmar = criar('button', { type: 'button', class: 'btn btn-principal', id: 'modelo-confirmar', texto: modelo ? (dia ? 'Substituir o dia' : 'Substituir a semana') : (dia ? 'Limpar dia' : 'Limpar semana') });
   const cancelar = criar('button', { type: 'button', class: 'btn', id: 'modelo-cancelar', texto: 'Cancelar' });
   const quando = dia ? dataCurta(segunda) : rotuloSemana([segunda, fim]);
   const passado = segunda < hoje ? criar('p', { class: 'suave', texto: 'Os dias que já passaram não mudam.' }) : '';
-  const { fechar } = abrirJanela('modelo-aviso', `Aplicar "${modelo.nome}" em ${quando}?`,
-    criar('p', { texto: dia ? 'Os blocos planejados deste dia serão substituídos pelos do modelo.' : 'Os blocos planejados desta semana serão substituídos pelos do modelo.' }), passado,
+  const titulo = modelo ? `Aplicar "${modelo.nome}" em ${quando}?` : `Limpar ${quando}?`;
+  const explicacao = modelo
+    ? (dia ? 'Os blocos planejados deste dia serão substituídos pelos do modelo.' : 'Os blocos planejados desta semana serão substituídos pelos do modelo.')
+    : (dia ? 'Os blocos planejados deste dia serão removidos.' : 'Os blocos planejados desta semana serão removidos.');
+  const { fechar } = abrirJanela('modelo-aviso', titulo,
+    criar('p', { texto: explicacao }), passado,
     lCumpridos, lNaoFeitos, contagem, erro, criar('div', { class: 'linha-botoes' }, confirmar, cancelar));
 
-  const plano = () => planoDeAplicacao({ itens: modelo.blocos || [], dados: estado.dados, segunda, fim, hoje,
+  const plano = () => planoDeAplicacao({ itens: modelo ? modelo.blocos || [] : [], dados: estado.dados, segunda, fim, hoje,
     manterCumpridos: cumpridos.checked, manterNaoFeitos: naoFeitos.checked });
   const contar = () => { contagem.textContent = textoDaContagem(plano().contagem); };
   cumpridos.addEventListener('change', contar);
@@ -144,7 +184,7 @@ function abrirAviso({ estado, segunda, fim, modelo, dia = false }) {
       await estado.trocarBlocos(remover, novos);
       fechar();
     } catch (err) {
-      erro.textContent = err.message || 'Não foi possível aplicar o modelo.';
+      erro.textContent = err.message || (modelo ? 'Não foi possível aplicar o modelo.' : 'Não foi possível limpar.');
       try { await estado.carregar(); } catch { /* a mensagem já está na tela */ }
     } finally { ocupado = false; confirmar.disabled = false; }
   });
