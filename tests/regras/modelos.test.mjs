@@ -25,10 +25,10 @@ test('planoDeAplicacao: semana seguinte, caixas marcadas', () => {
   const itens = [{ dia: 1, start_min: 420, end_min: 480, kind: 'study', title: 'Gramática', category_id: 'E', card_id: 'K', item_id: 'i1', lembrete_min: 10, commitment_id: null }];
   const p = planoDeAplicacao({ itens, dados: dados(blocks), segunda: PROX, hoje: '2026-11-18', manterCumpridos: true, manterNaoFeitos: true });
   assert.deepEqual(p.remover, [blocks[0].id]);
-  assert.deepEqual(p.contagem, { planejados: 1, cumpridos: 0, nao_feitos: 0 });
+  assert.deepEqual(p.contagem, { planejados: 1, cumpridos: 0, nao_feitos: 0, fixas: 0 });
   assert.deepEqual(p.criar, [{ date: PROX, start_min: 420, end_min: 480, kind: 'study', title: 'Gramática', category_id: 'E', card_id: 'K', item_id: 'i1', lembrete_min: 10, status: 'planned' }]);
   const tudo = planoDeAplicacao({ itens, dados: dados(blocks), segunda: PROX, hoje: '2026-11-18', manterCumpridos: false, manterNaoFeitos: false });
-  assert.deepEqual(tudo.contagem, { planejados: 1, cumpridos: 1, nao_feitos: 1 });
+  assert.deepEqual(tudo.contagem, { planejados: 1, cumpridos: 1, nao_feitos: 1, fixas: 0 });
   assert.equal(tudo.remover.length, 3);
 });
 
@@ -85,5 +85,25 @@ test('planoDeAplicacao sem itens serve para limpar: só sai o que é de hoje em 
   assert.equal(dia.remover.length, 1);
   const semana = planoDeAplicacao({ itens: [], dados: dados(blocks), segunda: SEG, hoje: '2026-11-18', manterCumpridos: true, manterNaoFeitos: true });
   assert.deepEqual(semana.criar, []);
-  assert.deepEqual(semana.contagem, { planejados: 1, cumpridos: 0, nao_feitos: 0 });
+  assert.deepEqual(semana.contagem, { planejados: 1, cumpridos: 0, nao_feitos: 0, fixas: 0 });
+});
+
+test('planoDeAplicacao com limparFixas: cancela as ocorrências fixas de hoje em diante, sem repetir as já gravadas', () => {
+  // Fixa seg–sex. Hoje é quarta (18): sai quarta, quinta e sexta; quinta tem bloco gravado cumprido que é mantido.
+  const blocks = [b('2026-11-19', 540, { commitment_id: 'F', kind: 'commitment', card_id: null, item_id: null, category_id: 'W', title: 'Trabalho', status: 'done' })];
+  const p = planoDeAplicacao({ itens: [], dados: dados(blocks), segunda: SEG, hoje: '2026-11-18', manterCumpridos: true, manterNaoFeitos: true, limparFixas: true });
+  assert.deepEqual(p.criar.map((c) => c.date), ['2026-11-18', '2026-11-20']);
+  assert.ok(p.criar.every((c) => c.cancelled === true && c.commitment_id === 'F' && c.start_min === 540));
+  assert.equal(p.contagem.fixas, 2);
+  assert.equal(textoDaContagem(p.contagem), 'Saem 2 fixas.');
+  const sem = planoDeAplicacao({ itens: [], dados: dados(blocks), segunda: SEG, hoje: '2026-11-18', manterCumpridos: true, manterNaoFeitos: true });
+  assert.deepEqual(sem.criar, []);
+});
+
+test('planoDeAplicacao com limparFixas: bloco gravado e planejado de uma fixa também sai e a ocorrência fica cancelada', () => {
+  const blocks = [b('2026-11-19', 600, { commitment_id: 'F', kind: 'commitment', card_id: null, item_id: null, category_id: 'W', title: 'Trabalho' })];
+  const p = planoDeAplicacao({ itens: [], dados: dados(blocks), segunda: '2026-11-19', fim: '2026-11-19', hoje: '2026-11-18', manterCumpridos: true, manterNaoFeitos: true, limparFixas: true });
+  assert.equal(p.remover.length, 1);
+  assert.deepEqual(p.criar.map((c) => c.date), ['2026-11-19']);
+  assert.deepEqual(p.contagem, { planejados: 1, cumpridos: 0, nao_feitos: 0, fixas: 0 });
 });

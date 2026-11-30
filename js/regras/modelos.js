@@ -1,6 +1,6 @@
 // Modelos de semana: guardar os blocos de uma semana e recriá-los em outra, de hoje em diante.
 import { somaDias, diaDaSemana } from './datas.js';
-import { blocosDoPeriodo } from './calendario.js';
+import { blocosDoPeriodo, ocorrenciasDeCompromissos } from './calendario.js';
 
 const CAMPOS = (b) => ({
   start_min: b.start_min, end_min: b.end_min, kind: b.kind, title: b.title || '', category_id: b.category_id ?? null,
@@ -24,9 +24,10 @@ export function itensDoDia(dados, dia, comFixas) {
 const fixaVale = (commitment, data) => !!commitment && blocosDoPeriodo([commitment], [], data, data).length > 0;
 
 // O que sai e o que entra ao aplicar um modelo na semana de `segunda`. Os dias antes de hoje não mudam.
-export function planoDeAplicacao({ itens, dados, segunda, hoje, manterCumpridos, manterNaoFeitos, fim = somaDias(segunda, 6) }) {
+// Com `limparFixas`, as ocorrências de compromissos fixos de hoje em diante também saem (viram um bloco cancelado que cobre a ocorrência).
+export function planoDeAplicacao({ itens, dados, segunda, hoje, manterCumpridos, manterNaoFeitos, fim = somaDias(segunda, 6), limparFixas = false }) {
   const domingo = fim;
-  const contagem = { planejados: 0, cumpridos: 0, nao_feitos: 0 };
+  const contagem = { planejados: 0, cumpridos: 0, nao_feitos: 0, fixas: 0 };
   const remover = [];
   for (const b of dados.blocks) {
     if (b.cancelled || b.date < segunda || b.date > domingo || b.date < hoje) continue;
@@ -49,17 +50,33 @@ export function planoDeAplicacao({ itens, dados, segunda, hoje, manterCumpridos,
       lembrete_min: it.lembrete_min ?? null, status: 'planned',
     });
   }
+  if (limparFixas) {
+    const de = segunda < hoje ? hoje : segunda;
+    const cobertos = new Set(dados.blocks.filter((b) => b.commitment_id && b.date >= de && b.date <= domingo && !remover.includes(b.id))
+      .map((b) => `${b.commitment_id}|${b.date}`));
+    const guardados = new Set(dados.blocks.filter((b) => b.commitment_id && b.date >= de && b.date <= domingo).map((b) => `${b.commitment_id}|${b.date}`));
+    for (const v of de > domingo ? [] : ocorrenciasDeCompromissos(dados.commitments, de, domingo)) {
+      const chave = `${v.commitment_id}|${v.date}`;
+      if (cobertos.has(chave)) continue;
+      criar.push({
+        commitment_id: v.commitment_id, date: v.date, start_min: v.start_min, end_min: v.end_min, kind: v.kind, card_id: v.card_id, baralho_id: v.baralho_id,
+        title: v.title, category_id: v.category_id, lembrete_min: v.lembrete_min, status: 'planned', instead_note: '', cancelled: true,
+      });
+      if (!guardados.has(chave)) contagem.fixas += 1;
+    }
+  }
   return { remover, criar, contagem };
 }
 
 const juntar = (l) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} e ${l[l.length - 1]}`);
 
-export function textoDaContagem({ planejados, cumpridos, nao_feitos }) {
+export function textoDaContagem({ planejados, cumpridos, nao_feitos, fixas = 0 }) {
   const partes = [];
   if (planejados) partes.push(`${planejados} ${planejados === 1 ? 'planejado' : 'planejados'}`);
   if (cumpridos) partes.push(`${cumpridos} ${cumpridos === 1 ? 'cumprido' : 'cumpridos'}`);
   if (nao_feitos) partes.push(`${nao_feitos} ${nao_feitos === 1 ? 'não feito' : 'não feitos'}`);
-  const total = planejados + cumpridos + nao_feitos;
+  if (fixas) partes.push(`${fixas} ${fixas === 1 ? 'fixa' : 'fixas'}`);
+  const total = planejados + cumpridos + nao_feitos + fixas;
   if (!total) return 'Nenhum bloco sai.';
   return `${total === 1 ? 'Sai' : 'Saem'} ${juntar(partes)}.`;
 }

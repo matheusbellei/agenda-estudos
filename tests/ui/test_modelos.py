@@ -154,6 +154,43 @@ class TestLimparEOrganizar(ModelosBase):
         p.wait_for_function("window.__memdb.blocks.some(b => b.title === 'Do modelo seg' && b.date === '2026-11-20')")
         self.assertEqual(self.blocos('2026-11-20', '2026-11-20'), [('2026-11-20', 420, 'Do modelo seg', 'planned')])
 
+    def test_limpar_dia_tira_tambem_as_fixas_do_dia(self):
+        self.entrar(commitments=[{'id': 'F1', 'title': 'Trabalho', 'days': [3, 4], 'start_min': 540, 'end_min': 1080, 'valid_from': '2026-11-01', 'valid_to': None}],
+                    blocks=[B('2026-11-19', 480, titulo='Qui planejado')]); p = self.page
+        self.abrir()
+        p.select_option('#limpar-dia-escolha', '2026-11-19'); p.click('#limpar-dia')
+        p.wait_for_selector('#modelo-aviso')
+        self.assertEqual(p.inner_text('#modelo-contagem'), 'Saem 1 planejado e 1 fixa.')
+        p.click('#modelo-confirmar')
+        p.wait_for_function("window.__memdb.blocks.some(b => b.commitment_id === 'F1' && b.date === '2026-11-19' && b.cancelled)")
+        dia = lambda d: [b for b in self.db()['blocks'] if b['date'] == d and not b.get('cancelled')]
+        self.assertEqual(dia('2026-11-19'), [])
+        self.assertFalse(any(b['commitment_id'] == 'F1' and b['date'] == '2026-11-18' for b in self.db()['blocks'] if b.get('commitment_id')))
+
+    def test_seletor_de_semana_troca_os_dias_e_a_semana_limpa(self):
+        self.entrar(blocks=[B('2026-11-24', 480, titulo='Prox planejado'), B('2026-11-19', 480, titulo='Qui planejado')]); p = self.page
+        self.abrir()
+        self.assertEqual(p.input_value('#limpar-semana-escolha'), '2026-11-16')
+        p.select_option('#limpar-semana-escolha', '2026-11-23')
+        self.assertEqual(p.input_value('#limpar-dia-escolha'), '2026-11-23')
+        self.assertEqual(p.locator('#limpar-dia-escolha option').first.get_attribute('value'), '2026-11-23')
+        p.click('#limpar-semana'); p.wait_for_selector('#modelo-aviso')
+        self.assertEqual(p.inner_text('#modelo-contagem'), 'Sai 1 planejado.')
+        p.click('#modelo-confirmar')
+        p.wait_for_function("!window.__memdb.blocks.some(b => b.title === 'Prox planejado' && !b.cancelled)")
+        self.assertEqual(self.blocos('2026-11-16', '2026-11-22'), [('2026-11-19', 480, 'Qui planejado', 'planned')])
+
+    def test_titulos_e_abas_de_modelos(self):
+        self.entrar(modelos=[{'id': 'M1', 'nome': 'Rotina', 'blocos': []}, {'id': 'D1', 'nome': 'Dia de prova', 'tipo': 'dia', 'blocos': []}]); p = self.page
+        self.abrir()
+        titulos = p.locator('#modelos-janela .org-secao h3').all_inner_texts()
+        self.assertIn('Salvar esta semana como modelo', titulos); self.assertIn('Salvar um dia como modelo', titulos)
+        self.assertEqual(p.locator('.modelo-item').count(), 1)
+        self.assertEqual(p.get_attribute('.modelo-item', 'data-modelo'), 'D1')
+        p.click('#modelos-aba-semana')
+        self.assertEqual(p.get_attribute('.modelo-item', 'data-modelo'), 'M1')
+        self.assertIn('Semanas (1)', p.inner_text('#modelos-aba-semana'))
+
 
 class TestAjusteFixasNoModelo(ModelosBase):
     def test_opcao_grava_na_hora(self):

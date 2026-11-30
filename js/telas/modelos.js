@@ -26,9 +26,9 @@ function itensParaSalvar(sem, com) {
   return { itens: sem };
 }
 
-// Seletor dos 7 dias da semana mostrada; dias que já passaram ficam desativados e o padrão é hoje (ou o primeiro dia que ainda vale).
-function seletorDeDia({ segunda, hoje, id, rotulo }) {
-  const sel = criar('select', { id, 'aria-label': rotulo });
+// Dias da semana de `segunda`; os que já passaram ficam desativados e o padrão é hoje (ou o primeiro dia que ainda vale).
+function preencherDias(sel, segunda, hoje) {
+  sel.replaceChildren();
   for (let i = 0; i < 7; i += 1) {
     const d = somaDias(segunda, i);
     const o = criar('option', { value: d });
@@ -38,7 +38,11 @@ function seletorDeDia({ segunda, hoje, id, rotulo }) {
   }
   const padrao = [...sel.options].find((o) => !o.disabled);
   if (padrao) sel.value = padrao.value;
-  else sel.disabled = true;
+  sel.disabled = !padrao;
+}
+function seletorDeDia({ segunda, hoje, id, rotulo }) {
+  const sel = criar('select', { id, 'aria-label': rotulo });
+  preencherDias(sel, segunda, hoje);
   return sel;
 }
 
@@ -56,28 +60,60 @@ export function abrirModelos({ estado, segunda }) {
   const limparDiaSel = seletorDeDia({ segunda, hoje, id: 'limpar-dia-escolha', rotulo: 'Dia a limpar' });
   const limparDia = criar('button', { type: 'button', class: 'btn', id: 'limpar-dia', texto: 'Limpar dia' });
   const limparSemana = criar('button', { type: 'button', class: 'btn', id: 'limpar-semana', texto: 'Limpar semana' });
+  // Semana a limpar: da que está na tela, 4 semanas para trás e 12 para a frente. Trocar a semana troca os dias do seletor acima.
+  const limparSemanaSel = criar('select', { id: 'limpar-semana-escolha', 'aria-label': 'Semana a limpar' });
+  for (let i = -4; i <= 12; i += 1) {
+    const seg = somaDias(segunda, i * 7);
+    const o = criar('option', { value: seg });
+    const passou = somaDias(seg, 6) < hoje;
+    o.textContent = `${rotuloSemana([seg, somaDias(seg, 6)])}${seg <= hoje && hoje <= somaDias(seg, 6) ? ' (esta semana)' : passou ? ' (já passou)' : ''}`;
+    o.disabled = passou;
+    limparSemanaSel.append(o);
+  }
+  limparSemanaSel.value = segunda;
+  if (limparSemanaSel.selectedOptions[0]?.disabled) limparSemanaSel.value = [...limparSemanaSel.options].find((o) => !o.disabled)?.value ?? segunda;
+  const atualizarLimpeza = () => {
+    preencherDias(limparDiaSel, limparSemanaSel.value, hoje);
+    limparDia.disabled = limparDiaSel.disabled;
+    limparSemana.disabled = limparSemanaSel.selectedOptions[0]?.disabled ?? false;
+  };
+  preencherDias(limparDiaSel, limparSemanaSel.value, hoje);
   limparDia.disabled = limparDiaSel.disabled;
-  limparSemana.disabled = semanaPassou;
+  limparSemana.disabled = limparSemanaSel.selectedOptions[0]?.disabled ?? false;
+  limparSemanaSel.addEventListener('change', atualizarLimpeza);
   const erro = criar('div', { class: 'erro', id: 'modelo-erro', role: 'alert' });
   const lista = criar('div', { class: 'modelos-lista' });
+  let aba = estado.dados.modelos.some(ehDia) || !estado.dados.modelos.length ? 'dia' : 'semana';
+  const botaoAba = (id, texto) => criar('button', { type: 'button', class: 'modelo-aba', id: `modelos-aba-${id}`, role: 'tab', 'data-aba': id }, texto);
+  const abaDia = botaoAba('dia', 'Dias');
+  const abaSemana = botaoAba('semana', 'Semanas');
+  const abas = criar('div', { class: 'modelo-abas', role: 'tablist', 'aria-label': 'Tipo de modelo' }, abaDia, abaSemana);
+  const marcarAbas = () => [abaDia, abaSemana].forEach((b) => {
+    const ativa = b.dataset.aba === aba;
+    b.classList.toggle('ativa', ativa); b.setAttribute('aria-selected', String(ativa));
+    const n = estado.dados.modelos.filter((m) => ehDia(m) === (b.dataset.aba === 'dia')).length;
+    b.textContent = `${b.dataset.aba === 'dia' ? 'Dias' : 'Semanas'} (${n})`;
+  });
+  [abaDia, abaSemana].forEach((b) => b.addEventListener('click', () => { aba = b.dataset.aba; desenharLista(); }));
   const secao = (titulo, ajuda, ...filhos) => criar('section', { class: 'org-secao' },
     criar('h3', { texto: titulo }), ...(ajuda ? [criar('p', { class: 'suave org-ajuda', texto: ajuda })] : []), ...filhos);
   const { janela, fechar } = abrirJanela('modelos-janela', 'Organizar',
-    secao('Limpar', 'Tira os blocos planejados. Dias que já passaram não mudam.',
+    secao('Limpar', 'Tira os blocos planejados e os compromissos fixos. Dias que já passaram não mudam.',
       criar('div', { class: 'org-linha' }, limparDiaSel, limparDia),
-      criar('div', { class: 'org-linha org-linha-fim' }, limparSemana)),
-    secao('Salvar a semana', `Guarda os blocos de ${rotulo} para repetir depois.`,
+      criar('div', { class: 'org-linha' }, limparSemanaSel, limparSemana)),
+    secao('Salvar esta semana como modelo', `Guarda os blocos de ${rotulo} para repetir depois.`,
       criar('div', { class: 'org-linha' }, nome, salvar)),
-    secao('Salvar um dia', 'Guarda os blocos de um dia para colocar em qualquer data.',
+    secao('Salvar um dia como modelo', 'Guarda os blocos de um dia para colocar em qualquer data.',
       criar('div', { class: 'modelo-dia-form' }, diaSel, nomeDia, salvarDia)),
     erro,
-    secao('Seus modelos', null, lista));
+    secao('Seus modelos', null, abas, lista));
 
   limparDia.addEventListener('click', () => { fechar(); abrirAviso({ estado, segunda: limparDiaSel.value, fim: limparDiaSel.value, dia: true }); });
-  limparSemana.addEventListener('click', () => { fechar(); abrirAviso({ estado, segunda, fim }); });
+  limparSemana.addEventListener('click', () => { const seg = limparSemanaSel.value; fechar(); abrirAviso({ estado, segunda: seg, fim: somaDias(seg, 6) }); });
 
   function desenharLista() {
-    const modelos = [...estado.dados.modelos].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+    marcarAbas();
+    const modelos = estado.dados.modelos.filter((m) => ehDia(m) === (aba === 'dia')).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
     lista.replaceChildren(...(modelos.length ? modelos.map((m) => {
       const n = (m.blocos || []).length;
       const dia = ehDia(m);
@@ -101,7 +137,7 @@ export function abrirModelos({ estado, segunda }) {
             criar('span', { class: 'suave', texto: `${dia ? 'Dia' : 'Semana'} · ${n} ${n === 1 ? 'bloco' : 'blocos'}` })),
           excluir),
         criar('div', { class: 'org-linha' }, ...(dia ? [data] : []), aplicar));
-    }) : [criar('p', { class: 'suave', texto: 'Nenhum modelo ainda. Salve uma semana ou um dia acima.' })]));
+    }) : [criar('p', { class: 'suave', texto: aba === 'dia' ? 'Nenhum modelo de dia ainda. Salve um dia acima.' : 'Nenhum modelo de semana ainda. Salve uma semana acima.' })]));
   }
   desenharLista();
 
@@ -111,6 +147,7 @@ export function abrirModelos({ estado, segunda }) {
     if (existente && !window.confirm('Já existe um modelo com esse nome. Substituir?')) return false;
     if (existente) await estado.alterar('modelos', existente.id, { blocos: itens, tipo, atualizado_em: new Date().toISOString() });
     else await estado.criar('modelos', { nome: nomeTexto, blocos: itens, tipo });
+    aba = tipo === 'dia' ? 'dia' : 'semana';
     desenharLista();
     return true;
   }
@@ -168,7 +205,7 @@ function abrirAviso({ estado, segunda, fim, modelo = null, dia = false }) {
     lCumpridos, lNaoFeitos, contagem, erro, criar('div', { class: 'linha-botoes' }, confirmar, cancelar));
 
   const plano = () => planoDeAplicacao({ itens: modelo ? modelo.blocos || [] : [], dados: estado.dados, segunda, fim, hoje,
-    manterCumpridos: cumpridos.checked, manterNaoFeitos: naoFeitos.checked });
+    manterCumpridos: cumpridos.checked, manterNaoFeitos: naoFeitos.checked, limparFixas: !modelo });
   const contar = () => { contagem.textContent = textoDaContagem(plano().contagem); };
   cumpridos.addEventListener('change', contar);
   naoFeitos.addEventListener('change', contar);
