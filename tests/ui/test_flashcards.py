@@ -14,6 +14,23 @@ class FlashBase(UITest):
         for t, linhas in seeds.items(): self.seed(t, linhas)
         self.page.reload(); self.page.wait_for_selector('#app', state='visible')
 
+    def escolher_grupo(self, seletor, gid):
+        p = self.page
+        p.click(f'{seletor}-botao')
+        if gid and not p.locator(f'{seletor} [data-grupo="{gid}"]').count():
+            p.fill(f'{seletor} .sg-busca', '')
+        p.click(f'{seletor} [data-grupo="{gid}"]')
+
+    def destinos(self, seletor):
+        p = self.page
+        p.click(f'{seletor}-botao')
+        # abre todas as pastas fechadas para listar a árvore inteira
+        while p.locator(f'{seletor} .sg-seta:has(.ti-chevron-right)').count():
+            p.locator(f'{seletor} .sg-seta:has(.ti-chevron-right)').first.click()
+        textos = [t.replace('\n', ' ').strip() for t in p.locator(f'{seletor} .sg-linha').all_inner_texts()]
+        p.click(f'{seletor}-botao')
+        return textos
+
     def abrir_baralho(self, bid='B'):
         p = self.page
         self.ir('flashcards'); p.click(f'.baralho-item[data-baralho="{bid}"] .baralho-nome'); p.wait_for_selector('#baralho-tela')
@@ -242,8 +259,8 @@ class TestGrupos(FlashBase):
         gid = next(b['id'] for b in self.db()['baralhos'] if b['e_grupo'])
         self.abrir_baralho()
         p.click('.baralho-ajustes summary')
-        self.assertEqual(p.locator('#baralho-pai option').all_inner_texts(), ['Nenhum', 'Idiomas'])
-        p.select_option('#baralho-pai', gid); p.click('#baralho-salvar')
+        self.assertEqual(self.destinos('#baralho-pai'), ['Nenhum (grupo raiz)', 'Idiomas'])
+        self.escolher_grupo('#baralho-pai', gid); p.click('#baralho-salvar')
         p.wait_for_function(f"window.__memdb.baralhos.find(b => b.id === 'B').pai_id === '{gid}'")
         self.ir('flashcards')
         self.assertEqual(p.locator(f'.baralho-grupo[data-baralho="{gid}"] .baralho-filhos .baralho-item[data-baralho="B"]').count(), 1)
@@ -280,9 +297,22 @@ class TestGrupos(FlashBase):
         self.assertEqual(p.locator('.baralho-grupo[data-baralho="G"] .baralho-grupo[data-baralho="E"] .baralho-item[data-baralho="V"]').count(), 1)
         p.click('.baralho-grupo[data-baralho="G"] > .baralho-grupo-linha .grupo-nome')
         p.wait_for_selector('#grupo-janela')
-        self.assertEqual(p.locator('#grupo-pai option').all_inner_texts(), ['Nenhum'])
+        self.assertEqual(self.destinos('#grupo-pai'), ['Nenhum (grupo raiz)', 'Idiomas este grupo'])
         p.fill('#grupo-nome', 'Línguas'); p.click('#grupo-salvar')
         p.wait_for_function("window.__memdb.baralhos.find(b => b.id === 'G').nome === 'Línguas'")
+
+    def test_seletor_mostra_caminho_busca_e_esconde_o_que_esta_dentro(self):
+        self.entrar(baralhos=[BG('G', 'Idiomas', grupo=True), BG('E', 'Espanhol', 'G', grupo=True), BG('X', 'Verbos', 'E', grupo=True), BG('O', 'Outro', grupo=True)]); p = self.page
+        self.ir('flashcards')
+        p.click('.baralho-grupo[data-baralho="E"] > .baralho-grupo-linha .grupo-nome'); p.wait_for_selector('#grupo-janela')
+        self.assertEqual(p.inner_text('#grupo-pai-botao').strip(), 'Idiomas')
+        self.assertEqual(self.destinos('#grupo-pai'), ['Nenhum (grupo raiz)', 'Idiomas', 'Espanhol este grupo', 'Outro'])
+        p.click('#grupo-pai-botao'); p.fill('#grupo-pai .sg-busca', 'out')
+        self.assertEqual(p.locator('#grupo-pai .sg-linha').count(), 1)
+        p.click('#grupo-pai [data-grupo="O"]')
+        self.assertEqual(p.inner_text('#grupo-pai-botao').strip(), 'Outro')
+        p.click('#grupo-salvar')
+        p.wait_for_function("window.__memdb.baralhos.find(b => b.id === 'E').pai_id === 'O'")
 
     def test_excluir_grupo_sobe_o_que_estava_dentro(self):
         self.entrar(baralhos=[BG('G', 'Idiomas', grupo=True), BG('E', 'Espanhol', 'G', grupo=True), BG('V', 'Verbos', 'E')]); p = self.page
@@ -299,8 +329,8 @@ class TestLimitesDoGrupo(FlashBase):
         self.entrar(baralhos=[BG('G', 'Idiomas', grupo=True)]); p = self.page
         self.ir('flashcards')
         p.click('#flash-novo-baralho')
-        self.assertEqual(p.locator('#baralho-novo-pai option').all_inner_texts(), ['Nenhum', 'Idiomas'])
-        p.fill('#baralho-novo-nome', 'Verbos'); p.select_option('#baralho-novo-pai', 'G'); p.click('#baralho-criar')
+        self.assertEqual(self.destinos('#baralho-novo-pai'), ['Nenhum (grupo raiz)', 'Idiomas'])
+        p.fill('#baralho-novo-nome', 'Verbos'); self.escolher_grupo('#baralho-novo-pai', 'G'); p.click('#baralho-criar')
         p.wait_for_function("window.__memdb.baralhos.some(b => b.nome === 'Verbos' && b.pai_id === 'G')")
 
     def test_limites_do_grupo_valem_e_travam_o_baralho(self):
@@ -353,10 +383,10 @@ class TestLimitesDoGrupo(FlashBase):
         self.entrar(baralhos=[g, BG('A', 'Alemão')]); p = self.page
         self.abrir_baralho('A'); p.click('.baralho-ajustes summary')
         self.assertFalse(p.is_disabled('#baralho-novos'))
-        p.select_option('#baralho-pai', 'G')
+        self.escolher_grupo('#baralho-pai', 'G')
         self.assertTrue(p.is_disabled('#baralho-novos'))
         self.assertIn('Definido pelo grupo Idiomas', p.inner_text('#baralho-sobreposto'))
         self.assertEqual(p.get_attribute('#baralho-novos', 'aria-describedby'), 'baralho-sobreposto')
-        p.select_option('#baralho-pai', '')
+        self.escolher_grupo('#baralho-pai', '')
         self.assertFalse(p.is_disabled('#baralho-novos'))
         self.assertFalse(p.is_visible('#baralho-sobreposto'))

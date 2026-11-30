@@ -1,6 +1,7 @@
 // Tela Flashcards (baralhos do menu), formulário de flashcard (também usado no card) e contador do menu.
 import { registrarTela } from './casca.js';
 import { criar } from './bloco.js';
+import { criarSeletorGrupo } from './seletor-grupo.js';
 import { abrirJanela } from './janela.js';
 import { hojeDoApp } from './hoje-do-app.js';
 import { estudar } from './flash-sessao.js';
@@ -8,7 +9,7 @@ import { marcacaoParaHtml, limparSaidaDoEditor } from '../regras/marcacao.js';
 import { criarEditor } from '../editor.js';
 import { paraHoje, validarFlashcard, pergunta, resposta } from '../regras/flash.js';
 import { normalizar } from '../regras/busca.js';
-import { arvoreDeBaralhos, contagemDoGrupo, destinosPossiveis, filhosAoExcluirGrupo, grupoQueDefineLimites } from '../regras/baralhos.js';
+import { arvoreDeBaralhos, contagemDoGrupo, filhosAoExcluirGrupo, grupoQueDefineLimites } from '../regras/baralhos.js';
 
 const TIPOS = [['basico', 'Frente e verso'], ['invertido', 'Frente e verso + invertido'], ['lacuna', 'Lacuna'], ['digitar', 'Digitar a resposta']];
 const ROTULO_VERSO = { basico: 'Verso', invertido: 'Verso', lacuna: 'Observação (opcional)', digitar: 'Resposta exata' };
@@ -202,9 +203,7 @@ export function iniciarFlashcards({ estado }) {
   function editarGrupo(grupo) {
     const nome = criar('input', { id: 'grupo-nome', type: 'text', maxlength: '60', autocomplete: 'off' });
     nome.value = grupo?.nome || '';
-    const pai = criar('select', { id: 'grupo-pai' }, criar('option', { value: '', texto: 'Nenhum' }),
-      ...destinosPossiveis(estado.dados.baralhos, grupo?.id || '__novo__').map((g) => criar('option', { value: g.id, texto: g.nome })));
-    pai.value = grupo?.pai_id || '';
+    const pai = criarSeletorGrupo({ id: 'grupo-pai', baralhos: estado.dados.baralhos, excluirId: grupo?.id || '__novo__', valor: grupo?.pai_id || '' });
     // Limites para os baralhos de dentro (sobrepõem os de cada baralho; o grupo mais de cima com limites manda).
     const limites = criar('input', { type: 'checkbox', id: 'grupo-limites' });
     limites.checked = !!grupo?.limites_do_grupo;
@@ -227,7 +226,7 @@ export function iniciarFlashcards({ estado }) {
     excluir.hidden = !grupo;
     const { fechar } = abrirJanela('grupo-janela', grupo ? 'Grupo de baralhos' : 'Novo grupo',
       criar('label', { class: 'campo' }, criar('span', { texto: 'Nome' }), nome),
-      criar('label', { class: 'campo' }, criar('span', { texto: 'Dentro do grupo' }), pai),
+      criar('div', { class: 'campo' }, criar('span', { texto: 'Dentro do grupo' }), pai),
       // Com um grupo de cima definindo os limites, as opções de limite deste grupo não existem: só o aviso.
       ...(deCima ? [avisoDeCima] : [
         criar('label', { class: 'campo-check' }, limites, criar('span', { texto: 'Definir limites para os baralhos deste grupo' })),
@@ -267,11 +266,10 @@ export function iniciarFlashcards({ estado }) {
   function criarBaralho() {
     const nome = criar('input', { id: 'baralho-novo-nome', type: 'text', maxlength: '60', placeholder: 'Vocabulário de espanhol', autocomplete: 'off' });
     const erro = criar('div', { class: 'erro', role: 'alert' });
-    const pai = criar('select', { id: 'baralho-novo-pai' }, criar('option', { value: '', texto: 'Nenhum' }),
-      ...destinosPossiveis(estado.dados.baralhos, '__novo__').map((g) => criar('option', { value: g.id, texto: g.nome })));
+    const pai = criarSeletorGrupo({ id: 'baralho-novo-pai', baralhos: estado.dados.baralhos });
     const criarBtn = criar('button', { type: 'button', class: 'btn btn-principal', id: 'baralho-criar', texto: 'Criar' });
     const { fechar } = abrirJanela('baralho-janela', 'Novo baralho', criar('label', { class: 'campo' }, criar('span', { texto: 'Nome' }), nome),
-      criar('label', { class: 'campo' }, criar('span', { texto: 'Dentro do grupo' }), pai), erro, criar('div', { class: 'linha-botoes' }, criarBtn));
+      criar('div', { class: 'campo' }, criar('span', { texto: 'Dentro do grupo' }), pai), erro, criar('div', { class: 'linha-botoes' }, criarBtn));
     nome.focus();
     criarBtn.addEventListener('click', async () => {
       const texto = nome.value.trim();
@@ -303,9 +301,7 @@ export function iniciarFlashcards({ estado }) {
     const fator = num('baralho-fator', Number(b.fator), 1.3, 5, '0.1');
     const novos = num('baralho-novos', b.novos_dia, 0, 999);
     const revisoes = num('baralho-revisoes', b.revisoes_dia, 0, 9999);
-    const pai = criar('select', { id: 'baralho-pai' }, criar('option', { value: '', texto: 'Nenhum' }),
-      ...destinosPossiveis(estado.dados.baralhos, b.id).map((g) => criar('option', { value: g.id, texto: g.nome })));
-    pai.value = b.pai_id || '';
+    const pai = criarSeletorGrupo({ id: 'baralho-pai', baralhos: estado.dados.baralhos, excluirId: b.id, valor: b.pai_id || '' });
     // Grupo com limites próprios: os campos ficam travados com o aviso de onde vêm os números.
     // Recalculado também ao trocar "Dentro do grupo" (antes de salvar), com o grupo escolhido.
     const sobreposto = criar('p', { class: 'aviso-sobreposto', id: 'baralho-sobreposto', hidden: '' });
@@ -367,7 +363,7 @@ export function iniciarFlashcards({ estado }) {
       criar('div', { class: 'cartao' }, criar('div', { class: 'linha-botoes' }, campoBusca, adicionar), listaEl),
       criar('details', { class: 'cartao baralho-ajustes', ...(ajustesAbertos ? { open: '' } : {}) }, criar('summary', { texto: 'Ajustes do baralho' }),
         criar('label', { class: 'campo' }, criar('span', { texto: 'Nome' }), nome),
-        criar('label', { class: 'campo' }, criar('span', { texto: 'Dentro do grupo' }), pai),
+        criar('div', { class: 'campo' }, criar('span', { texto: 'Dentro do grupo' }), pai),
         criar('div', { class: 'linha-campos' },
           criar('label', { class: 'campo' }, criar('span', { texto: 'Fator (acerto multiplica o intervalo)' }), fator),
           criar('label', { class: 'campo' }, criar('span', { texto: 'Novos por dia' }), novos),
@@ -376,7 +372,8 @@ export function iniciarFlashcards({ estado }) {
         erro, criar('div', { class: 'linha-botoes' }, salvar, salvo, excluir))));
     ajustesAbertos = false;
     // Mexeu num campo depois de salvar: o aviso antigo sai.
-    [nome, fator, novos, revisoes, pai].forEach((i) => i.addEventListener('input', () => { salvo.textContent = ''; }));
+    [nome, fator, novos, revisoes].forEach((i) => i.addEventListener('input', () => { salvo.textContent = ''; }));
+    pai.addEventListener('change', () => { salvo.textContent = ''; });
   }
 
   function desenhar() {
