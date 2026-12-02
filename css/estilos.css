@@ -446,7 +446,7 @@ span.anexo-nome { color: var(--espresso); text-decoration: none; }
 .bloco-escopo p { margin: 0; font-weight: 600; }
 
 /* Busca */
-#tela-busca { padding: 12px; display: grid; gap: 10px; align-content: start; }
+#tela-busca { padding: 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-content: start; }
 #busca-termo { width: 100%; font: inherit; padding: 12px 14px; border: 1px solid var(--linha); border-radius: var(--raio); background: var(--espuma); color: var(--espresso); }
 #busca-resultados { display: grid; gap: 8px; }
 .resultado { display: grid; gap: 2px; width: 100%; text-align: left; font: inherit; color: var(--espresso); background: var(--espuma); border: 1px solid var(--linha); border-radius: var(--raio); padding: 10px 12px; min-width: 0; }
@@ -562,7 +562,7 @@ span.anexo-nome { color: var(--espresso); text-decoration: none; }
 .campo-check { display: flex; align-items: center; gap: 8px; margin: 4px 0 10px; }
 
 /* ===== Dashboards e revisão ===== */
-#tela-dashboards, #tela-revisao { display: grid; gap: 10px; }
+#tela-dashboards, #tela-revisao { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .seg { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--latte); border-radius: 10px; padding: 3px; }
 .seg button { border: 0; background: none; padding: 7px 0; border-radius: 8px; color: var(--mocha); font: inherit; font-size: 13px; cursor: pointer; }
 .seg button[aria-pressed="true"] { background: var(--espuma); color: var(--espresso); font-weight: 500; }
@@ -621,7 +621,7 @@ span.anexo-nome { color: var(--espresso); text-decoration: none; }
 #modelo-nome { flex: 1; min-width: 0; background: var(--creme); border: 1px solid var(--borda-campo); border-radius: 10px; padding: 9px 12px; }
 
 /* ===== Flashcards ===== */
-#tela-flashcards, #tela-flash-sessao { display: grid; gap: 10px; }
+#tela-flashcards, #tela-flash-sessao { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 #menu .menu-contador { margin-left: auto; background: var(--caramelo); color: var(--barra); border-radius: 999px; padding: 0 8px; font-size: 12px; font-weight: 600; line-height: 20px; }
 .baralho-item { display: flex; align-items: center; gap: 10px; }
 .baralho-info { flex: 1; display: grid; gap: 2px; min-width: 0; }
@@ -640,14 +640,14 @@ span.anexo-nome { color: var(--espresso); text-decoration: none; }
 .flash-previa p { margin: 4px 0; }
 #flash-frente, #flash-verso { font-family: var(--fonte); }
 .sessao-topo { display: flex; align-items: center; gap: 10px; }
-.sessao-titulo { flex: 1; font-size: 18px; }
-.sessao-cartao { display: grid; gap: 14px; padding: 22px 16px; min-height: 260px; align-content: start; }
-.sessao-texto { font-size: 20px; line-height: 1.45; }
+.sessao-titulo { flex: 1; min-width: 0; font-size: 18px; overflow-wrap: anywhere; }
+.sessao-cartao { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 22px 16px; min-height: 260px; align-content: start; }
+.sessao-texto { font-size: 20px; line-height: 1.45; overflow-wrap: anywhere; }
 .sessao-texto p { margin: 0 0 6px; }
 .sessao-texto mark, .flash-previa mark { background: rgba(var(--caramelo-rgb), .35); color: inherit; border-radius: 4px; padding: 0 3px; }
-.sessao-resposta { border-top: 1px dashed var(--linha); padding-top: 12px; display: grid; gap: 6px; }
+.sessao-resposta { border-top: 1px dashed var(--linha); padding-top: 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .sessao-grande { padding: 14px; font-size: 16px; justify-content: center; }
-.sessao-botoes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.sessao-botoes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 .sessao-errei { border-color: var(--nao-feito); color: var(--nao-feito-texto); background: var(--rosa-claro); }
 .sessao-acertei { border-color: var(--cumprido); color: var(--cumprido-texto); background: var(--verde-claro); }
 .sessao-digitar { display: flex; gap: 8px; }
@@ -719,3 +719,11 @@ input[type="checkbox"] { accent-color: var(--mocha); }
 .modelo-aba { flex: 1; border: 0; background: transparent; color: var(--texto-suave); font: inherit; padding: 7px 10px; border-radius: 8px; cursor: pointer; }
 .modelo-aba.ativa { background: var(--espuma); color: var(--espresso); box-shadow: 0 0 0 1px var(--linha); }
 .modelo-aba:focus-visible { outline: 2px solid var(--caramelo); outline-offset: 0; }
+
+/* Grades de uma coluna: `1fr` sozinho cresce até o menor tamanho do conteúdo (texto sem quebra, campo com largura própria)
+   e empurra a tela para os lados no celular. `minmax(0, 1fr)` deixa a coluna caber no espaço e o conteúdo encolher ou quebrar. */
+.tags-lista, .tag-bloco, .tag-subs, .grupos-icones, .nova-lista, .convite-quadro, .arquivo-lista, .arquivo-grupo, .arquivado, .arquivado-cartao,
+.escolha, .card-na-agenda, .novo-grupo, #card-anexos, .bloco-repeticao, .card-opcoes, .bloco-escopo, #busca-resultados, .resultado,
+.bloco-area-estado, .bloco-no-lugar-caixa, .nota-form, .aj-painel, .notif-status, .notif-aparelhos, .notif-diagnostico, .dash-conteudo, .dash-lista,
+.modelos-lista, .modelo-item, .org-secao, .modelo-dia-form, .baralho-tela, .flash-lista, .sessao-resultado, .baralho-grupo, .baralho-filhos,
+.seletor-folha, .seletor-lista, .sg, .virada-lista { grid-template-columns: minmax(0, 1fr); }
