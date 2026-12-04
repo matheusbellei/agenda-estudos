@@ -1,4 +1,5 @@
 :root {
+  --sobre-caramelo: #2A1A10;
   --espresso: #3B2416; --mocha: #6F4E37; --caramelo: #C68B59; --latte: #E8D3B9;
   --creme: #F5EBDD; --espuma: #FBF6EF; --cumprido: #5B7A3A; --nao-feito: #B5543A;
   --texto-suave: #7A5C46; --linha: #E2CDB2; --raio: 12px;
@@ -727,3 +728,58 @@ input[type="checkbox"] { accent-color: var(--mocha); }
 .bloco-area-estado, .bloco-no-lugar-caixa, .nota-form, .aj-painel, .notif-status, .notif-aparelhos, .notif-diagnostico, .dash-conteudo, .dash-lista,
 .modelos-lista, .modelo-item, .org-secao, .modelo-dia-form, .baralho-tela, .flash-lista, .sessao-resultado, .baralho-grupo, .baralho-filhos,
 .seletor-folha, .seletor-lista, .sg, .virada-lista { grid-template-columns: minmax(0, 1fr); }
+
+/* ---- Semana: cartões de cor suave, status no contorno, madrugada, "agora" e cabeçalho com progresso ---- */
+.btn-caramelo { background: var(--caramelo); border-color: var(--caramelo); color: var(--sobre-caramelo); font-weight: 600; }
+.btn-caramelo:hover { background: var(--caramelo); filter: brightness(1.06); border-color: var(--caramelo); }
+
+.dia-blocos .bloco { border-radius: 12px; margin-top: 0; box-shadow: none; border: 2px solid transparent; }
+.bloco-cat { background: color-mix(in srgb, var(--cor) 22%, var(--espuma)); color: var(--espresso); border-color: var(--cor) !important; }
+.bloco-cumprido { background: var(--verde-claro); color: var(--cumprido-texto); border-color: var(--cumprido) !important; }
+.bloco-nao-feito { background: var(--rosa-claro); color: var(--nao-feito-texto); border: 2px dashed var(--nao-feito) !important; }
+.dia-blocos .bloco-sobre { box-shadow: 0 0 0 2px var(--creme); }
+.bloco-ponto { width: 8px; height: 8px; border-radius: 50%; background: var(--cor); flex: none; align-self: center; }
+.bloco-cumprido .bloco-marca { color: var(--cumprido); }
+.bloco-nao-feito .bloco-marca { color: var(--nao-feito); }
+.dia-blocos .bloco-curto { flex-direction: row; align-items: center; gap: 4px; padding: 0 8px; min-height: 0; }
+.dia-blocos .bloco-curto .bloco-cabeca { flex-direction: row; align-items: center; gap: 4px; flex: 1; min-width: 0; }
+.dia-blocos .bloco-curto .bloco-titulo { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; -webkit-line-clamp: unset; }
+.dia-blocos .bloco-curto .bloco-marca { position: static; margin-left: 2px; }
+.dia-blocos .bloco-curto .bloco-nota { display: none; }
+.contador-titulo { display: block; text-align: right; font-size: 11px; color: var(--texto-suave); margin-top: 3px; font-variant-numeric: tabular-nums; }
+.contador-titulo.no-limite { color: var(--nao-feito); }
+
+.faixa .livre { border-radius: 12px; }
+.semana-grade { column-gap: 0; }
+
+.dia-nome { gap: 2px; padding: 8px 6px 6px; }
+.dia-barra { display: block; width: 100%; height: 4px; border-radius: 2px; background: var(--latte); overflow: hidden; margin-top: 2px; }
+.dia-barra i { display: block; height: 100%; background: var(--cumprido); border-radius: 2px; }
+.dia-resumo { font-size: 10px; line-height: 1.2; text-align: center; color: var(--texto-suave); }
+.dia.hoje .dia-nome { background: color-mix(in srgb, var(--caramelo) 18%, transparent); box-shadow: inset 0 3px 0 var(--caramelo); }
+.dia.hoje .dia-nome b { background: var(--caramelo); color: var(--sobre-caramelo); }
+
+.madrugada { display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box; margin: 6px 0 2px; padding: 8px 12px; border: 1px dashed var(--borda-campo); border-radius: 12px; background: var(--latte); color: var(--mocha); font: inherit; font-size: 13px; cursor: pointer; text-align: left; }
+.madrugada:disabled { cursor: default; opacity: .8; }
+.madrugada:focus-visible { outline: 2px solid var(--caramelo); outline-offset: 1px; }
+
+.agora { position: absolute; left: 0; right: 0; height: 0; border-top: 2px solid var(--nao-feito); z-index: 6000; pointer-events: none; }
+.agora[hidden] { display: none; }
+.agora span { position: absolute; left: 0; top: -9px; font-size: 10px; line-height: 1; padding: 2px 5px; border-radius: 6px; background: var(--nao-feito); color: var(--creme); font-variant-numeric: tabular-nums; }
+
+/* Celular: um dia por vez, faixa dos 7 dias e "Organizar" fixo no rodapé. Computador: sete colunas. */
+.cal-dias, .cal-rodape { display: none; }
+@media (max-width: 700px) {
+  .cal-dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-bottom: 10px; }
+  .cal-dia-botao { position: relative; display: grid; justify-items: center; gap: 1px; padding: 6px 0 8px; border: 1px solid var(--linha); border-radius: 12px; background: var(--espuma); color: var(--texto-suave); font: inherit; font-size: 11px; cursor: pointer; }
+  .cal-dia-botao b { font-size: 16px; color: var(--espresso); font-variant-numeric: tabular-nums; }
+  .cal-dia-botao.hoje { border-color: var(--caramelo); }
+  .cal-dia-botao.ativo { background: var(--espresso); border-color: var(--espresso); color: var(--creme); }
+  .cal-dia-botao.ativo b { color: var(--creme); }
+  .cal-dia-marca { position: absolute; bottom: 3px; width: 4px; height: 4px; border-radius: 50%; background: var(--caramelo); }
+  .cal-rodape { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--creme) 70%, transparent); }
+  .cal-rodape .btn { width: 100%; justify-content: center; padding: 12px; }
+  body:has(#tela-semana:not([hidden])) main { padding-bottom: 84px; }
+  .semana-grade { min-width: 0; }
+  .semana-rolagem { margin: 0; padding: 0 0 6px; }
+}

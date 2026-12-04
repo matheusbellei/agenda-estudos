@@ -2,8 +2,8 @@
 import { abrirModelos } from './modelos.js';
 import { registrarTela, irPara } from './casca.js';
 import { criar, elementoBloco, abrirBloco, ligarCabecaECorpo, idDoBloco } from './bloco.js';
-import { diasDaSemana, somaDias, isoDe, horaTexto, rotuloSemana, DIAS_CURTOS, inicioDaSemana } from '../regras/datas.js';
-import { blocosDoPeriodo, faixasDaSemana, limitesDoDia, horariosLivres, posicionar, trechoLivreNoMinuto } from '../regras/calendario.js';
+import { diasDaSemana, somaDias, isoDe, horaTexto, rotuloSemana, rotuloDia, DIAS_CURTOS, inicioDaSemana } from '../regras/datas.js';
+import { blocosDoPeriodo, faixasDaSemana, limitesDoDia, posicionar, trechoLivreNoMinuto, inicioMaisUmaHora, trechosLivres, temBlocoAte, resumoDoDia, FIM_MADRUGADA } from '../regras/calendario.js';
 
 // Altura de cada faixa da grade: os blocos são desenhados numa camada por cima, proporcionais à duração.
 const ALTURA_FAIXA = 72;
@@ -21,23 +21,33 @@ export function iniciarSemana({ estado }) {
   const secao = document.querySelector('#tela-semana');
   let referencia = isoDe(new Date()); // qualquer dia da semana mostrada
 
+  // Celular (janela estreita): um dia por vez, com a faixa dos 7 dias para trocar. Computador: as sete colunas.
+  const estreito = window.matchMedia('(max-width: 700px)');
+  let diaSel = referencia;
+  // Madrugada (00:00–06:00): null = automática (aberta só se algo começa nela); true/false = escolha da pessoa.
+  let madrugadaManual = null;
+  const trocarSemana = (n) => { referencia = somaDias(referencia, n * 7); diaSel = somaDias(diaSel, n * 7); desenhar(); };
+
   const titulo = criar('h2', { id: 'sem-titulo' });
   const botao = (id, texto, rotulo) => criar('button', { type: 'button', class: 'btn', id, 'aria-label': rotulo, texto });
   const ant = botao('sem-ant', '‹', 'Semana anterior');
   const prox = botao('sem-prox', '›', 'Próxima semana');
-  const hoje = botao('sem-hoje', 'Hoje', 'Voltar para a semana de hoje');
-  ant.addEventListener('click', () => { referencia = somaDias(referencia, -7); desenhar(); });
-  prox.addEventListener('click', () => { referencia = somaDias(referencia, 7); desenhar(); });
-  hoje.addEventListener('click', () => { referencia = isoDe(new Date()); rolarParaAgora = true; desenhar(); });
+  const hoje = botao('sem-hoje', 'Hoje', 'Voltar para hoje');
+  ant.addEventListener('click', () => trocarSemana(-1));
+  prox.addEventListener('click', () => trocarSemana(1));
+  hoje.addEventListener('click', () => { referencia = isoDe(new Date()); diaSel = referencia; rolarParaAgora = true; desenhar(); });
   let rolarParaAgora = true;
-  const modelos = criar('button', { type: 'button', class: 'btn', id: 'semana-modelos', 'aria-label': 'Organizar a semana' },
+  const modelos = criar('button', { type: 'button', class: 'btn btn-caramelo', id: 'semana-modelos', 'aria-label': 'Organizar a semana' },
     criar('i', { class: 'ti ti-adjustments-horizontal', 'aria-hidden': 'true' }), ' Organizar');
   modelos.addEventListener('click', () => abrirModelos({ estado, segunda: inicioDaSemana(referencia) }));
   const topo = criar('div', { class: 'cal-topo' }, ant, titulo, hoje, prox, modelos);
+  const faixaDeDias = criar('div', { class: 'cal-dias', id: 'sem-dias', role: 'group', 'aria-label': 'Dias da semana' });
+  const rodape = criar('div', { class: 'cal-rodape' });
 
   const grade = criar('div', { class: 'semana-grade', id: 'sem-grade' });
   secao.replaceChildren(criar('div', { class: 'cal-layout' },
-    criar('div', { class: 'cal-principal' }, topo, criar('div', { class: 'semana-rolagem' }, grade))));
+    criar('div', { class: 'cal-principal' }, topo, faixaDeDias, criar('div', { class: 'semana-rolagem' }, grade), rodape)));
+  estreito.addEventListener('change', () => { if (!secao.hidden) desenhar(); });
 
   // Camada de blocos de cada dia -> o que é preciso para achar a hora de um ponto tocado no corpo de um bloco.
   const infoDoDia = new WeakMap();
@@ -53,34 +63,83 @@ export function iniciarSemana({ estado }) {
     return hora && { date: d.date, ...hora };
   }
 
+  let linhaAgora = null; // { el, inicio, pxPorMin } da coluna de hoje
+
+  function posicionarAgora() {
+    if (!linhaAgora) return;
+    const agora = new Date();
+    const min = agora.getHours() * 60 + agora.getMinutes();
+    linhaAgora.el.style.top = `${Math.round((min - linhaAgora.inicio) * linhaAgora.pxPorMin)}px`;
+    linhaAgora.el.firstChild.textContent = horaTexto(min);
+  }
+
+  // Faixa dos 7 dias (celular): botões para trocar de dia, sem arrastar para os lados.
+  function desenharFaixaDeDias(dias, hojeIso, todos) {
+    faixaDeDias.replaceChildren(...dias.map((iso, i) => {
+      const b = criar('button', { type: 'button', class: `cal-dia-botao${iso === diaSel ? ' ativo' : ''}${iso === hojeIso ? ' hoje' : ''}`, 'data-data': iso,
+        'aria-pressed': String(iso === diaSel), 'aria-label': rotuloDia(iso) }, criar('span', { texto: DIAS_CURTOS[i] }), criar('b', { texto: String(Number(iso.slice(8))) }));
+      if (todos.some((x) => x.date === iso)) b.append(criar('i', { class: 'cal-dia-marca', 'aria-hidden': 'true' }));
+      b.addEventListener('click', () => { diaSel = iso; desenhar(); });
+      return b;
+    }));
+  }
+
   function desenhar() {
-    const dias = diasDaSemana(referencia);
+    const dias7 = diasDaSemana(referencia);
+    if (!dias7.includes(diaSel)) diaSel = dias7[0];
     const hojeIso = isoDe(new Date());
-    titulo.textContent = rotuloSemana(dias);
+    const modoDia = estreito.matches;
+    const dias = modoDia ? [diaSel] : dias7;
+    titulo.textContent = modoDia ? rotuloDia(diaSel) : rotuloSemana(dias7);
+    secao.classList.toggle('modo-dia', modoDia);
+    grade.classList.toggle('semana-grade-dia', modoDia);
+    grade.style.gridTemplateColumns = modoDia ? '44px minmax(0, 1fr)' : '';
+    (modoDia ? rodape : topo).append(modelos);
     const a = estado.ajustes();
-    const todos = blocosDoPeriodo(estado.dados.commitments, estado.dados.blocks, dias[0], dias[6]);
+    const todos = blocosDoPeriodo(estado.dados.commitments, estado.dados.blocks, dias7[0], dias7[6]);
+    if (modoDia) desenharFaixaDeDias(dias7, hojeIso, todos); else faixaDeDias.replaceChildren();
     // Um bloco fora do período configurado alarga a grade da semana toda, para ele não ficar invisível.
-    const { inicio, fim } = limitesDoDia(todos, a.day_start_min, a.day_end_min);
+    const limites = limitesDoDia(todos, a.day_start_min, a.day_end_min);
+    const fim = limites.fim;
+    // Madrugada: recolhida numa faixa só quando o dia começa antes das 06:00 e nada começa nela (ou a pessoa recolheu).
+    const temMadrugada = limites.inicio < FIM_MADRUGADA;
+    const ocupada = temMadrugada && temBlocoAte(todos, FIM_MADRUGADA);
+    const madrugadaAberta = !temMadrugada || ocupada || (madrugadaManual ?? false);
+    const inicio = temMadrugada && !madrugadaAberta ? FIM_MADRUGADA : limites.inicio;
     const porDia = dias.map((d) => faixasDaSemana(todos.filter((b) => b.date === d), inicio, fim, a.week_slot_min));
     const linhas = porDia[0].length;
-    grade.style.gridTemplateRows = `auto repeat(${linhas}, ${ALTURA_FAIXA}px)`;
+    const r0 = temMadrugada ? 3 : 2; // primeira linha das horas (a faixa da madrugada ocupa a linha 2)
+    grade.style.gridTemplateRows = `auto ${temMadrugada ? 'auto ' : ''}repeat(${linhas}, ${ALTURA_FAIXA}px)`;
     const pxPorMin = ALTURA_FAIXA / a.week_slot_min;
     const px = (min) => `${Math.round(min * pxPorMin)}px`;
+    linhaAgora = null;
 
     const celulas = [criar('div', { class: 'semana-canto', style: 'grid-column:1;grid-row:1' })];
+    if (temMadrugada) {
+      const alternar = criar('button', { type: 'button', class: `madrugada${madrugadaAberta ? ' aberta' : ''}`, id: 'sem-madrugada', 'aria-expanded': String(madrugadaAberta),
+        style: 'grid-column:1 / -1;grid-row:2' },
+        criar('i', { class: `ti ti-chevron-${madrugadaAberta ? 'down' : 'right'}`, 'aria-hidden': 'true' }),
+        criar('span', { texto: `Madrugada · ${horaTexto(0)}–${horaTexto(FIM_MADRUGADA)}` }));
+      if (ocupada) { alternar.disabled = true; alternar.title = 'Há blocos na madrugada'; }
+      alternar.addEventListener('click', () => { madrugadaManual = !madrugadaAberta; desenhar(); });
+      celulas.push(alternar);
+    }
     porDia[0].forEach((f, i) => {
-      celulas.push(criar('div', { class: 'hora', style: `grid-column:1;grid-row:${i + 2}`, texto: horaTexto(f.start_min) }));
+      celulas.push(criar('div', { class: 'hora', style: `grid-column:1;grid-row:${i + r0}`, texto: horaTexto(f.start_min) }));
     });
-    dias.forEach((iso, c) => {
-      const nome = criar('div', { class: 'dia-nome', style: `grid-column:${c + 2};grid-row:1` },
-        criar('span', { texto: DIAS_CURTOS[c] }), criar('b', { texto: String(Number(iso.slice(8))) }));
-      const coluna = criar('div', { class: `dia${iso === hojeIso ? ' hoje' : ''}`, 'data-data': iso }, nome);
+    dias.forEach((iso, k) => {
+      const c = k + 2; // coluna da grade
       const doDia = todos.filter((b) => b.date === iso);
-      porDia[c].forEach((f, i) => {
-        const faixa = criar('div', { class: 'faixa', 'data-inicio': String(f.start_min), style: `grid-column:${c + 2};grid-row:${i + 2}` });
-        const livres = horariosLivres(f.blocos, f.start_min, f.end_min);
-        // Trecho livre só aparece com ao menos metade da faixa: tocar nele cria ou agenda ali.
-        livres.filter((l) => l.end_min - l.start_min >= (f.end_min - f.start_min) / 2).forEach((l) => {
+      const resumo = resumoDoDia(doDia, { passado: iso < hojeIso });
+      const nome = criar('div', { class: 'dia-nome', style: `grid-column:${c};grid-row:1` },
+        criar('span', { texto: DIAS_CURTOS[dias7.indexOf(iso)] }), criar('b', { texto: String(Number(iso.slice(8))) }),
+        criar('span', { class: 'dia-barra', role: 'img', 'aria-label': resumo.texto }, criar('i', { style: `width:${resumo.pct}%` })),
+        criar('span', { class: 'dia-resumo', texto: resumo.texto }));
+      const coluna = criar('div', { class: `dia${iso === hojeIso ? ' hoje' : ''}`, 'data-data': iso }, nome);
+      porDia[k].forEach((f, i) => {
+        const faixa = criar('div', { class: 'faixa', 'data-inicio': String(f.start_min), style: `grid-column:${c};grid-row:${i + r0}` });
+        // Todo vão de 20 min ou mais fica pontilhado: tocar nele cria ou agenda ali.
+        trechosLivres(f.blocos, f.start_min, f.end_min).forEach((l) => {
           const livre = criar('div', { class: 'livre', 'data-inicio': String(l.start_min), texto: 'Livre',
             style: `top:calc(${px(l.start_min - f.start_min)} + 3px);height:calc(${px(l.end_min - l.start_min)} - 6px)` });
           livre.addEventListener('click', (ev) => {
@@ -97,8 +156,8 @@ export function iniciarSemana({ estado }) {
         });
         coluna.append(faixa);
       });
-      // Cada bloco é uma peça só, da hora de início à de fim. Sobrepostos: fundo embaixo, lado a lado ou cascata.
-      const camada = criar('div', { class: 'dia-blocos', style: `grid-column:${c + 2};grid-row:2 / span ${linhas}` });
+      // Cada bloco é um cartão, da hora de início à de fim. Sobrepostos: fundo embaixo, lado a lado ou cascata.
+      const camada = criar('div', { class: 'dia-blocos', style: `grid-column:${c};grid-row:${r0} / span ${linhas}` });
       infoDoDia.set(camada, { date: iso, inicio, fim, pxPorMin, fatia: a.day_slot_min, doDia });
       posicionar(doDia).forEach((b) => {
         const el = elementoBloco(b, { compacto: true });
@@ -107,10 +166,10 @@ export function iniciarSemana({ estado }) {
         else if (b.camada >= 1000 || b.recuo > 0) el.classList.add('bloco-sobre');
         const recuo = b.recuo * RECUO_PX;
         el.dataset.inicio = String(b.start_min);
-        el.style.top = px(b.start_min - inicio);
-        el.style.height = px(b.end_min - b.start_min);
-        el.style.left = `calc(${recuo}px + (100% - ${recuo}px) * ${b.indice / b.total} + 2px)`;
-        el.style.width = `calc((100% - ${recuo}px) / ${b.total} - 4px)`;
+        el.style.top = `calc(${px(b.start_min - inicio)} + 3px)`;
+        el.style.height = `calc(${px(b.end_min - b.start_min)} - 6px)`;
+        el.style.left = `calc(${recuo}px + (100% - ${recuo}px) * ${b.indice / b.total} + 5px)`;
+        el.style.width = `calc((100% - ${recuo}px) / ${b.total} - 10px)`;
         el.style.zIndex = String(b.camada);
         const original = doDia.find((x) => idDoBloco(x) === idDoBloco(b)) || b;
         ligarCabecaECorpo(el, original, {
@@ -121,6 +180,14 @@ export function iniciarSemana({ estado }) {
         });
         camada.append(el);
       });
+      if (iso === hojeIso) {
+        const el = criar('div', { class: 'agora', 'aria-hidden': 'true' }, criar('span'));
+        camada.append(el);
+        linhaAgora = { el, inicio, pxPorMin };
+        posicionarAgora();
+        const min = new Date().getHours() * 60 + new Date().getMinutes();
+        if (min < inicio || min > fim) el.hidden = true;
+      }
       coluna.append(camada);
       celulas.push(coluna);
     });
@@ -134,6 +201,8 @@ export function iniciarSemana({ estado }) {
       faixas[faixas.length - 1]?.scrollIntoView({ block: 'start' });
     }
   }
+  // A linha de "agora" anda sozinha, sem redesenhar a grade.
+  setInterval(() => { if (!secao.hidden) posicionarAgora(); }, 30000);
 
   // Virada do dia com o app aberto: quem olhava a semana de hoje passa a ver a nova semana de hoje.
   document.addEventListener('dia-mudou', ({ detail }) => {

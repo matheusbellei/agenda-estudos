@@ -1,5 +1,6 @@
 // Blocos do calendário: elemento visual, gravação e (mais abaixo) a folha de criar/editar.
-import { corDoTexto, chipCategoria } from './ajustes.js';
+import { chipCategoria } from './ajustes.js';
+import { ehCurto, LIMITE_TITULO } from '../regras/calendario.js';
 import { criarEscolha } from './escolha.js';
 import { OPCOES_LEMBRETE, textoDoLembrete } from './notificacoes.js';
 import { emOrdem, categoriaParaBloco } from '../regras/tags.js';
@@ -58,13 +59,19 @@ export function elementoBloco(bloco, { compacto = false } = {}) {
   if (compacto) classes.push('bloco-compacto');
   if (status === 'planned' && !cor) classes.push('bloco-sem-categoria');
   const el = criar('div', { class: classes.join(' '), 'data-bloco': idDoBloco(bloco), 'data-status': status, role: 'button', tabindex: '0' });
-  if (status === 'planned' && cor) { el.style.background = cor; el.style.color = corDoTexto(cor.toUpperCase()); }
+  // Cartão de cor suave: a cor da categoria vira o contorno e um ponto ao lado do título (o fundo é só um tom dela).
+  if (cor) { el.style.setProperty('--cor', cor); if (status === 'planned') el.classList.add('bloco-cat'); }
   const hora = compacto ? horaTexto(bloco.start_min) : `${horaTexto(bloco.start_min)}–${horaTexto(bloco.end_min)}`;
+  const nome = bloco.title || (bloco.kind === 'study' ? 'Estudo' : 'Compromisso');
+  // Bloco curto (até 30 min): uma linha só, com horário e título; se não couber, corta com "…" e o título inteiro aparece ao passar o mouse.
+  if (compacto && ehCurto(bloco)) el.classList.add('bloco-curto');
+  if (compacto) el.title = nome;
   el.append(
     ...(MARCAS[status] ? [criar('span', { class: 'bloco-marca', 'aria-hidden': 'true', texto: MARCAS[status] })] : []),
     criar('span', { class: 'bloco-cabeca' },
       criar('span', { class: 'bloco-hora', texto: hora }),
-      criar('span', { class: 'bloco-titulo', texto: bloco.title || (bloco.kind === 'study' ? 'Estudo' : 'Compromisso') })),
+      ...(cor ? [criar('span', { class: 'bloco-ponto', 'aria-hidden': 'true' })] : []),
+      criar('span', { class: 'bloco-titulo', texto: nome })),
   );
   // "O que fiz no lugar": texto abaixo do título no Hoje, só um ícone de nota na Semana.
   const nota = status === 'missed' ? (bloco.instead_note || '').trim() : '';
@@ -126,8 +133,14 @@ export function abrirBloco(arg) {
   let tituloAuto = '';
   const dias = new Set(regra ? regra.days : [diaDaSemana(arg.date)]);
 
-  const titulo = criar('input', { id: 'bloco-titulo', type: 'text', autocomplete: 'off', maxlength: '120' });
+  const titulo = criar('input', { id: 'bloco-titulo', type: 'text', autocomplete: 'off', maxlength: String(LIMITE_TITULO) });
   titulo.value = arg.title || '';
+  const contador = criar('small', { class: 'contador-titulo', id: 'bloco-titulo-contador', 'aria-live': 'polite' });
+  const atualizarContador = () => { contador.textContent = `${titulo.value.length}/${LIMITE_TITULO}`; contador.classList.toggle('no-limite', titulo.value.length >= LIMITE_TITULO); };
+  titulo.addEventListener('input', atualizarContador);
+  atualizarContador();
+  const campoTitulo = campo('Título', titulo);
+  campoTitulo.append(contador);
   // Categoria em dois passos, como no controle financeiro: a tag e, se quiser, uma subtag dela.
   // As duas listas terminam com a opção de criar, que abre a janela da tela Tags por cima do bloco.
   const NOVA = '__nova__';
@@ -265,7 +278,7 @@ export function abrirBloco(arg) {
   }
   function sugerirTitulo() {
     const nova = sugestao();
-    if (nova && (!titulo.value.trim() || titulo.value === tituloAuto)) { titulo.value = nova; tituloAuto = nova; }
+    if (nova && (!titulo.value.trim() || titulo.value === tituloAuto)) { titulo.value = nova.slice(0, LIMITE_TITULO); tituloAuto = titulo.value; atualizarContador(); }
   }
 
   function escolherCard(card) {
@@ -581,7 +594,7 @@ export function abrirBloco(arg) {
   fundo.addEventListener('click', () => fecharPeloFundo());
   const painel = criar('form', { class: 'menu-folha bloco-painel', novalidate: '' },
     criar('h3', { texto: novo ? 'Novo bloco' : 'Editar bloco' }), areaEstado,
-    campo('Título', titulo), caixaEstudo, caixaBaralho, campoTag, campoSub, campoData,
+    campoTitulo, caixaEstudo, caixaBaralho, campoTag, campoSub, campoData,
     criar('div', { class: 'linha-campos' }, campo('Início', inicio), campo('Fim', fim)),
     campo('Lembrete', lembrete),
     rotuloRepetir, painelRepeticao, erro, botoes, escopo);

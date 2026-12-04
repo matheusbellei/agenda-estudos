@@ -71,6 +71,7 @@ class TestCasca(UITest):
         self.assertEqual((r['blocks'][0]['card_id'], r['blocks'][0]['item_id']), (None, None))
 
 class TestTelaDeEntrada(UITest):
+    LARGURA = 390
     def test_semana_atual_com_hoje_marcado(self):
         self.open(); p = self.page
         dias = p.eval_on_selector_all('#login-semana li', 'els => els.map(e => [e.className, e.innerText.replace(/\\s+/g, " ")])')

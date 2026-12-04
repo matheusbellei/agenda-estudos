@@ -24,8 +24,11 @@ class UITest(unittest.TestCase):
     def tearDownClass(cls):
         cls.browser.close(); cls.pw.stop(); cls.httpd.shutdown(); cls.httpd.server_close()
 
+    # Janela de teste: computador (1280) por padrão; a Semana de 7 colunas aparece de 701px em diante; o celular tem um dia por vez (LARGURA = 390).
+    LARGURA = 1280
+
     def setUp(self):
-        self.ctx = self.browser.new_context(viewport={'width': 390, 'height': 844}, locale='pt-BR', timezone_id='America/Sao_Paulo')
+        self.ctx = self.browser.new_context(viewport={'width': self.LARGURA, 'height': 844}, locale='pt-BR', timezone_id='America/Sao_Paulo')
         self.errors = []
         self.ctx.set_default_timeout(4000)
         self.page = self.ctx.new_page()

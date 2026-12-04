@@ -46,8 +46,23 @@ class TestSemana(CalendarioBase):
                          ['2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-21', '2026-11-22'])
         self.assertEqual(p.inner_text('#sem-titulo'), '16 a 22 de novembro')
         for dia in ('2026-11-16', '2026-11-22'):
-            self.assertEqual(p.locator(f'.dia[data-data="{dia}"] .faixa').count(), 12)  # dia inteiro em faixas de 2h
-            self.assertEqual(p.locator(f'.dia[data-data="{dia}"] .faixa .livre').count(), 12)
+            self.assertEqual(p.locator(f'.dia[data-data="{dia}"] .faixa').count(), 9)  # das 06:00 à meia-noite, em faixas de 2h
+            self.assertEqual(p.locator(f'.dia[data-data="{dia}"] .faixa .livre').count(), 9)
+        # A madrugada (00:00–06:00) fica numa faixa só, recolhida; ao abrir aparecem as 3 faixas dela.
+        self.assertEqual(p.get_attribute('#sem-madrugada', 'aria-expanded'), 'false')
+        self.assertIn('Madrugada', p.inner_text('#sem-madrugada'))
+        p.click('#sem-madrugada')
+        self.assertEqual(p.locator('.dia[data-data="2026-11-16"] .faixa').count(), 12)
+        p.click('#sem-madrugada')
+        self.assertEqual(p.locator('.dia[data-data="2026-11-16"] .faixa').count(), 9)
+
+    def test_madrugada_abre_sozinha_quando_ha_bloco_nela(self):
+        self.preparar(blocks=[self.bloco(date=TER, start_min=300, end_min=360, title='Cedo')]); p = self.page
+        self.assertEqual(p.get_attribute('#sem-madrugada', 'aria-expanded'), 'true')
+        self.assertTrue(p.is_disabled('#sem-madrugada'))
+        # O dia de teste vai das 06:00 às 22:00; o bloco das 05:00 alarga a grade para começar às 05:00.
+        self.assertEqual(p.locator(f'.dia[data-data="{TER}"] .faixa').count(), 9)
+        self.assertEqual(p.locator(f'.dia[data-data="{TER}"] .faixa[data-inicio="300"]').count(), 1)
 
     def test_navegar_entre_semanas(self):
         self.login(); p = self.page
@@ -83,12 +98,16 @@ class TestSemana(CalendarioBase):
         self.preparar(blocks=[self.bloco(date=TER, start_min=480, end_min=540, title='<b>x</b>')])
         self.assertEqual(self.page.inner_text(f'.dia[data-data="{TER}"] .bloco .bloco-titulo'), '<b>x</b>')
 
-    def test_faixa_com_pouco_espaco_livre_nao_mostra_livre(self):
-        self.preparar(blocks=[self.bloco(date=TER, start_min=480, end_min=570)])  # 90 de 120 min ocupados
+    def test_so_vao_de_20_min_ou_mais_mostra_livre(self):
+        self.preparar(blocks=[self.bloco(date=TER, start_min=480, end_min=585)])  # sobram 15 min na faixa
         faixa = f'.dia[data-data="{TER}"] .faixa[data-inicio="480"]'
         self.assertEqual(self.page.locator(f'{faixa} .livre').count(), 0)
         self.assertEqual(self.page.locator(f'.dia[data-data="{TER}"] .bloco').count(), 1)
         self.assertEqual(self.page.locator(f'.dia[data-data="{TER}"] .faixa[data-inicio="600"] .livre').count(), 1)
+
+    def test_vao_de_30_min_mostra_livre(self):
+        self.preparar(blocks=[self.bloco(date=TER, start_min=480, end_min=570)])  # sobram 30 min
+        self.assertEqual(self.page.locator(f'.dia[data-data="{TER}"] .faixa[data-inicio="480"] .livre').count(), 1)
 
     def test_bloco_de_varias_faixas_e_uma_peca_sem_livre_por_baixo(self):
         self.preparar(commitments=[{'title': 'Trabalho', 'days': [1], 'start_min': 540, 'end_min': 720, 'valid_from': SEG}])
@@ -324,9 +343,12 @@ class TestCores(CalendarioBase):
                              self.bloco(date=SEG, start_min=720, end_min=780, title='S')])
         self.page.reload(); self.page.wait_for_selector('#tela-semana', state='visible')
         p = self.page
-        cor = lambda t: p.eval_on_selector(f'.bloco:has-text("{t}")', 'e => getComputedStyle(e).backgroundColor')
-        self.assertEqual(cor('B'), 'rgb(62, 111, 176)')
-        self.assertEqual(cor('R'), cor('S'))
+        # Cartão de cor suave: a cor da categoria é o contorno (e o ponto); o fundo é só um tom dela.
+        borda = lambda t: p.eval_on_selector(f'.bloco:has-text("{t}")', 'e => getComputedStyle(e).borderTopColor')
+        self.assertEqual(borda('B'), 'rgb(62, 111, 176)')
+        self.assertEqual(p.eval_on_selector('.bloco:has-text("B") .bloco-ponto', 'e => getComputedStyle(e).backgroundColor'), 'rgb(62, 111, 176)')
+        self.assertEqual(p.locator('.bloco:has-text("R") .bloco-ponto').count(), 0)
+        self.assertEqual(borda('R'), borda('S'))
         self.assertIn('bloco-sem-categoria', p.get_attribute('.bloco:has-text("R")', 'class'))
 
     def test_tres_estados_do_bloco(self):
@@ -338,8 +360,12 @@ class TestCores(CalendarioBase):
             el = p.locator(f'.bloco:has-text("{titulo}")')
             self.assertIn(classe, el.get_attribute('class').split())
             self.assertEqual(el.get_attribute('data-status'), status)
-        self.assertEqual(p.eval_on_selector('.bloco-cumprido', 'e => getComputedStyle(e).backgroundColor'), 'rgb(91, 122, 58)')
-        self.assertEqual(p.eval_on_selector('.bloco-nao-feito', 'e => getComputedStyle(e).backgroundColor'), 'rgb(181, 84, 58)')
+        # Status no contorno e no ícone: cumprido = contorno verde + check; não feito = contorno tracejado terra + X.
+        estilo = lambda sel: p.eval_on_selector(sel, 'e => { const c = getComputedStyle(e); return [c.borderTopColor, c.borderTopStyle]; }')
+        self.assertEqual(estilo('.bloco-cumprido'), ['rgb(91, 122, 58)', 'solid'])
+        self.assertEqual(estilo('.bloco-nao-feito'), ['rgb(181, 84, 58)', 'dashed'])
+        self.assertEqual(p.inner_text('.bloco-cumprido .bloco-marca'), '✓')
+        self.assertEqual(p.inner_text('.bloco-nao-feito .bloco-marca'), '✕')
 
 
 class TestCorrecoes(CalendarioBase):
@@ -418,3 +444,53 @@ class TestCorrecoes(CalendarioBase):
         p.click('#bloco-salvar')
         p.wait_for_selector('#folha-bloco', state='hidden')
         self.assertEqual(self.db()['blocks'], [])
+
+
+class TestCartoesNovos(CalendarioBase):
+    def test_bloco_curto_mostra_o_texto_e_o_titulo_inteiro_fica_no_tooltip(self):
+        self.preparar(blocks=[self.bloco(date=TER, start_min=480, end_min=510, title='Ligar para o contador agora')])
+        el = self.page.locator(f'.dia[data-data="{TER}"] .bloco')
+        self.assertIn('bloco-curto', el.get_attribute('class'))
+        self.assertIn('Ligar para o', el.inner_text())
+        self.assertEqual(el.get_attribute('title'), 'Ligar para o contador agora')
+        self.assertEqual(self.page.eval_on_selector(f'.dia[data-data="{TER}"] .bloco .bloco-titulo', 'e => getComputedStyle(e).textOverflow'), 'ellipsis')
+
+    def test_cabecalho_do_dia_tem_barra_e_resumo(self):
+        self.preparar(blocks=[self.bloco(date=SEG, start_min=480, end_min=540, status='done'), self.bloco(date=SEG, start_min=600, end_min=660),
+                              self.bloco(date=TER, start_min=480, end_min=540)])
+        p = self.page
+        self.assertEqual(p.inner_text(f'.dia[data-data="{SEG}"] .dia-resumo'), '1 de 2 cumpridos')
+        self.assertEqual(p.get_attribute(f'.dia[data-data="{SEG}"] .dia-barra i', 'style'), 'width:50%')
+        self.assertEqual(p.inner_text(f'.dia[data-data="{TER}"] .dia-resumo'), '1 bloco')
+        self.assertEqual(p.inner_text('.dia[data-data="2026-11-18"] .dia-resumo'), 'Sem blocos')
+
+    def test_organizar_e_botao_principal_caramelo_sem_numero_de_semana(self):
+        self.login(); p = self.page
+        self.assertIn('btn-caramelo', p.get_attribute('#semana-modelos', 'class'))
+        self.assertNotIn('Semana 4', p.inner_text('#tela-semana'))
+
+    def test_linha_de_agora_na_coluna_de_hoje(self):
+        self.login(); p = self.page
+        self.assertEqual(p.locator('.dia.hoje .agora').count(), 1)
+        self.assertRegex(p.inner_text('.dia.hoje .agora span'), r'^\d{2}:\d{2}$')
+        self.assertEqual(p.locator('.dia:not(.hoje) .agora').count(), 0)
+
+
+class TestCelularUmDiaPorVez(CalendarioBase):
+    LARGURA = 390
+
+    def test_um_dia_por_vez_com_faixa_de_dias_e_organizar_no_rodape(self):
+        self.preparar(blocks=[self.bloco(date=TER, start_min=480, end_min=540, title='Aula')]); p = self.page
+        self.assertEqual(p.locator('#tela-semana .dia').count(), 1)
+        self.assertEqual(p.locator('#sem-dias .cal-dia-botao').count(), 7)
+        self.assertEqual(p.get_attribute('#sem-dias .cal-dia-botao.ativo', 'data-data'), SEG)  # hoje (seg) é o dia mostrado
+        p.click(f'#sem-dias [data-data="{TER}"]')
+        self.assertEqual(p.get_attribute('#tela-semana .dia', 'data-data'), TER)
+        self.assertEqual(p.locator(f'.dia[data-data="{TER}"] .bloco:has-text("Aula")').count(), 1)
+        self.assertEqual(p.eval_on_selector('.cal-rodape', 'e => getComputedStyle(e).position'), 'fixed')
+        self.assertEqual(p.locator('.cal-rodape #semana-modelos').count(), 1)
+        p.click('#sem-prox')
+        self.assertEqual(p.get_attribute('#tela-semana .dia', 'data-data'), '2026-11-24')  # mantém o dia da semana (ter)
+        p.click('#sem-hoje')
+        self.assertEqual(p.get_attribute('#tela-semana .dia', 'data-data'), SEG)
+        self.assertLessEqual(p.evaluate('document.documentElement.scrollWidth'), 390)

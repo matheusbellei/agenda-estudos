@@ -146,3 +146,34 @@ export function umaHoraLivre(ini, blocosDoDia, fim) {
 export function ajustarAFatia(min, fatia) {
   return Math.min(1440, Math.max(0, Math.round(min / fatia) * fatia));
 }
+
+// ---- Semana: regras de apresentação
+
+// Madrugada: das 00:00 às 06:00, recolhida numa faixa só enquanto nada começa nela.
+export const FIM_MADRUGADA = 360;
+// Todo vão de 20 min ou mais entre blocos aparece pontilhado.
+export const LIVRE_MIN = 20;
+
+export function trechosLivres(blocos, inicio, fim) {
+  return horariosLivres(blocos, inicio, fim).filter((l) => l.end_min - l.start_min >= LIVRE_MIN);
+}
+
+export function temBlocoAte(blocos, limite) {
+  return blocos.some((b) => b.start_min < limite);
+}
+
+// Título de bloco: até 24 caracteres ao criar (os blocos curtos mostram o texto numa linha só).
+export const LIMITE_TITULO = 24;
+
+// Bloco curto: 30 min ou menos. Desenhado numa linha, com horário e título cortado em "…" se não couber.
+export const ehCurto = (b) => b.end_min - b.start_min <= 30;
+
+// Texto e barra do cabeçalho do dia. Com algo cumprido (ou dia que já passou): "4 de 5 cumpridos"; senão "4 blocos".
+export function resumoDoDia(blocos, { passado = false } = {}) {
+  const total = blocos.length;
+  const cumpridos = blocos.filter((b) => b.status === 'done').length;
+  const pct = total ? Math.round((cumpridos / total) * 100) : 0;
+  if (!total) return { total, cumpridos, pct, texto: 'Sem blocos' };
+  const texto = cumpridos > 0 || passado ? `${cumpridos} de ${total} cumpridos` : `${total} ${total === 1 ? 'bloco' : 'blocos'}`;
+  return { total, cumpridos, pct, texto };
+}

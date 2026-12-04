@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   ocorrenciasDeCompromissos, blocosDoPeriodo, horariosLivres,
   faixasDaSemana, limitesDoDia, posicionar, inicioMaisUmaHora, ajustarAFatia,
+  resumoDoDia, temBlocoAte, ehCurto, trechosLivres, FIM_MADRUGADA, LIVRE_MIN, LIMITE_TITULO,
 } from '../../js/regras/calendario.js';
 
 const compromisso = (extra = {}) => ({
@@ -202,4 +203,38 @@ test('toque em cima de bloco, ou em trecho curto demais, não devolve nada', () 
 
 test('dia sem blocos: o dia todo é livre', () => {
   assert.deepEqual(trechoLivreNoMinuto([], 500, 360, 1320), { start_min: 360, end_min: 1320 });
+});
+
+const bl = (ini, dur, extra = {}) => ({ start_min: ini, end_min: ini + dur, status: 'planned', title: 'X', ...extra });
+
+test('resumoDoDia: com algum cumprido (ou dia que passou) mostra "x de y cumpridos"; senão "n blocos"', () => {
+  assert.deepEqual(resumoDoDia([bl(480, 60, { status: 'done' }), bl(600, 60)]), { total: 2, cumpridos: 1, pct: 50, texto: '1 de 2 cumpridos' });
+  assert.equal(resumoDoDia([bl(480, 60), bl(600, 60)]).texto, '2 blocos');
+  assert.equal(resumoDoDia([bl(480, 60)]).texto, '1 bloco');
+  assert.equal(resumoDoDia([bl(480, 60)], { passado: true }).texto, '0 de 1 cumpridos');
+  assert.deepEqual(resumoDoDia([]), { total: 0, cumpridos: 0, pct: 0, texto: 'Sem blocos' });
+  assert.equal(resumoDoDia([bl(480, 60, { status: 'missed' }), bl(540, 60, { status: 'done' })]).pct, 50);
+});
+
+test('temBlocoAte: há bloco que começa antes das 06:00 (a madrugada abre sozinha)', () => {
+  assert.equal(FIM_MADRUGADA, 360);
+  assert.equal(temBlocoAte([bl(480, 60)], FIM_MADRUGADA), false);
+  assert.equal(temBlocoAte([bl(480, 60), bl(300, 30)], FIM_MADRUGADA), true);
+  assert.equal(temBlocoAte([bl(330, 60)], FIM_MADRUGADA), true);
+  assert.equal(temBlocoAte([bl(360, 60)], FIM_MADRUGADA), false);
+});
+
+test('ehCurto: até 30 min; o título de bloco tem limite de 24 caracteres', () => {
+  assert.equal(ehCurto(bl(450, 30)), true);
+  assert.equal(ehCurto(bl(450, 15)), true);
+  assert.equal(ehCurto(bl(450, 31)), false);
+  assert.equal(LIMITE_TITULO, 24);
+});
+
+test('trechosLivres: só vão de 20 min ou mais entre os blocos', () => {
+  assert.equal(LIVRE_MIN, 20);
+  assert.deepEqual(trechosLivres([bl(480, 60), bl(615, 30)], 480, 720), [{ start_min: 540, end_min: 615 }, { start_min: 645, end_min: 720 }]);
+  assert.deepEqual(trechosLivres([bl(480, 60), bl(550, 30)], 480, 720), [{ start_min: 580, end_min: 720 }]);
+  assert.deepEqual(trechosLivres([bl(480, 100), bl(595, 125)], 480, 720), []);
+  assert.deepEqual(trechosLivres([bl(480, 100), bl(600, 120)], 480, 720), [{ start_min: 580, end_min: 600 }]);
 });
