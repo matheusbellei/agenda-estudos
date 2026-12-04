@@ -117,8 +117,8 @@ class TestSemana(CalendarioBase):
         f480 = p.locator(f'.dia[data-data="{SEG}"] .faixa[data-inicio="480"]').bounding_box()
         f600 = p.locator(f'.dia[data-data="{SEG}"] .faixa[data-inicio="600"]').bounding_box()
         # começa no meio da faixa das 8h e termina no fim da das 10h
-        self.assertAlmostEqual(bloco['y'], f480['y'] + f480['height'] / 2, delta=3)
-        self.assertAlmostEqual(bloco['y'] + bloco['height'], f600['y'] + f600['height'], delta=3)
+        self.assertAlmostEqual(bloco['y'], f480['y'] + f480['height'] / 2, delta=5)  # cartão recuado 4px
+        self.assertAlmostEqual(bloco['y'] + bloco['height'], f600['y'] + f600['height'], delta=5)
         self.assertEqual(p.locator(f'.dia[data-data="{SEG}"] .faixa[data-inicio="600"] .livre').count(), 0)
         livre = p.locator(f'.dia[data-data="{SEG}"] .faixa[data-inicio="480"] .livre').bounding_box()
         self.assertLessEqual(livre['y'] + livre['height'], bloco['y'] + 0.5)
@@ -182,7 +182,7 @@ class TestSemana(CalendarioBase):
         for dia in (QUA, SEG, SEX):
             self.assertEqual(p.locator(f'.dia[data-data="{dia}"] .bloco').count(), 1, dia)
         alt = lambda dia: p.locator(f'.dia[data-data="{dia}"] .bloco').bounding_box()['height']
-        self.assertAlmostEqual(alt(SEG) * 2 / 3, alt(QUA), delta=2)
+        self.assertAlmostEqual((alt(SEG) + 8) * 2 / 3 - 8, alt(QUA), delta=2)  # cada cartão perde 8px de respiro
         self.assertEqual(self.db()['commitments'][0]['start_min'], 540)
 
     def test_editar_este_e_os_proximos_parte_a_regra(self):

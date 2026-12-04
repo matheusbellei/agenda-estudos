@@ -786,3 +786,17 @@ input[type="checkbox"] { accent-color: var(--mocha); }
 /* Blocos de até 15 min: faixa fininha por cima dos vizinhos, texto menor. */
 .dia-blocos .bloco-minusculo { padding: 0 6px; font-size: 10px; line-height: 12px; overflow: hidden; box-shadow: 0 0 0 1px var(--creme); }
 .dia-blocos .bloco-minusculo .bloco-hora, .dia-blocos .bloco-minusculo .bloco-titulo { font-size: 10px; }
+
+/* Espaço e alinhamento dos blocos da Semana. */
+.dia-blocos .bloco:not(.bloco-curto) { min-height: 40px; padding: 7px 10px; gap: 2px; }
+.dia-blocos .bloco:not(.bloco-curto) .bloco-cabeca { gap: 2px; }
+.dia-blocos .bloco:not(.bloco-curto) .bloco-marca { position: absolute; right: 10px; top: 7px; width: 14px; text-align: center; line-height: 1.2; }
+.dia-blocos .bloco-hora { line-height: 1.2; }
+.dia-blocos .bloco-curto { padding: 0 10px; gap: 6px; }
+.dia-blocos .bloco-curto .bloco-cabeca { gap: 6px; }
+.dia-blocos .bloco-curto .bloco-marca { order: 3; margin-left: auto; width: 14px; text-align: center; }
+.dia-blocos .bloco-minusculo { padding: 0 8px; }
+.faixa .livre { left: 5px; right: 5px; }
+/* Número do dia: mesma caixa redonda em todos os dias; hoje vai preenchido. */
+.dia-nome b { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; min-width: 0; border-radius: 50%; font-size: 17px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; background: none; }
+.dia.hoje .dia-nome b { min-width: 0; padding: 0; }
