@@ -43,6 +43,12 @@ function fecharBloco() {
   document.body.classList.remove('sem-rolagem');
 }
 
+// Escolhe texto escuro ou claro pelo brilho da cor de fundo (fórmula de luminância relativa simplificada).
+function textoSobre(hex) {
+  const n = parseInt(hex.slice(1).replace(/^(.)(.)(.)$/, '$1$1$2$2$3$3'), 16);
+  const lum = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+  return lum > 0.6 ? '#2A1A10' : '#FFFFFF';
+}
 const HEX = /^#[0-9a-f]{6}$/i;
 const MARCAS = { done: '✓', missed: '✕' };
 const MANTER_ABERTA = Symbol('manter-aberta');
@@ -59,8 +65,8 @@ export function elementoBloco(bloco, { compacto = false } = {}) {
   if (compacto) classes.push('bloco-compacto');
   if (status === 'planned' && !cor) classes.push('bloco-sem-categoria');
   const el = criar('div', { class: classes.join(' '), 'data-bloco': idDoBloco(bloco), 'data-status': status, role: 'button', tabindex: '0' });
-  // Cartão de cor suave: a cor da categoria vira o contorno e um ponto ao lado do título (o fundo é só um tom dela).
-  if (cor) { el.style.setProperty('--cor', cor); if (status === 'planned') el.classList.add('bloco-cat'); }
+  // Bloco planejado com categoria: preenchido com a cor da subtag; o texto fica claro ou escuro conforme o brilho dela.
+  if (cor) { el.style.setProperty('--cor', cor); el.style.setProperty('--texto-cat', textoSobre(cor)); if (status === 'planned') el.classList.add('bloco-cat'); }
   const hora = compacto ? horaTexto(bloco.start_min) : `${horaTexto(bloco.start_min)}–${horaTexto(bloco.end_min)}`;
   const nome = bloco.title || (bloco.kind === 'study' ? 'Estudo' : 'Compromisso');
   // Bloco curto (até 30 min): uma linha só, com horário e título; se não couber, corta com "…" e o título inteiro aparece ao passar o mouse.
@@ -70,7 +76,6 @@ export function elementoBloco(bloco, { compacto = false } = {}) {
     ...(MARCAS[status] ? [criar('span', { class: 'bloco-marca', 'aria-hidden': 'true', texto: MARCAS[status] })] : []),
     criar('span', { class: 'bloco-cabeca' },
       criar('span', { class: 'bloco-hora', texto: hora }),
-      ...(cor ? [criar('span', { class: 'bloco-ponto', 'aria-hidden': 'true' })] : []),
       criar('span', { class: 'bloco-titulo', texto: nome })),
   );
   // "O que fiz no lugar": texto abaixo do título no Hoje, só um ícone de nota na Semana.

@@ -7,6 +7,8 @@ import { blocosDoPeriodo, faixasDaSemana, limitesDoDia, posicionar, trechoLivreN
 
 // Altura de cada faixa da grade: os blocos são desenhados numa camada por cima, proporcionais à duração.
 const ALTURA_FAIXA = 72;
+const MINIMO_CURTO_PX = 20;     // blocos de até 30 min: uma linha legível
+const MINIMO_MINUSCULO_PX = 14; // blocos de até 15 min: menores e sobrepostos
 // Recuo, por nível, de um bloco em cascata (começa depois de outro com que se cruza).
 const RECUO_PX = 14;
 
@@ -167,10 +169,14 @@ export function iniciarSemana({ estado }) {
         const recuo = b.recuo * RECUO_PX;
         el.dataset.inicio = String(b.start_min);
         el.style.top = `calc(${px(b.start_min - inicio)} + 3px)`;
-        el.style.height = `calc(${px(b.end_min - b.start_min)} - 6px)`;
+        // Bloco curto nunca fica menor que uma linha legível; os de até 15 min ficam ainda mais baixos e por cima dos vizinhos.
+        const duracao = b.end_min - b.start_min;
+        const minimo = duracao <= 15 ? MINIMO_MINUSCULO_PX : MINIMO_CURTO_PX;
+        el.style.height = duracao <= 30 ? `max(${minimo}px, calc(${px(duracao)} - 6px))` : `calc(${px(duracao)} - 6px)`;
+        if (duracao <= 15) el.classList.add('bloco-minusculo');
         el.style.left = `calc(${recuo}px + (100% - ${recuo}px) * ${b.indice / b.total} + 5px)`;
         el.style.width = `calc((100% - ${recuo}px) / ${b.total} - 10px)`;
-        el.style.zIndex = String(b.camada);
+        el.style.zIndex = String(duracao <= 15 ? b.camada + 500 : b.camada);
         const original = doDia.find((x) => idDoBloco(x) === idDoBloco(b)) || b;
         ligarCabecaECorpo(el, original, {
           aoCorpo: (e) => {

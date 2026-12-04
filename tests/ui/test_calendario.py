@@ -343,11 +343,11 @@ class TestCores(CalendarioBase):
                              self.bloco(date=SEG, start_min=720, end_min=780, title='S')])
         self.page.reload(); self.page.wait_for_selector('#tela-semana', state='visible')
         p = self.page
-        # Cartão de cor suave: a cor da categoria é o contorno (e o ponto); o fundo é só um tom dela.
+        # Bloco planejado com categoria: preenchido com a cor da subtag, sem ponto.
         borda = lambda t: p.eval_on_selector(f'.bloco:has-text("{t}")', 'e => getComputedStyle(e).borderTopColor')
         self.assertEqual(borda('B'), 'rgb(62, 111, 176)')
-        self.assertEqual(p.eval_on_selector('.bloco:has-text("B") .bloco-ponto', 'e => getComputedStyle(e).backgroundColor'), 'rgb(62, 111, 176)')
-        self.assertEqual(p.locator('.bloco:has-text("R") .bloco-ponto').count(), 0)
+        self.assertEqual(p.eval_on_selector('.bloco:has-text("B")', 'e => getComputedStyle(e).backgroundColor'), 'rgb(62, 111, 176)')
+        self.assertEqual(p.locator('.bloco-ponto').count(), 0)
         self.assertEqual(borda('R'), borda('S'))
         self.assertIn('bloco-sem-categoria', p.get_attribute('.bloco:has-text("R")', 'class'))
 

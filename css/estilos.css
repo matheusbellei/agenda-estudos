@@ -734,11 +734,10 @@ input[type="checkbox"] { accent-color: var(--mocha); }
 .btn-caramelo:hover { background: var(--caramelo); filter: brightness(1.06); border-color: var(--caramelo); }
 
 .dia-blocos .bloco { border-radius: 12px; margin-top: 0; box-shadow: none; border: 2px solid transparent; }
-.bloco-cat { background: color-mix(in srgb, var(--cor) 22%, var(--espuma)); color: var(--espresso); border-color: var(--cor) !important; }
+.bloco-cat { background: var(--cor); color: var(--texto-cat, var(--espresso)); border-color: var(--cor) !important; }
 .bloco-cumprido { background: var(--verde-claro); color: var(--cumprido-texto); border-color: var(--cumprido) !important; }
 .bloco-nao-feito { background: var(--rosa-claro); color: var(--nao-feito-texto); border: 2px dashed var(--nao-feito) !important; }
 .dia-blocos .bloco-sobre { box-shadow: 0 0 0 2px var(--creme); }
-.bloco-ponto { width: 8px; height: 8px; border-radius: 50%; background: var(--cor); flex: none; align-self: center; }
 .bloco-cumprido .bloco-marca { color: var(--cumprido); }
 .bloco-nao-feito .bloco-marca { color: var(--nao-feito); }
 .dia-blocos .bloco-curto { flex-direction: row; align-items: center; gap: 4px; padding: 0 8px; min-height: 0; }
@@ -783,3 +782,7 @@ input[type="checkbox"] { accent-color: var(--mocha); }
   .semana-grade { min-width: 0; }
   .semana-rolagem { margin: 0; padding: 0 0 6px; }
 }
+
+/* Blocos de até 15 min: faixa fininha por cima dos vizinhos, texto menor. */
+.dia-blocos .bloco-minusculo { padding: 0 6px; font-size: 10px; line-height: 12px; overflow: hidden; box-shadow: 0 0 0 1px var(--creme); }
+.dia-blocos .bloco-minusculo .bloco-hora, .dia-blocos .bloco-minusculo .bloco-titulo { font-size: 10px; }
