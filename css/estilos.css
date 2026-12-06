@@ -775,7 +775,6 @@ input[type="checkbox"] { accent-color: var(--mocha); }
   .cal-dia-botao.hoje { border-color: var(--caramelo); }
   .cal-dia-botao.ativo { background: var(--espresso); border-color: var(--espresso); color: var(--creme); }
   .cal-dia-botao.ativo b { color: var(--creme); }
-  .cal-dia-marca { position: absolute; bottom: 3px; width: 4px; height: 4px; border-radius: 50%; background: var(--caramelo); }
   .cal-rodape { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--creme) 70%, transparent); }
   .cal-rodape .btn { width: 100%; justify-content: center; padding: 12px; }
   body:has(#tela-semana:not([hidden])) main { padding-bottom: 84px; }
@@ -821,3 +820,10 @@ input[type="checkbox"] { accent-color: var(--mocha); }
   .dia-nome .dia-marcar { position: static; flex: none; width: 32px; height: 32px; }
   .dia.hoje .dia-nome { background: none; box-shadow: none; }
 }
+
+.marcar-dia-botoes .bloco-no-lugar-caixa { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); margin: 4px 0; }
+
+/* Opções do dia: tracejadas na cor do estado; ao escolher, preenchem. */
+.marcar-dia-opcoes { margin: 12px 0; }
+.marcar-dia-opcao { border-style: dashed; border-width: 2px; background: transparent; }
+.marcar-dia-opcao[aria-pressed="true"] { border-style: solid; }

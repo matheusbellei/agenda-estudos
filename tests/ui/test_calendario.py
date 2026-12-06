@@ -510,67 +510,86 @@ class TestMarcarODiaInteiro(CalendarioBase):
         self.page.click(f'.dia-marcar[data-data="{dia}"]')
         self.page.wait_for_selector('#marcar-dia-janela')
 
-    def test_tudo_cumprido_muda_so_aquele_dia_e_grava_a_ocorrencia_fixa(self):
+    def aplicar(self, dia, opcao):
+        p = self.page
+        self.abrir(dia); p.click(f'#marcar-dia-{opcao}'); p.click('#marcar-dia-salvar')
+        p.wait_for_selector('#marcar-dia-janela', state='detached')
+
+    def test_escolher_nao_aplica_ate_salvar_e_a_opcao_preenche(self):
         self.semear(); p = self.page
         self.abrir(TER)
-        # B já está cumprido: muda A e a ocorrência fixa (2 blocos)
-        self.assertIn('(2)', p.inner_text('#marcar-dia-cumprido'))
+        self.assertEqual(p.get_attribute('#marcar-dia-cumprido', 'aria-pressed'), 'false')
+        self.assertEqual(p.eval_on_selector('#marcar-dia-cumprido', 'e => getComputedStyle(e).borderTopStyle'), 'dashed')
         p.click('#marcar-dia-cumprido')
-        p.wait_for_selector('#marcar-dia-janela', state='detached')
+        self.assertEqual(p.get_attribute('#marcar-dia-cumprido', 'aria-pressed'), 'true')
+        self.assertEqual(p.eval_on_selector('#marcar-dia-cumprido', 'e => getComputedStyle(e).backgroundColor'), 'rgb(91, 122, 58)')
+        self.assertIn('Salvar (2)', p.inner_text('#marcar-dia-salvar'))
+        self.assertEqual(self.blocos_do_dia(TER), [('A', 'planned'), ('B', 'done')])  # nada gravado ainda
+        p.click('#marcar-dia-cumprido')  # tocar de novo tira a escolha
+        self.assertTrue(p.is_disabled('#marcar-dia-salvar'))
+
+    def test_tudo_cumprido_muda_so_aquele_dia_e_grava_a_ocorrencia_fixa(self):
+        self.semear(); p = self.page
+        self.aplicar(TER, 'cumprido')
         self.assertEqual(self.blocos_do_dia(TER), [('A', 'done'), ('B', 'done'), ('Fixo', 'done')])
         self.assertEqual(self.blocos_do_dia(QUA), [('C', 'planned')])
         self.assertEqual(p.inner_text(f'.dia[data-data="{TER}"] .dia-resumo'), '3 de 3 cumpridos')
 
-    def test_tudo_nao_cumprido(self):
+    def test_nao_cumprido_abre_o_porque_e_o_que_fez_no_lugar_e_vale_para_todos(self):
         self.semear(); p = self.page
         self.abrir(TER)
+        self.assertTrue(p.is_hidden('#marcar-dia-motivos'))
         p.click('#marcar-dia-nao-cumprido')
+        self.assertTrue(p.is_visible('#marcar-dia-motivos'))
+        self.assertEqual(p.locator('#marcar-dia-confirmar-nao').count(), 0)  # sem botão extra de confirmar
+        p.fill('#marcar-dia-motivo', 'Dia de folga'); p.fill('#marcar-dia-no-lugar', 'Descansei')
+        p.click('#marcar-dia-salvar')
         p.wait_for_selector('#marcar-dia-janela', state='detached')
-        self.assertEqual(self.blocos_do_dia(TER), [('A', 'missed'), ('B', 'missed'), ('Fixo', 'missed')])
+        notas = {(b['title'], b['status'], b.get('instead_note'), b.get('motivo')) for b in self.db()['blocks'] if b['date'] == TER and not b.get('cancelled')}
+        self.assertEqual(notas, {(t, 'missed', 'Descansei', 'Dia de folga') for t in ('A', 'B', 'Fixo')})
         self.assertEqual(p.locator(f'.dia[data-data="{TER}"] .bloco-nao-feito').count(), 3)
 
-    def test_com_o_dia_todo_cumprido_o_botao_verde_vira_desfazer(self):
+    def test_dia_todo_cumprido_abre_com_a_opcao_preenchida_e_tocar_desfaz(self):
         self.semear(); p = self.page
-        self.abrir(TER); p.click('#marcar-dia-cumprido'); p.wait_for_selector('#marcar-dia-janela', state='detached')
+        self.aplicar(TER, 'cumprido')
         self.abrir(TER)
-        self.assertEqual(p.get_attribute('#marcar-dia-cumprido', 'data-acao'), 'desfazer')
-        self.assertIn('Desfazer cumprido (3)', p.inner_text('#marcar-dia-cumprido'))
-        self.assertEqual(p.get_attribute('#marcar-dia-nao-cumprido', 'data-acao'), 'marcar')
-        self.assertEqual(p.locator('#marcar-dia-planejado').count(), 0)  # dia uniforme: o próprio verde desfaz
-        p.click('#marcar-dia-cumprido'); p.wait_for_selector('#marcar-dia-janela', state='detached')
+        self.assertEqual(p.get_attribute('#marcar-dia-cumprido', 'aria-pressed'), 'true')
+        self.assertEqual(p.locator('#marcar-dia-planejado').count(), 0)  # dia uniforme: a própria opção desfaz
+        p.click('#marcar-dia-cumprido')
+        self.assertIn('Desfazer marcações (3)', p.inner_text('#marcar-dia-salvar'))
+        p.click('#marcar-dia-salvar'); p.wait_for_selector('#marcar-dia-janela', state='detached')
         self.assertEqual(self.blocos_do_dia(TER), [('A', 'planned'), ('B', 'planned'), ('Fixo', 'planned')])
 
     def test_marcar_vale_para_todos_mesmo_com_bloco_no_outro_estado_e_acerto_manual_se_perde(self):
         self.semear(); p = self.page
-        self.abrir(TER); p.click('#marcar-dia-nao-cumprido'); p.wait_for_selector('#marcar-dia-janela', state='detached')
+        self.aplicar(TER, 'nao-cumprido')
         # acerto manual: um bloco volta a cumprido
         p.click(f'.dia[data-data="{TER}"] .bloco:has-text("A")'); p.wait_for_selector('#bloco-cumprido')
         p.click('#bloco-cumprido'); p.click('#bloco-salvar'); p.wait_for_selector('#bloco-cumprido', state='detached')
         self.assertEqual(self.blocos_do_dia(TER), [('A', 'done'), ('B', 'missed'), ('Fixo', 'missed')])
-        # dia misto: verde marca TODOS (também os vermelhos); e há como zerar tudo
+        # dia misto: nenhuma opção preenchida; cumprido marca TODOS; há como zerar tudo
         self.abrir(TER)
-        self.assertEqual(p.get_attribute('#marcar-dia-cumprido', 'data-acao'), 'marcar')
-        self.assertIn('(2)', p.inner_text('#marcar-dia-cumprido'))
+        self.assertEqual(p.get_attribute('#marcar-dia-cumprido', 'aria-pressed'), 'false')
         self.assertIn('Desfazer as marcações do dia (3)', p.inner_text('#marcar-dia-planejado'))
         p.click('#marcar-dia-planejado'); p.wait_for_selector('#marcar-dia-janela', state='detached')
         self.assertEqual(self.blocos_do_dia(TER), [('A', 'planned'), ('B', 'planned'), ('Fixo', 'planned')])
         # aplicar a regra de novo sobrescreve o que foi feito à mão
-        self.abrir(TER); p.click('#marcar-dia-cumprido'); p.wait_for_selector('#marcar-dia-janela', state='detached')
+        self.aplicar(TER, 'cumprido')
         self.assertEqual(self.blocos_do_dia(TER), [('A', 'done'), ('B', 'done'), ('Fixo', 'done')])
 
-    def test_botao_desligado_quando_nada_muda_e_cancelar_nao_altera(self):
+    def test_cancelar_nao_altera_e_dia_sem_nada_marcado_nao_tem_desfazer(self):
         self.semear(); p = self.page
         self.abrir(QUA)
-        self.assertEqual(p.locator('#marcar-dia-planejado').count(), 0)  # nada marcado: não há o que desfazer
-        p.click('#marcar-dia-cancelar')
+        self.assertEqual(p.locator('#marcar-dia-planejado').count(), 0)
+        p.click('#marcar-dia-cumprido'); p.click('#marcar-dia-cancelar')
         p.wait_for_selector('#marcar-dia-janela', state='detached')
         self.assertEqual(self.blocos_do_dia(QUA), [('C', 'planned')])
 
-    def test_dia_sem_blocos_deixa_os_botoes_desligados(self):
+    def test_dia_sem_blocos_deixa_o_salvar_desligado(self):
         self.semear(); p = self.page
         self.abrir('2026-11-21')
-        self.assertTrue(p.is_disabled('#marcar-dia-cumprido'))
-        self.assertTrue(p.is_disabled('#marcar-dia-nao-cumprido'))
+        p.click('#marcar-dia-cumprido')
+        self.assertTrue(p.is_disabled('#marcar-dia-salvar'))
 
 
 class TestMarcarODiaNoCelular(CalendarioBase):
@@ -580,7 +599,7 @@ class TestMarcarODiaNoCelular(CalendarioBase):
         self.preparar(blocks=[self.bloco(date=SEG, start_min=480, end_min=540, title='A')]); p = self.page
         p.click('.dia-marcar')
         p.wait_for_selector('#marcar-dia-janela')
-        p.click('#marcar-dia-cumprido')
+        p.click('#marcar-dia-cumprido'); p.click('#marcar-dia-salvar')
         p.wait_for_selector('#marcar-dia-janela', state='detached')
         self.assertEqual([b['status'] for b in self.db()['blocks']], ['done'])
         self.assertLessEqual(p.evaluate('document.documentElement.scrollWidth'), 390)
@@ -593,3 +612,7 @@ class TestMarcarODiaNoCelular(CalendarioBase):
         self.assertTrue(p.is_visible('.dia-nome .dia-resumo'))
         self.assertTrue(p.is_visible('.dia-nome .dia-barra'))
         self.assertTrue(p.is_visible('.dia-marcar'))
+
+    def test_faixa_de_dias_sem_pontinhos(self):
+        self.preparar(blocks=[self.bloco(date=SEG, start_min=480, end_min=540, title='A')]); p = self.page
+        self.assertEqual(p.locator('#sem-dias i').count(), 0)
