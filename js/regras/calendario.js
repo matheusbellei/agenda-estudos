@@ -177,3 +177,9 @@ export function resumoDoDia(blocos, { passado = false } = {}) {
   const texto = cumpridos > 0 || passado ? `${cumpridos} de ${total} cumpridos` : `${total} ${total === 1 ? 'bloco' : 'blocos'}`;
   return { total, cumpridos, pct, texto };
 }
+
+// Blocos do dia que mudam ao marcar o dia inteiro: os que ainda não estão no estado pedido.
+// Ocorrência virtual já é "planejada", então voltar a planejado não a toca.
+export function blocosParaMarcar(blocos, novo) {
+  return blocos.filter((b) => (b.status || 'planned') !== novo && !(b.virtual && novo === 'planned'));
+}

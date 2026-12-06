@@ -1,9 +1,10 @@
 // Tela Semana: sete colunas (segunda a domingo) com faixas grandes.
 import { abrirModelos } from './modelos.js';
 import { registrarTela, irPara } from './casca.js';
-import { criar, elementoBloco, abrirBloco, ligarCabecaECorpo, idDoBloco } from './bloco.js';
+import { criar, elementoBloco, abrirBloco, ligarCabecaECorpo, idDoBloco, mudarEstado } from './bloco.js';
+import { abrirJanela } from './janela.js';
 import { diasDaSemana, somaDias, isoDe, horaTexto, rotuloSemana, rotuloDia, DIAS_CURTOS, inicioDaSemana } from '../regras/datas.js';
-import { blocosDoPeriodo, faixasDaSemana, limitesDoDia, posicionar, trechoLivreNoMinuto, inicioMaisUmaHora, trechosLivres, temBlocoAte, resumoDoDia, FIM_MADRUGADA } from '../regras/calendario.js';
+import { blocosDoPeriodo, faixasDaSemana, limitesDoDia, posicionar, trechoLivreNoMinuto, inicioMaisUmaHora, trechosLivres, temBlocoAte, resumoDoDia, blocosParaMarcar, FIM_MADRUGADA } from '../regras/calendario.js';
 
 // Altura de cada faixa da grade: os blocos são desenhados numa camada por cima, proporcionais à duração.
 const ALTURA_FAIXA = 104;
@@ -18,6 +19,8 @@ export function mostrarSemana(iso) {
   semanaPedida = iso;
   irPara('semana');
 }
+
+const TEXTO_MARCAR = { done: 'cumpridos', missed: 'não cumpridos', planned: 'planejados' };
 
 export function iniciarSemana({ estado }) {
   const secao = document.querySelector('#tela-semana');
@@ -63,6 +66,52 @@ export function iniciarSemana({ estado }) {
     const min = Math.max(d.inicio, piso, Math.floor(bruto / d.fatia) * d.fatia);
     const hora = inicioMaisUmaHora(min, d.doDia, d.fim);
     return hora && { date: d.date, ...hora };
+  }
+
+  // Marcar o dia inteiro: cumprido, não cumprido ou de volta a planejado. Só os blocos mudam (cards e itens ficam como estão).
+  function abrirMarcarDia(iso) {
+    const doDia = () => blocosDoPeriodo(estado.dados.commitments, estado.dados.blocks, iso, iso).filter((b) => b.date === iso);
+    const erro = criar('div', { class: 'erro', id: 'marcar-dia-erro', role: 'alert' });
+    let ocupado = false;
+    const estadoDe = (bloco) => bloco.status || 'planned';
+    // Regra absoluta: o botão marca TODOS os blocos do dia, mesmo os que estavam no outro estado.
+    // Só quando o dia inteiro já está nesse estado o mesmo botão passa a desfazer (tudo volta a planejado).
+    const botao = (id, alvo, texto, textoDesfazer, classe) => {
+      const todos = doDia();
+      const uniforme = todos.length > 0 && todos.every((x) => estadoDe(x) === alvo);
+      const novoEstado = uniforme ? 'planned' : alvo;
+      const n = blocosParaMarcar(todos, novoEstado).length;
+      const el = criar('button', { type: 'button', class: classe, id, 'data-acao': uniforme ? 'desfazer' : 'marcar', texto: `${uniforme ? textoDesfazer : texto} (${n})` });
+      el.disabled = n === 0;
+      el.addEventListener('click', () => aplicar(novoEstado));
+      return el;
+    };
+    async function aplicar(novoEstado) {
+      if (ocupado) return;
+      ocupado = true; erro.textContent = '';
+      try {
+        for (const bloco of blocosParaMarcar(doDia(), novoEstado)) await mudarEstado(estado, bloco, novoEstado);
+        fechar();
+      } catch (err) {
+        erro.textContent = err.message || 'Não foi possível marcar o dia.';
+        ocupado = false;
+      }
+    }
+    // Dia misto (por exemplo, depois de acertar um bloco à mão): ainda dá para zerar tudo, inclusive o que foi editado.
+    const todos = doDia();
+    const marcados = blocosParaMarcar(todos, 'planned').length;
+    const misto = marcados > 0 && !['done', 'missed'].some((alvo) => todos.every((x) => estadoDe(x) === alvo));
+    const zerar = misto ? criar('button', { type: 'button', class: 'btn', id: 'marcar-dia-planejado', texto: `Desfazer as marcações do dia (${marcados})` }) : '';
+    if (zerar) zerar.addEventListener('click', () => aplicar('planned'));
+    const cancelar = criar('button', { type: 'button', class: 'btn', id: 'marcar-dia-cancelar', texto: 'Cancelar' });
+    const { fechar } = abrirJanela('marcar-dia-janela', `Marcar ${rotuloDia(iso)}`,
+      criar('p', { class: 'suave', texto: 'Vale para todos os blocos do dia, mesmo os que já foram marcados de outro jeito. O número entre parênteses é quantos blocos mudam.' }),
+      criar('div', { class: 'marcar-dia-botoes' },
+        botao('marcar-dia-cumprido', 'done', 'Marcar tudo como cumprido', 'Desfazer cumprido', 'btn marcar-dia-verde'),
+        botao('marcar-dia-nao-cumprido', 'missed', 'Marcar tudo como não cumprido', 'Desfazer não cumprido', 'btn marcar-dia-vermelho'),
+        zerar),
+      erro, criar('div', { class: 'linha-botoes' }, cancelar));
+    cancelar.addEventListener('click', fechar);
   }
 
   let linhaAgora = null; // { el, inicio, pxPorMin } da coluna de hoje
@@ -133,10 +182,14 @@ export function iniciarSemana({ estado }) {
       const c = k + 2; // coluna da grade
       const doDia = todos.filter((b) => b.date === iso);
       const resumo = resumoDoDia(doDia, { passado: iso < hojeIso });
+      const marcar = criar('button', { type: 'button', class: 'dia-marcar', 'data-data': iso, title: 'Marcar o dia inteiro', 'aria-label': `Marcar o dia inteiro: ${rotuloDia(iso)}` },
+        criar('i', { class: 'ti ti-checks', 'aria-hidden': 'true' }));
+      marcar.addEventListener('click', (ev) => { ev.stopPropagation(); abrirMarcarDia(iso); });
       const nome = criar('div', { class: 'dia-nome', style: `grid-column:${c};grid-row:1` },
         criar('span', { texto: DIAS_CURTOS[dias7.indexOf(iso)] }), criar('b', { texto: String(Number(iso.slice(8))) }),
         criar('span', { class: 'dia-barra', role: 'img', 'aria-label': resumo.texto }, criar('i', { style: `width:${resumo.pct}%` })),
-        criar('span', { class: 'dia-resumo', texto: resumo.texto }));
+        criar('span', { class: 'dia-resumo', texto: resumo.texto }),
+        marcar);
       const coluna = criar('div', { class: `dia${iso === hojeIso ? ' hoje' : ''}`, 'data-data': iso }, nome);
       porDia[k].forEach((f, i) => {
         const faixa = criar('div', { class: 'faixa', 'data-inicio': String(f.start_min), style: `grid-column:${c};grid-row:${i + r0}` });

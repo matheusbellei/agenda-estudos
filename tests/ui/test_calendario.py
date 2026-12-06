@@ -494,3 +494,102 @@ class TestCelularUmDiaPorVez(CalendarioBase):
         p.click('#sem-hoje')
         self.assertEqual(p.get_attribute('#tela-semana .dia', 'data-data'), SEG)
         self.assertLessEqual(p.evaluate('document.documentElement.scrollWidth'), 390)
+
+
+class TestMarcarODiaInteiro(CalendarioBase):
+    def blocos_do_dia(self, dia):
+        return sorted((b['title'], b['status']) for b in self.db()['blocks'] if b['date'] == dia and not b.get('cancelled'))
+
+    def semear(self):
+        self.preparar(
+            blocks=[self.bloco(date=TER, start_min=480, end_min=540, title='A'), self.bloco(date=TER, start_min=600, end_min=660, title='B', status='done'),
+                    self.bloco(date=QUA, start_min=480, end_min=540, title='C')],
+            commitments=[{'title': 'Fixo', 'days': [2], 'start_min': 720, 'end_min': 780, 'valid_from': SEG}])
+
+    def abrir(self, dia):
+        self.page.click(f'.dia-marcar[data-data="{dia}"]')
+        self.page.wait_for_selector('#marcar-dia-janela')
+
+    def test_tudo_cumprido_muda_so_aquele_dia_e_grava_a_ocorrencia_fixa(self):
+        self.semear(); p = self.page
+        self.abrir(TER)
+        # B já está cumprido: muda A e a ocorrência fixa (2 blocos)
+        self.assertIn('(2)', p.inner_text('#marcar-dia-cumprido'))
+        p.click('#marcar-dia-cumprido')
+        p.wait_for_selector('#marcar-dia-janela', state='detached')
+        self.assertEqual(self.blocos_do_dia(TER), [('A', 'done'), ('B', 'done'), ('Fixo', 'done')])
+        self.assertEqual(self.blocos_do_dia(QUA), [('C', 'planned')])
+        self.assertEqual(p.inner_text(f'.dia[data-data="{TER}"] .dia-resumo'), '3 de 3 cumpridos')
+
+    def test_tudo_nao_cumprido(self):
+        self.semear(); p = self.page
+        self.abrir(TER)
+        p.click('#marcar-dia-nao-cumprido')
+        p.wait_for_selector('#marcar-dia-janela', state='detached')
+        self.assertEqual(self.blocos_do_dia(TER), [('A', 'missed'), ('B', 'missed'), ('Fixo', 'missed')])
+        self.assertEqual(p.locator(f'.dia[data-data="{TER}"] .bloco-nao-feito').count(), 3)
+
+    def test_com_o_dia_todo_cumprido_o_botao_verde_vira_desfazer(self):
+        self.semear(); p = self.page
+        self.abrir(TER); p.click('#marcar-dia-cumprido'); p.wait_for_selector('#marcar-dia-janela', state='detached')
+        self.abrir(TER)
+        self.assertEqual(p.get_attribute('#marcar-dia-cumprido', 'data-acao'), 'desfazer')
+        self.assertIn('Desfazer cumprido (3)', p.inner_text('#marcar-dia-cumprido'))
+        self.assertEqual(p.get_attribute('#marcar-dia-nao-cumprido', 'data-acao'), 'marcar')
+        self.assertEqual(p.locator('#marcar-dia-planejado').count(), 0)  # dia uniforme: o próprio verde desfaz
+        p.click('#marcar-dia-cumprido'); p.wait_for_selector('#marcar-dia-janela', state='detached')
+        self.assertEqual(self.blocos_do_dia(TER), [('A', 'planned'), ('B', 'planned'), ('Fixo', 'planned')])
+
+    def test_marcar_vale_para_todos_mesmo_com_bloco_no_outro_estado_e_acerto_manual_se_perde(self):
+        self.semear(); p = self.page
+        self.abrir(TER); p.click('#marcar-dia-nao-cumprido'); p.wait_for_selector('#marcar-dia-janela', state='detached')
+        # acerto manual: um bloco volta a cumprido
+        p.click(f'.dia[data-data="{TER}"] .bloco:has-text("A")'); p.wait_for_selector('#bloco-cumprido')
+        p.click('#bloco-cumprido'); p.click('#bloco-salvar'); p.wait_for_selector('#bloco-cumprido', state='detached')
+        self.assertEqual(self.blocos_do_dia(TER), [('A', 'done'), ('B', 'missed'), ('Fixo', 'missed')])
+        # dia misto: verde marca TODOS (também os vermelhos); e há como zerar tudo
+        self.abrir(TER)
+        self.assertEqual(p.get_attribute('#marcar-dia-cumprido', 'data-acao'), 'marcar')
+        self.assertIn('(2)', p.inner_text('#marcar-dia-cumprido'))
+        self.assertIn('Desfazer as marcações do dia (3)', p.inner_text('#marcar-dia-planejado'))
+        p.click('#marcar-dia-planejado'); p.wait_for_selector('#marcar-dia-janela', state='detached')
+        self.assertEqual(self.blocos_do_dia(TER), [('A', 'planned'), ('B', 'planned'), ('Fixo', 'planned')])
+        # aplicar a regra de novo sobrescreve o que foi feito à mão
+        self.abrir(TER); p.click('#marcar-dia-cumprido'); p.wait_for_selector('#marcar-dia-janela', state='detached')
+        self.assertEqual(self.blocos_do_dia(TER), [('A', 'done'), ('B', 'done'), ('Fixo', 'done')])
+
+    def test_botao_desligado_quando_nada_muda_e_cancelar_nao_altera(self):
+        self.semear(); p = self.page
+        self.abrir(QUA)
+        self.assertEqual(p.locator('#marcar-dia-planejado').count(), 0)  # nada marcado: não há o que desfazer
+        p.click('#marcar-dia-cancelar')
+        p.wait_for_selector('#marcar-dia-janela', state='detached')
+        self.assertEqual(self.blocos_do_dia(QUA), [('C', 'planned')])
+
+    def test_dia_sem_blocos_deixa_os_botoes_desligados(self):
+        self.semear(); p = self.page
+        self.abrir('2026-11-21')
+        self.assertTrue(p.is_disabled('#marcar-dia-cumprido'))
+        self.assertTrue(p.is_disabled('#marcar-dia-nao-cumprido'))
+
+
+class TestMarcarODiaNoCelular(CalendarioBase):
+    LARGURA = 390
+
+    def test_botao_no_cabecalho_do_dia_mostrado(self):
+        self.preparar(blocks=[self.bloco(date=SEG, start_min=480, end_min=540, title='A')]); p = self.page
+        p.click('.dia-marcar')
+        p.wait_for_selector('#marcar-dia-janela')
+        p.click('#marcar-dia-cumprido')
+        p.wait_for_selector('#marcar-dia-janela', state='detached')
+        self.assertEqual([b['status'] for b in self.db()['blocks']], ['done'])
+        self.assertLessEqual(p.evaluate('document.documentElement.scrollWidth'), 390)
+
+
+    def test_celular_nao_repete_o_dia_no_cabecalho(self):
+        self.preparar(blocks=[self.bloco(date=SEG, start_min=480, end_min=540, title='A')]); p = self.page
+        self.assertEqual(p.locator('.dia-nome span').first.is_visible(), False)
+        self.assertEqual(p.locator('.dia-nome b').is_visible(), False)
+        self.assertTrue(p.is_visible('.dia-nome .dia-resumo'))
+        self.assertTrue(p.is_visible('.dia-nome .dia-barra'))
+        self.assertTrue(p.is_visible('.dia-marcar'))

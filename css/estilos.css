@@ -800,3 +800,24 @@ input[type="checkbox"] { accent-color: var(--mocha); }
 /* Número do dia: mesma caixa redonda em todos os dias; hoje vai preenchido. */
 .dia-nome b { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; min-width: 0; border-radius: 50%; font-size: 17px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; background: none; }
 .dia.hoje .dia-nome b { min-width: 0; padding: 0; }
+
+/* Marcar o dia inteiro: botão no canto do cabeçalho do dia e janela com três ações. */
+.dia-nome { position: relative; }
+.dia-marcar { position: absolute; top: 6px; right: 4px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: none; border-radius: 8px; background: none; color: var(--texto-suave); font-size: 15px; cursor: pointer; }
+.dia-marcar:hover, .dia-marcar:focus-visible { background: var(--latte); color: var(--espresso); }
+.marcar-dia-botoes { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); margin: 12px 0; }
+.marcar-dia-botoes .btn { width: 100%; justify-content: center; }
+
+.marcar-dia-verde { background: var(--cumprido); border-color: var(--cumprido); color: var(--espuma); }
+.marcar-dia-vermelho { background: var(--nao-feito); border-color: var(--nao-feito); color: var(--espuma); }
+.marcar-dia-verde:disabled, .marcar-dia-vermelho:disabled { opacity: .45; }
+
+/* Celular: o dia já aparece no título e na faixa de dias; o cabeçalho do dia vira uma linha fina com progresso e o botão de marcar. */
+@media (max-width: 700px) {
+  .dia-nome { flex-direction: row; align-items: center; gap: 10px; padding: 6px 4px; border-left: none; box-shadow: none; background: none; }
+  .dia-nome > span:first-child, .dia-nome > b { display: none; }
+  .dia-nome .dia-barra { flex: 1; margin: 0; }
+  .dia-nome .dia-resumo { flex: none; }
+  .dia-nome .dia-marcar { position: static; flex: none; width: 32px; height: 32px; }
+  .dia.hoje .dia-nome { background: none; box-shadow: none; }
+}

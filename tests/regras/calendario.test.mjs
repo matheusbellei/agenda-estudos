@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   ocorrenciasDeCompromissos, blocosDoPeriodo, horariosLivres,
   faixasDaSemana, limitesDoDia, posicionar, inicioMaisUmaHora, ajustarAFatia,
-  resumoDoDia, temBlocoAte, ehCurto, trechosLivres, FIM_MADRUGADA, LIVRE_MIN, LIMITE_TITULO,
+  resumoDoDia, blocosParaMarcar, temBlocoAte, ehCurto, trechosLivres, FIM_MADRUGADA, LIVRE_MIN, LIMITE_TITULO,
 } from '../../js/regras/calendario.js';
 
 const compromisso = (extra = {}) => ({
@@ -237,4 +237,18 @@ test('trechosLivres: só vão de 20 min ou mais entre os blocos', () => {
   assert.deepEqual(trechosLivres([bl(480, 60), bl(550, 30)], 480, 720), [{ start_min: 580, end_min: 720 }]);
   assert.deepEqual(trechosLivres([bl(480, 100), bl(595, 125)], 480, 720), []);
   assert.deepEqual(trechosLivres([bl(480, 100), bl(600, 120)], 480, 720), [{ start_min: 580, end_min: 600 }]);
+});
+
+test('blocosParaMarcar: só os blocos que ainda não estão no estado pedido', () => {
+  const blocos = [
+    { id: 'a', status: 'planned' }, { id: 'b', status: 'done' }, { id: 'c', status: 'missed' },
+    { id: 'd', virtual: true, commitment_id: 'x' }, { id: 'e' },
+  ];
+  assert.deepEqual(blocosParaMarcar(blocos, 'done').map((b) => b.id), ['a', 'c', 'd', 'e']);
+  assert.deepEqual(blocosParaMarcar(blocos, 'missed').map((b) => b.id), ['a', 'b', 'd', 'e']);
+});
+
+test('blocosParaMarcar: voltar a planejado ignora o que já é planejado e as ocorrências virtuais', () => {
+  const blocos = [{ id: 'a', status: 'planned' }, { id: 'b', status: 'done' }, { id: 'c', status: 'missed' }, { id: 'd', virtual: true }];
+  assert.deepEqual(blocosParaMarcar(blocos, 'planned').map((b) => b.id), ['b', 'c']);
 });
