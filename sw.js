@@ -1,7 +1,7 @@
 // Service worker do app instalado.
 // Rede primeiro: com internet, sempre a versão mais nova do GitHub Pages; a cópia guardada só abre a casca sem rede.
 // Só arquivos do próprio site passam por aqui. Supabase, fontes e CDNs vão direto para a rede, sem cópia.
-const CACHE = 'agenda-estudos-v3';
+const CACHE = 'agenda-estudos-v5';
 // Guarda, para o service worker, o endereço da função, a chave pública e a inscrição deste aparelho
 // (o app grava; sem isso a troca em segundo plano não teria como saber nada com o app fechado).
 const CACHE_INSCRICAO = 'agenda-inscricao';
@@ -41,8 +41,8 @@ self.addEventListener('push', (e) => {
   const acoes = Array.isArray(d.acoes) ? d.acoes : [];
   const mostrar = () => self.registration.showNotification(d.titulo || 'Agenda de Estudos', {
     body: d.corpo || '',
+    icon: 'icones/vazio.png', // transparente: sem ele o Android desenha uma bolinha com a letra do site; o ícone do app já aparece ao lado
     tag: d.tag || undefined,
-    icon: 'icones/icone-192.png',
     data: { url: d.url || './', acoes },
     actions: acoes.map((a) => ({ action: a.acao, title: a.titulo })),
   });
@@ -58,7 +58,7 @@ self.addEventListener('notificationclick', (e) => {
     // Sem rede ou link vencido (vale 24 h): avisa em vez de falhar calado.
     const avisar = () => self.registration.showNotification('Não deu para marcar', {
       body: `"${acao.titulo}" não foi registrado. Abra o app para marcar o bloco.`,
-      icon: 'icones/icone-192.png', tag: 'falha-acao',
+      icon: 'icones/vazio.png', tag: 'falha-acao',
     });
     e.waitUntil(fetch(acao.url).then((r) => (r.ok ? null : avisar()), avisar));
     return;
