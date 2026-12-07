@@ -166,9 +166,9 @@ class TestQuadro(QuadroBase):
         self.seed('card_categories', [{'card_id': self.card_id('C1'), 'category_id': cat}])
         p = self.page
         p.reload(); p.wait_for_selector('#app', state='visible'); self.ir('quadro')
-        p.click(f'.filtro-categorias [data-cat="{cat}"]')
+        p.click(f'#quadro-tags [data-tag="{cat}"]')
         self.assertEqual(self.titulos('Backlog'), ['C1'])
-        p.click('.filtro-categorias [data-cat=""]')
+        p.click('#quadro-limpar-filtros')
         self.assertEqual(self.titulos('Backlog'), ['C1', 'C2'])
 
     def test_excluir_lista_com_cards_e_recusado_e_vazia_exclui(self):
@@ -304,3 +304,44 @@ class TestQuadro(QuadroBase):
         self.assertEqual(p.inner_text(f'{c} .chip-categoria'), 'Programação')
         self.assertEqual(p.inner_text(f'{c} .cartao-progresso'), '1 de 2')
         self.assertEqual(p.locator(f'{c} .cartao-nota').count(), 1)
+
+
+class TestBarraDeTags(QuadroBase):
+    def preparar_tags(self):
+        self.preparar(cards=[{'title': 'Verbos', 'lista': 'Backlog', 'position': 1024}, {'title': 'Funções', 'lista': 'Backlog', 'position': 2048},
+                             {'title': 'Solto', 'lista': 'Em andamento', 'position': 1024}])
+        self.seed('categories', [{'id': 'm', 'name': 'Idiomas', 'color': '#2471A3'}, {'id': 'f', 'name': 'Vocabulário', 'parent_id': 'm', 'color': '#2471A3'},
+                                 {'id': 'g', 'name': 'Gramática', 'parent_id': 'm', 'color': '#2471A3'}, {'id': 'e', 'name': 'Exatas', 'color': '#1E8449'}])
+        self.seed('card_categories', [{'card_id': self.card_id('Verbos'), 'category_id': 'f'}, {'card_id': self.card_id('Funções'), 'category_id': 'e'}])
+        self.page.reload(); self.page.wait_for_selector('#app', state='visible'); self.ir('quadro')
+
+    def test_marcar_a_tag_marca_as_subtags_e_o_chip_aparece_com_x(self):
+        self.preparar_tags(); p = self.page
+        p.click('#quadro-tags [data-tag="m"]')
+        self.assertEqual(p.get_attribute('#quadro-tags [data-tag="f"]', 'aria-checked'), 'true')
+        self.assertEqual(self.titulos('Backlog'), ['Verbos'])
+        self.assertIn('Idiomas', p.inner_text('.filtro-ativos'))
+        p.click('.filtro-ativo-x')
+        self.assertEqual(p.locator('.filtro-ativo').count(), 0)
+        self.assertEqual(self.titulos('Backlog'), ['Verbos', 'Funções'])
+
+    def test_listas_sem_resultado_somem_e_a_contagem_aparece(self):
+        self.preparar_tags(); p = self.page
+        p.click('#quadro-tags [data-tag="f"]')
+        self.assertEqual(p.get_attribute('#quadro-tags [data-tag="m"]', 'aria-checked'), 'mixed')
+        self.assertEqual(p.locator('.coluna[data-lista]').count(), 1)
+        self.assertEqual(p.inner_text('.coluna .coluna-contagem'), '1 de 2')
+
+    def test_qualquer_uma_e_todas(self):
+        self.preparar_tags(); p = self.page
+        p.click('#quadro-tags [data-tag="f"]'); p.click('#quadro-tags [data-tag="e"]')
+        self.assertEqual(self.titulos('Backlog'), ['Verbos', 'Funções'])
+        p.click('#quadro-tags [data-modo="todas"]')
+        self.assertEqual(p.locator('.cartao-card').count(), 0)
+
+    def test_recolher_e_reabrir_a_barra(self):
+        self.preparar_tags(); p = self.page
+        p.click('#quadro-tags-recolher')
+        self.assertFalse(p.is_visible('#quadro-tags'))
+        p.click('#quadro-tags-reabrir')
+        self.assertTrue(p.is_visible('#quadro-tags'))

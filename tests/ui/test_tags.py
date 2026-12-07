@@ -127,8 +127,8 @@ class TestSubtagsNasTelas(TagsBase):
     def test_filtro_da_mae_mostra_cards_das_subtags(self):
         self.abrir_tags(**self.SEED); p = self.page
         self.ir('quadro')
-        self.assertEqual(p.locator('.filtro-chip.filtro-sub[data-cat="f"]').count(), 1)
-        p.click('.filtro-chip[data-cat="m"]')
+        self.assertEqual(p.locator('#quadro-tags .nivel-1[data-tag-linha="f"]').count(), 1)
+        p.click('#quadro-tags [data-tag="m"]')
         self.assertEqual(p.locator('.cartao-card').count(), 1)
         self.assertEqual(p.get_attribute('.cartao-card', 'data-card'), 'c1')
 
@@ -151,7 +151,7 @@ class TestSubtagsNasTelas(TagsBase):
         try:
             self.abrir_tags(**self.SEED); p = self.page
             self.ir('quadro')
-            self.assertEqual(p.locator('.filtro-chip[data-cat="m"], .filtro-chip[data-cat="f"]').count(), 0)
+            self.assertEqual(p.locator('#quadro-tags [data-tag="m"], #quadro-tags [data-tag="f"]').count(), 0)
             self.assertIn('Idiomas › Vocabulário', p.inner_text('.cartao-card[data-card="c1"]'))
         finally:
             self.SEED['categories'][0]['archived'] = False

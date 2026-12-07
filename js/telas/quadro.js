@@ -1,6 +1,8 @@
 // Tela Quadro: colunas (listas) com cards arrastáveis, filtro por categoria e Arquivo.
 import { registrarTela } from './casca.js';
-import { emOrdem, familia, nomeCompleto } from '../regras/tags.js';
+import { emOrdem, filhasDe, nomeCompleto } from '../regras/tags.js';
+import { alternarSelecao, estadoDaCaixa, unidadesDoFiltro, cardPassa, contagemPorTag } from '../regras/filtroquadro.js';
+import { normalizar } from '../regras/busca.js';
 import { chipCategoria } from './ajustes.js';
 import { progresso } from '../regras/fila.js';
 import { horasDosCards, formatarHoras } from '../regras/acompanhamento.js';
@@ -97,7 +99,14 @@ export async function restaurarCard(estado, card) {
 
 export function iniciarQuadro({ estado, abrirCard }) {
   const secao = document.querySelector('#tela-quadro');
-  let filtro = '';
+  // Filtro por tags: caixinhas na barra lateral; "qualquer uma" ou "todas".
+  let selecionados = new Set();
+  let modo = 'qualquer';
+  let buscaTag = '';
+  let buscaCard = '';
+  let barraRecolhida = false;
+  let painelAberto = false; // no celular a barra vira um painel que sobe de baixo
+  const gruposFechados = new Set();
   let arquivoAberto = false;
   let aviso = '';
   let novoCardEm = null;
@@ -109,13 +118,18 @@ export function iniciarQuadro({ estado, abrirCard }) {
   let bloquearClique = false;
 
   const topo = criar('div', { class: 'quadro-topo' });
+  const barra = criar('aside', { class: 'quadro-tags', id: 'quadro-tags', 'aria-label': 'Filtrar por tags' });
+  const fundoPainel = criar('div', { class: 'quadro-tags-fundo', hidden: '' });
   const avisoEl = criar('div', { class: 'erro', id: 'quadro-aviso', role: 'alert' });
   const colunas = criar('div', { class: 'quadro-colunas' });
   // Arquivo como no Trello: painel pela direita, por cima do quadro.
   const arquivo = criar('aside', { class: 'arquivo-painel', id: 'quadro-arquivo', role: 'dialog', 'aria-label': 'Itens arquivados', hidden: '' });
   let buscaArquivo = '';
   const camada = criar('div', { class: 'menu-camada', hidden: '' });
-  secao.replaceChildren(topo, avisoEl, colunas, arquivo, camada);
+  const principal = criar('div', { class: 'quadro-principal' }, topo, avisoEl, colunas);
+  const layout = criar('div', { class: 'quadro-layout' }, barra, principal);
+  secao.replaceChildren(layout, fundoPainel, arquivo, camada);
+  fundoPainel.addEventListener('click', () => { painelAberto = false; desenhar(); });
 
   // ---- ações, sempre com o aviso de erro
   async function tentar(acao) {
@@ -435,7 +449,7 @@ export function iniciarQuadro({ estado, abrirCard }) {
     return { mover, terminar };
   }
 
-  function coluna(lista, itens) {
+  function coluna(lista, itens, un = [], filtrando = false) {
     const nome = criar('input', { class: 'coluna-nome', type: 'text', value: lista.name, 'aria-label': 'Nome da lista' });
     const renomear = () => {
       const novo = nome.value.trim();
@@ -448,9 +462,8 @@ export function iniciarQuadro({ estado, abrirCard }) {
     menu.addEventListener('click', () => menuDaLista(lista));
     const marcas = [lista.is_active && 'em andamento'].filter(Boolean);
 
-    const daFamilia = filtro ? familia(estado.dados.categories, filtro) : null;
-    const visiveis = cardsDaLista(estado, lista.id)
-      .filter((c) => !filtro || estado.dados.card_categories.some((cc) => cc.card_id === c.id && daFamilia.has(cc.category_id)));
+    const todosDaLista = cardsDaLista(estado, lista.id);
+    const visiveis = todosDaLista.filter((c) => passa(c, un));
     const corpo = criar('div', { class: 'coluna-cards' }, ...visiveis.map((c) => cartaoDoCard(c, itens)));
 
     const add = criar('button', { type: 'button', class: 'btn coluna-add', 'aria-label': 'Adicionar card', texto: '+ Adicionar card' });
@@ -460,7 +473,7 @@ export function iniciarQuadro({ estado, abrirCard }) {
     if (novoCardEm === lista.id) { const f = formNovoCard(lista); rodape = f.el; focar = f.campo; }
 
     const el = criar('div', { class: 'coluna', 'data-lista': lista.id },
-      criar('div', { class: 'coluna-topo' }, nome, menu),
+      criar('div', { class: 'coluna-topo' }, nome, ...(filtrando ? [criar('span', { class: 'coluna-contagem', texto: `${visiveis.length} de ${todosDaLista.length}` })] : []), menu),
       ...(marcas.length ? [criar('div', { class: 'coluna-marca suave', texto: marcas.join(' · ') })] : []),
       corpo, rodape);
     ligarArrastoLista(el.querySelector('.coluna-topo'), lista, el);
@@ -482,26 +495,102 @@ export function iniciarQuadro({ estado, abrirCard }) {
     return form;
   }
 
-  function desenharTopo() {
-    // Tag seguida das subtags; filtrar pela tag inclui as subtags dela.
-    const categorias = emOrdem(estado.dados.categories);
-    if (filtro && !categorias.some((c) => c.id === filtro)) filtro = '';
-    const chip = (c) => {
-      const id = c ? c.id : '';
-      const b = criar('button', { type: 'button', class: `filtro-chip${c?.parent_id ? ' filtro-sub' : ''}${filtro === id ? ' ativo' : ''}`, 'data-cat': id, 'aria-pressed': String(filtro === id) },
-        c ? chipCategoria(c) : criar('span', { class: 'chip', texto: 'Todas' }));
-      b.addEventListener('click', () => { filtro = id; desenhar(); });
+  const idsDoCardNoQuadro = (id) => estado.dados.card_categories.filter((cc) => cc.card_id === id).map((cc) => cc.category_id);
+  const unidades = () => unidadesDoFiltro(estado.dados.categories, selecionados);
+  const passa = (card, un) => cardPassa(un, idsDoCardNoQuadro(card.id), modo)
+    && (!buscaCard.trim() || normalizar(card.title).includes(normalizar(buscaCard.trim())));
+
+  function desenharBarra() {
+    const cats = estado.dados.categories;
+    // Tag que não existe mais sai da seleção.
+    for (const id of [...selecionados]) if (!cats.some((c) => c.id === id)) selecionados.delete(id);
+    const cont = contagemPorTag(cats, estado.dados.cards, estado.dados.card_categories);
+    const total = estado.dados.cards.filter((c) => !c.archived && !c.is_fixed).length;
+    const foco = document.activeElement?.id === 'quadro-tags-busca';
+    const pos = foco ? document.activeElement.selectionStart : null;
+    const busca = criar('input', { id: 'quadro-tags-busca', type: 'search', placeholder: 'Buscar tag', 'aria-label': 'Buscar tag', autocomplete: 'off' });
+    busca.value = buscaTag;
+    busca.addEventListener('input', () => { buscaTag = busca.value; desenharBarra(); });
+    const recolher = criar('button', { type: 'button', class: 'btn-icone', id: 'quadro-tags-recolher', 'aria-label': 'Recolher barra de tags', texto: '«' });
+    recolher.addEventListener('click', () => { barraRecolhida = true; painelAberto = false; desenhar(); });
+    const q = normalizar(buscaTag.trim());
+    const casa = (c) => !q || normalizar(c.name).includes(q);
+    const linhas = [];
+    const maes = emOrdem(cats).filter((c) => !c.parent_id);
+    const caixa = (c, nivel) => {
+      const est = estadoDaCaixa(cats, selecionados, c.id);
+      const cb = criar('button', { type: 'button', class: `fq-caixa ${est}`, role: 'checkbox', 'aria-checked': est === 'on' ? 'true' : est === 'parcial' ? 'mixed' : 'false',
+        'aria-label': nomeCompleto(cats, c), 'data-tag': c.id });
+      cb.textContent = est === 'on' ? '✓' : est === 'parcial' ? '–' : '';
+      cb.addEventListener('click', () => { selecionados = alternarSelecao(cats, selecionados, c.id); desenhar(); });
+      return cb;
+    };
+    for (const m of maes) {
+      const filhas = filhasDe(cats, m.id);
+      const filhasVisiveis = filhas.filter(casa);
+      if (q && !casa(m) && !filhasVisiveis.length) continue;
+      const fechado = !q && gruposFechados.has(m.id);
+      const seta = criar('button', { type: 'button', class: 'fq-seta', 'aria-label': `${fechado ? 'Abrir' : 'Recolher'} ${m.name}`, 'aria-expanded': String(!fechado), texto: filhas.length ? (fechado ? '›' : '⌄') : '' });
+      if (filhas.length) seta.addEventListener('click', () => { if (fechado) gruposFechados.delete(m.id); else gruposFechados.add(m.id); desenharBarra(); });
+      else seta.disabled = true;
+      const linha = (c, nivel, nome) => criar('div', { class: `fq-linha nivel-${nivel}${selecionados.has(c.id) ? ' marcada' : ''}`, 'data-tag-linha': c.id },
+        nivel === 0 ? seta : criar('span', { class: 'fq-seta' }), caixa(c, nivel),
+        criar('span', { class: 'fq-ponto', style: `background:${/^#[0-9a-f]{6}$/i.test(c.color) ? c.color : 'transparent'}` }),
+        criar('span', { class: 'fq-nome', texto: nome }), criar('span', { class: 'fq-contagem', texto: String(cont.get(c.id) || 0) }));
+      linhas.push(linha(m, 0, m.name));
+      if (!fechado) for (const f of (q && !casa(m) ? filhasVisiveis : filhas)) linhas.push(linha(f, 1, f.name));
+    }
+    const botao = (id, texto) => {
+      const b = criar('button', { type: 'button', class: `btn-seg${modo === id ? ' ativo' : ''}`, 'data-modo': id, 'aria-pressed': String(modo === id), texto });
+      b.addEventListener('click', () => { modo = id; desenhar(); });
       return b;
     };
-    const filtros = criar('div', { class: 'filtro-categorias' }, chip(null), ...categorias.map(chip));
+    barra.hidden = barraRecolhida && !painelAberto;
+    barra.classList.toggle('aberta', painelAberto);
+    fundoPainel.hidden = !painelAberto;
+    barra.replaceChildren(
+      criar('div', { class: 'tags-cabeca' }, criar('h2', { texto: 'Tags' }), recolher),
+      busca,
+      criar('div', { class: 'fq-linha fq-todos' }, criar('span', { class: 'fq-nome', texto: 'Todos os cards' }), criar('span', { class: 'fq-contagem', texto: String(total) })),
+      criar('div', { class: 'tags-arvore' }, ...(linhas.length ? linhas : [criar('p', { class: 'suave', texto: 'Nenhuma tag encontrada.' })])),
+      criar('div', { class: 'tags-modo' }, criar('span', { class: 'suave', texto: 'Combinar tags' }),
+        criar('div', { class: 'seg-botoes' }, botao('qualquer', 'Qualquer uma'), botao('todas', 'Todas'))));
+    if (foco) { const b = barra.querySelector('#quadro-tags-busca'); b.focus(); b.setSelectionRange(pos, pos); }
+  }
+
+  function desenharTopo() {
+    const un = unidades();
+    const chips = un.map((u) => {
+      const x = criar('button', { type: 'button', class: 'filtro-ativo-x', 'aria-label': `Remover filtro ${u.nome}`, texto: '×' });
+      x.addEventListener('click', () => {
+        for (const id of u.ids) selecionados.delete(id);
+        desenhar();
+      });
+      const el = criar('span', { class: 'filtro-ativo', 'data-filtro': u.id }, criar('span', { texto: u.nome }), x);
+      if (/^#[0-9a-f]{6}$/i.test(u.cor || '')) el.style.setProperty('--cor', u.cor);
+      return el;
+    });
+    const limpar = criar('button', { type: 'button', class: 'btn btn-texto', id: 'quadro-limpar-filtros', texto: 'Limpar filtros' });
+    limpar.addEventListener('click', () => { selecionados = new Set(); desenhar(); });
+    const abrirTags = criar('button', { type: 'button', class: 'btn', id: 'quadro-tags-abrir', 'aria-label': 'Filtrar por tags', texto: un.length ? `Tags (${un.length})` : 'Tags' });
+    abrirTags.addEventListener('click', () => { barraRecolhida = false; painelAberto = true; desenhar(); });
+    const reabrir = criar('button', { type: 'button', class: 'btn', id: 'quadro-tags-reabrir', 'aria-label': 'Mostrar barra de tags', texto: '» Tags' });
+    reabrir.addEventListener('click', () => { barraRecolhida = false; desenhar(); });
     const arquivados = estado.dados.cards.filter((c) => c.archived && !c.is_fixed).length;
+    const busca = criar('input', { id: 'quadro-busca-cards', type: 'search', placeholder: 'Buscar cards', 'aria-label': 'Buscar cards', autocomplete: 'off' });
+    busca.value = buscaCard;
+    const foco = document.activeElement?.id === 'quadro-busca-cards';
+    busca.addEventListener('input', () => { buscaCard = busca.value; desenhar(); });
     const btn = criar('button', { type: 'button', class: 'btn', id: 'quadro-arquivo-btn', 'aria-expanded': String(arquivoAberto), texto: `Arquivo (${arquivados})` });
     btn.addEventListener('click', () => {
       arquivoAberto = !arquivoAberto;
       desenhar();
       if (arquivoAberto) document.querySelector('#arquivo-busca')?.focus();
     });
-    topo.replaceChildren(filtros, btn);
+    topo.replaceChildren(
+      criar('div', { class: 'filtro-ativos' }, ...(un.length ? [criar('span', { class: 'suave', texto: 'Filtrando por' }), ...chips, limpar] : [])),
+      ...(barraRecolhida ? [reabrir] : []), abrirTags, busca, btn);
+    if (foco) { const b = topo.querySelector('#quadro-busca-cards'); b.focus(); b.setSelectionRange(b.value.length, b.value.length); }
   }
 
   const dataCurta = (iso) => { const d = new Date(iso); return `${d.getDate()} de ${MESES[d.getMonth()].slice(0, 3)}.`; };
@@ -560,8 +649,13 @@ export function iniciarQuadro({ estado, abrirCard }) {
   function desenhar() {
     if (arrastando) { redesenharDepois = true; return; }
     const itens = itensOrdenados(estado);
+    desenharBarra();
     desenharTopo();
-    const listas = listasOrdenadas();
+    const un = unidades();
+    const filtrando = un.length > 0 || buscaCard.trim() !== '';
+    let listas = listasOrdenadas();
+    // Com filtro, só aparecem as listas com card que combine (a de conclusão fica, para receber cards).
+    if (filtrando) listas = listas.filter((l) => l.is_done || cardsDaLista(estado, l.id).some((c) => passa(c, un)));
     let focar = null;
     if (!listas.length) {
       colunas.replaceChildren(criar('div', { class: 'convite-quadro cartao' },
@@ -569,7 +663,7 @@ export function iniciarQuadro({ estado, abrirCard }) {
         criar('p', { class: 'suave', texto: 'Crie a primeira lista para começar a organizar seus estudos.' }),
         formNovaLista()));
     } else {
-      const feitas = listas.map((l) => coluna(l, itens));
+      const feitas = listas.map((l) => coluna(l, itens, un, filtrando));
       focar = feitas.find((f) => f.focar)?.focar;
       colunas.replaceChildren(...feitas.map((f) => f.el), criar('div', { class: 'coluna coluna-nova' }, formNovaLista()));
     }
