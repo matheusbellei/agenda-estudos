@@ -67,10 +67,14 @@ export function elementoBloco(bloco, { compacto = false } = {}) {
   const el = criar('div', { class: classes.join(' '), 'data-bloco': idDoBloco(bloco), 'data-status': status, role: 'button', tabindex: '0' });
   // Bloco planejado com categoria: preenchido com a cor da subtag; o texto fica claro ou escuro conforme o brilho dela.
   if (cor) { el.style.setProperty('--cor', cor); el.style.setProperty('--texto-cat', textoSobre(cor)); if (status === 'planned') el.classList.add('bloco-cat'); }
-  const hora = compacto ? horaTexto(bloco.start_min) : `${horaTexto(bloco.start_min)}–${horaTexto(bloco.end_min)}`;
+  const duracao = bloco.end_min - bloco.start_min;
+  // Na Semana: bloco longo mostra o intervalo; o de até 1h, só o início, na mesma linha do título.
+  const intervalo = `${horaTexto(bloco.start_min)}–${horaTexto(bloco.end_min)}`;
+  const hora = compacto && duracao <= 60 ? horaTexto(bloco.start_min) : intervalo;
   const nome = bloco.title || (bloco.kind === 'study' ? 'Estudo' : 'Compromisso');
   // Bloco curto (até 30 min): uma linha só, com horário e título; se não couber, corta com "…" e o título inteiro aparece ao passar o mouse.
   if (compacto && ehCurto(bloco)) el.classList.add('bloco-curto');
+  else if (compacto && duracao <= 60) el.classList.add('bloco-uma-hora');
   if (compacto) el.title = nome;
   el.append(
     ...(MARCAS[status] ? [criar('span', { class: 'bloco-marca', 'aria-hidden': 'true', texto: MARCAS[status] })] : []),
@@ -486,7 +490,6 @@ export function abrirBloco(arg) {
         title: (modoCard === 'perguntar' && novoCardTitulo.value.trim()) || v.title,
         list_id: listaId,
         position: irmaos.length ? Math.max(...irmaos.map((c) => c.position)) + 1024 : 1024,
-        ...(lista?.is_done ? { completed_at: new Date().toISOString() } : {}),
       });
       cardId = card.id;
       if (v.category_id) await estado.definirCategorias(card.id, [v.category_id]);

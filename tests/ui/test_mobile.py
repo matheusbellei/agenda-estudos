@@ -20,7 +20,7 @@ class TestSemEstouroLateral(fc.FlashBase):
                     flashcards=[fc.F('a', LONGO, LONGO, tipo='digitar'), fc.F('b', 'Garfo', 'tenedor')],
                     lists=[{'id': 'L', 'name': 'Backlog', 'position': 1}], cards=[{'id': 'c1', 'title': LONGO, 'list_id': 'L', 'position': 1}],
                     items=[{'card_id': 'c1', 'title': LONGO, 'position': 1, 'notes': LONGO}], blocks=[tm.B('2026-11-16', 540, titulo=LONGO)])
-        for tela in ['quadro', 'busca', 'tags', 'dashboards', 'flashcards', 'ajustes']:
+        for tela in ['quadro', 'busca', 'tags', 'flashcards', 'ajustes']:
             self.ir(tela); p.wait_for_timeout(200); self.confere(tela)
         self.ir('flashcards'); p.click('.baralho-item[data-baralho="B"] .baralho-nome'); p.wait_for_selector('#baralho-tela'); self.confere('baralho')
         self.ir('flashcards'); p.click('.baralho-item[data-baralho="B"] .baralho-estudar'); p.wait_for_selector('#tela-flash-sessao', state='visible'); self.confere('estudar')

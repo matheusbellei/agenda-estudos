@@ -187,7 +187,7 @@ class TestEstudoEMeta(TagsBase):
         self.janela_fechada()
         self.assertEqual(self.cats()['Espanhol']['meta_semanal_min'], 210)
 
-    def test_subtag_de_mae_que_nao_conta_entra_nos_dashboards_sozinha(self):
+    def test_subtag_de_mae_que_nao_conta_entra_como_estudo_sozinha(self):
         self.abrir_tags(categories=[self.MAE]); p = self.page
         p.click('.tag-nova-subtag'); p.wait_for_selector('#tag-janela:not([hidden])')
         self.assertEqual(p.locator('#tag-estudo-herdado').count(), 0)

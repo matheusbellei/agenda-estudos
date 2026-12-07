@@ -52,12 +52,9 @@ export async function trocarPosicoes(estado, tabela, ordenadas, a, b) {
   await estado.alterar(tabela, b.id, { position: pa });
 }
 
-// Move para uma lista (e posição); mexe em completed_at só ao entrar ou sair da lista de conclusão.
+// Move para uma lista (e posição). A conclusão do card é marcada no próprio card, não pela lista.
 export async function moverCard(estado, card, listaId, posicao, extra = {}) {
-  const lista = estado.dados.lists.find((l) => l.id === listaId);
   const patch = { ...extra, list_id: listaId, position: posicao };
-  if (lista?.is_done && !card.completed_at) patch.completed_at = new Date().toISOString();
-  else if (!lista?.is_done && card.completed_at) patch.completed_at = null;
   return estado.alterar('cards', card.id, patch);
 }
 
@@ -168,7 +165,6 @@ export function iniciarQuadro({ estado, abrirCard }) {
       { acao: 'subir', texto: 'Mover para a esquerda', desativado: i === 0, fn: acao(() => trocarPosicoes(estado, 'lists', todas, lista, todas[i - 1])) },
       { acao: 'descer', texto: 'Mover para a direita', desativado: i === todas.length - 1, fn: acao(() => trocarPosicoes(estado, 'lists', todas, lista, todas[i + 1])) },
       { acao: 'andamento', texto: lista.is_active ? 'Desmarcar como lista de andamento' : 'Marcar como lista de andamento', fn: acao(() => marcarUnica('is_active', lista)) },
-      { acao: 'conclusao', texto: lista.is_done ? 'Desmarcar como lista de conclusão' : 'Marcar como lista de conclusão', fn: acao(() => marcarUnica('is_done', lista)) },
       { acao: 'excluir', texto: 'Excluir lista', perigo: true, fn: acao(() => excluirLista(lista)) },
     ]);
   }
@@ -196,6 +192,26 @@ export function iniciarQuadro({ estado, abrirCard }) {
   }
 
   // ---- arrastar
+  // Rolagem automática enquanto se arrasta (card ou lista): começa a 15% da borda e acelera quanto mais perto dela;
+  // para os lados rola o quadro, para cima e para baixo rola a página.
+  function iniciarRolagemAutomatica(lerPonto) {
+    const ZONA = 0.15; const MAX = 30;
+    const passo = (pos, tam) => {
+      const zona = tam * ZONA;
+      if (pos < zona) return -MAX * Math.min(1, (zona - pos) / zona) ** 2;
+      if (pos > tam - zona) return MAX * Math.min(1, (pos - (tam - zona)) / zona) ** 2;
+      return 0;
+    };
+    const id = setInterval(() => {
+      const { x, y } = lerPonto();
+      const dx = passo(x, window.innerWidth);
+      const dy = passo(y, window.innerHeight);
+      if (dx) colunas.scrollLeft += dx;
+      if (dy) window.scrollBy(0, dy);
+    }, 16);
+    return () => clearInterval(id);
+  }
+
   document.addEventListener('touchmove', (e) => { if (arrastando) e.preventDefault(); }, { passive: false });
 
   function comecarArrasto(el, card, x, y) {
@@ -211,14 +227,11 @@ export function iniciarQuadro({ estado, abrirCard }) {
     const marcador = criar('div', { class: 'marcador-soltar' });
     const idDe = (n) => (n?.classList.contains('cartao-card') ? n.dataset.card : null);
     const origem = { anterior: idDe(el.previousElementSibling), seguinte: idDe(el.nextElementSibling), lista: card.list_id };
-    let ultimoX = x;
-    const rolagem = setInterval(() => {
-      if (ultimoX < 40) colunas.scrollLeft -= 14;
-      else if (ultimoX > window.innerWidth - 40) colunas.scrollLeft += 14;
-    }, 16);
+    let ultimo = { x, y };
+    const pararRolagem = iniciarRolagemAutomatica(() => ultimo);
 
     function mover(px, py) {
-      ultimoX = px;
+      ultimo = { x: px, y: py };
       fantasma.style.left = `${px - dx}px`;
       fantasma.style.top = `${py - dy}px`;
       const coluna = document.elementFromPoint(px, py)?.closest('.coluna');
@@ -230,7 +243,7 @@ export function iniciarQuadro({ estado, abrirCard }) {
     }
 
     function terminar(soltou) {
-      clearInterval(rolagem);
+      pararRolagem();
       fantasma.remove();
       el.classList.remove('arrastando');
       const corpo = marcador.parentElement;
@@ -329,7 +342,7 @@ export function iniciarQuadro({ estado, abrirCard }) {
       const noFim = posicaoNoFim(estado.dados.cards.filter((c) => c.list_id === lista.id));
       novoCardEm = null; novoCardTexto = '';
       await tentar(() => estado.criar('cards', {
-        title: titulo, list_id: lista.id, position: noFim, ...(lista.is_done ? { completed_at: new Date().toISOString() } : {}),
+        title: titulo, list_id: lista.id, position: noFim,
       }));
       if (aviso) desenhar();
     };
@@ -348,6 +361,80 @@ export function iniciarQuadro({ estado, abrirCard }) {
     return { el: criar('div', { class: 'coluna-novo-card' }, campo, criar('div', { class: 'linha-botoes' }, ok, x)), campo };
   }
 
+  // Arrastar uma lista pelo cabeçalho: no mouse, mexer mais de 6 px; no toque, segurar 300 ms (como nos cards).
+  function ligarArrastoLista(topo, lista, colunaEl) {
+    topo.addEventListener('contextmenu', (e) => e.preventDefault());
+    topo.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || e.target.closest('button')) return;
+      const x0 = e.clientX; const y0 = e.clientY;
+      let ult = { x: x0, y: y0 }; let arrasto = null; let timer = null;
+      const limpar = () => {
+        clearTimeout(timer);
+        document.removeEventListener('pointermove', aoMover);
+        document.removeEventListener('pointerup', aoSoltar);
+        document.removeEventListener('pointercancel', aoCancelar);
+      };
+      const iniciar = () => { document.activeElement?.blur?.(); arrasto = comecarArrastoLista(colunaEl, lista, ult.x, ult.y); };
+      function aoMover(ev) {
+        ult = { x: ev.clientX, y: ev.clientY };
+        if (!arrasto) {
+          const d = Math.hypot(ult.x - x0, ult.y - y0);
+          if (ev.pointerType === 'mouse') { if (d > 6) iniciar(); } else if (d > 10) { limpar(); return; }
+          if (!arrasto) return;
+        }
+        arrasto.mover(ult.x, ult.y);
+      }
+      function aoSoltar() { limpar(); if (arrasto) arrasto.terminar(true); }
+      function aoCancelar() { limpar(); if (arrasto) arrasto.terminar(false); }
+      document.addEventListener('pointermove', aoMover);
+      document.addEventListener('pointerup', aoSoltar);
+      document.addEventListener('pointercancel', aoCancelar);
+      if (e.pointerType !== 'mouse') timer = setTimeout(iniciar, 300);
+    });
+  }
+
+  function comecarArrastoLista(el, lista, x, y) {
+    arrastando = true;
+    const caixa = el.getBoundingClientRect();
+    const dx = x - caixa.left; const dy = y - caixa.top;
+    const fantasma = el.cloneNode(true);
+    fantasma.classList.add('fantasma-lista');
+    Object.assign(fantasma.style, { width: `${caixa.width}px`, left: `${caixa.left}px`, top: `${caixa.top}px` });
+    document.body.append(fantasma);
+    el.classList.add('coluna-arrastando');
+    const marcador = criar('div', { class: 'marcador-soltar-lista' });
+    const ordem = listasOrdenadas();
+    const origem = ordem.findIndex((l) => l.id === lista.id);
+    let ultimo = { x, y };
+    const pararRolagem = iniciarRolagemAutomatica(() => ultimo);
+    function mover(px, py) {
+      ultimo = { x: px, y: py };
+      fantasma.style.left = `${px - dx}px`;
+      fantasma.style.top = `${py - dy}px`;
+      const outras = [...colunas.querySelectorAll(':scope > .coluna[data-lista]')].filter((c) => c !== el);
+      const depois = outras.find((c) => { const r = c.getBoundingClientRect(); return px < r.left + r.width / 2; });
+      if (depois) colunas.insertBefore(marcador, depois); else colunas.insertBefore(marcador, colunas.querySelector(':scope > .coluna-nova')); // antes de "+ Nova lista"
+    }
+    function terminar(soltou) {
+      pararRolagem();
+      fantasma.remove();
+      el.classList.remove('coluna-arrastando');
+      const viz = (lado) => { let n = marcador[lado]; while (n && (n === el || !n.dataset?.lista)) n = n[lado]; return n ? ordem.find((l) => l.id === n.dataset.lista) : null; };
+      const anterior = viz('previousElementSibling'); const seguinte = viz('nextElementSibling');
+      const noMarcador = marcador.parentElement;
+      marcador.remove();
+      arrastando = false;
+      bloquearClique = true; setTimeout(() => { bloquearClique = false; }, 0);
+      const outras = ordem.filter((l) => l.id !== lista.id);
+      const novoIndice = outras.findIndex((l) => l.id === seguinte?.id);
+      const destino = novoIndice === -1 ? outras.length : novoIndice;
+      if (soltou && noMarcador && destino !== origem) {
+        tentar(() => estado.alterar('lists', lista.id, { position: posicaoEntre(anterior?.position, seguinte?.position) }));
+      } else if (redesenharDepois) { redesenharDepois = false; desenhar(); }
+    }
+    return { mover, terminar };
+  }
+
   function coluna(lista, itens) {
     const nome = criar('input', { class: 'coluna-nome', type: 'text', value: lista.name, 'aria-label': 'Nome da lista' });
     const renomear = () => {
@@ -359,7 +446,7 @@ export function iniciarQuadro({ estado, abrirCard }) {
     nome.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); nome.blur(); } });
     const menu = criar('button', { type: 'button', class: 'btn-icone coluna-menu', 'aria-label': 'Opções da lista', texto: '⋯' });
     menu.addEventListener('click', () => menuDaLista(lista));
-    const marcas = [lista.is_active && 'em andamento', lista.is_done && 'conclusão'].filter(Boolean);
+    const marcas = [lista.is_active && 'em andamento'].filter(Boolean);
 
     const daFamilia = filtro ? familia(estado.dados.categories, filtro) : null;
     const visiveis = cardsDaLista(estado, lista.id)
@@ -376,6 +463,7 @@ export function iniciarQuadro({ estado, abrirCard }) {
       criar('div', { class: 'coluna-topo' }, nome, menu),
       ...(marcas.length ? [criar('div', { class: 'coluna-marca suave', texto: marcas.join(' · ') })] : []),
       corpo, rodape);
+    ligarArrastoLista(el.querySelector('.coluna-topo'), lista, el);
     return { el, focar };
   }
 

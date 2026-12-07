@@ -455,6 +455,13 @@ class TestCartoesNovos(CalendarioBase):
         self.assertEqual(el.get_attribute('title'), 'Ligar para o contador agora')
         self.assertEqual(self.page.eval_on_selector(f'.dia[data-data="{TER}"] .bloco .bloco-titulo', 'e => getComputedStyle(e).textOverflow'), 'ellipsis')
 
+    def test_bloco_longo_mostra_intervalo_e_o_de_uma_hora_so_o_inicio(self):
+        self.preparar(blocks=[self.bloco(date=TER, start_min=480, end_min=600, title='Longo'), self.bloco(date=TER, start_min=720, end_min=780, title='Uma hora')])
+        longo, uma = self.page.locator(f'.dia[data-data="{TER}"] .bloco').all()
+        self.assertEqual(longo.locator('.bloco-hora').inner_text(), '08:00–10:00')
+        self.assertEqual(uma.locator('.bloco-hora').inner_text(), '12:00')
+        self.assertIn('bloco-uma-hora', uma.get_attribute('class'))
+
     def test_cabecalho_do_dia_tem_barra_e_resumo(self):
         self.preparar(blocks=[self.bloco(date=SEG, start_min=480, end_min=540, status='done'), self.bloco(date=SEG, start_min=600, end_min=660),
                               self.bloco(date=TER, start_min=480, end_min=540)])

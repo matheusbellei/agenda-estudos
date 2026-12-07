@@ -14,16 +14,9 @@ const dataLonga = (d) => {
 };
 const ehDia = (m) => m.tipo === 'dia';
 
-// Fixas só entram se a opção das Configurações estiver ligada; quando ficariam de fora, pergunta em vez de salvar em silêncio.
-// Devolve os itens a salvar, ou null se o usuário desistir.
-function itensParaSalvar(sem, com) {
-  if (!com.length) return { erro: 'Não há blocos para salvar.' };
-  if (!sem.length) {
-    if (!window.confirm('Só há compromissos fixos aqui, e a opção de modelos não os inclui. Salvar o modelo com eles?')) return null;
-    return { itens: com };
-  }
-  if (com.length > sem.length && !window.confirm(`${com.length - sem.length} compromisso(s) fixo(s) ficam de fora do modelo. Salvar assim mesmo?`)) return null;
-  return { itens: sem };
+// O modelo guarda tudo o que está no período, compromissos fixos incluídos.
+function itensParaSalvar(itens) {
+  return itens.length ? { itens } : { erro: 'Não há blocos para salvar.' };
 }
 
 // Dias da semana de `segunda`; os que já passaram ficam desativados e o padrão é hoje (ou o primeiro dia que ainda vale).
@@ -156,11 +149,14 @@ export function abrirModelos({ estado, segunda }) {
     erro.textContent = /registro igual/.test(err.message || '') ? 'Já existe um modelo com esse nome.' : err.message || 'Não foi possível salvar o modelo.';
   };
 
+  // O aviso de nome vazio some assim que a pessoa começa a digitar.
+  for (const campo of [nome, nomeDia]) campo.addEventListener('input', () => { erro.textContent = ''; });
+
   salvar.addEventListener('click', async () => {
     if (ocupado) return;
     const texto = nome.value.trim();
     if (!texto) { erro.textContent = 'Dê um nome ao modelo.'; return; }
-    const escolha = itensParaSalvar(itensDoModelo(estado.dados, segunda, false, fim), itensDoModelo(estado.dados, segunda, true, fim));
+    const escolha = itensParaSalvar(itensDoModelo(estado.dados, segunda, true, fim));
     if (!escolha) return;
     if (escolha.erro) { erro.textContent = 'Esta semana não tem blocos para salvar.'; return; }
     ocupado = true; erro.textContent = '';
@@ -172,7 +168,7 @@ export function abrirModelos({ estado, segunda }) {
     const texto = nomeDia.value.trim();
     if (!texto) { erro.textContent = 'Dê um nome ao modelo de dia.'; return; }
     const dia = diaSel.value;
-    const escolha = itensParaSalvar(itensDoDia(estado.dados, dia, false), itensDoDia(estado.dados, dia, true));
+    const escolha = itensParaSalvar(itensDoDia(estado.dados, dia, true));
     if (!escolha) return;
     if (escolha.erro) { erro.textContent = `${dataCurta(dia)} não tem blocos para salvar.`; return; }
     ocupado = true; erro.textContent = '';

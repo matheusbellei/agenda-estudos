@@ -6,7 +6,6 @@ import { criarEstado } from './estado.js';
 import { iniciarCasca, irPara } from './telas/casca.js';
 import { iniciarAjustes } from './telas/ajustes.js';
 import { iniciarTags } from './telas/tags.js';
-import { iniciarDashboards } from './telas/dashboards.js';
 import { iniciarFlashcards } from './telas/flashcards.js';
 import { iniciarSessao } from './telas/flash-sessao.js';
 import { iniciarQuadro } from './telas/quadro.js';
@@ -40,7 +39,6 @@ if ('serviceWorker' in navigator && !window.__TEST_STORE__) {
   const estado = criarEstado(store);
   iniciarAjustes({ estado, store });
   iniciarTags({ estado });
-  iniciarDashboards({ estado });
   iniciarFlashcards({ estado });
   iniciarSessao({ estado });
   iniciarQuadro({ estado, abrirCard });

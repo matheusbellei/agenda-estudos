@@ -8,7 +8,6 @@
   /* Cores derivadas (cada tema define as suas) */
   --barra: #3B2416; --barra-texto: #FBF6EF; --barra-suave: #E8D3B9; --barra-realce: #6F4E37; --borda-campo: #D9BFA0;
   --verde-claro: #E6EDDC; --cumprido-texto: #2F4520; --rosa-claro: #F6E3DC; --nao-feito-texto: #6E2B18;
-  --mapa-vazio: #E6D9C6; --mapa-0: #DCE5CF; --mapa-1: #F0D5CC; --mapa-2: #D98E73;
   --listra-a: #EEDDC6; --listra-b: #F5EBDD; --listra-verde: #D5E0C6; --listra-rosa: #EDCFC4;
   --sombra-rgb: 59, 36, 22; --latte-rgb: 232, 211, 185; --caramelo-rgb: 198, 139, 89;
 }
@@ -19,7 +18,6 @@
   --texto-suave: #BCA287; --linha: #3A2A1E;
   --barra: #2A1C13; --barra-texto: #F3E6D6; --barra-suave: #CDB497; --barra-realce: #4A3426; --borda-campo: #5A4331;
   --verde-claro: #23301A; --cumprido-texto: #C9E2AA; --rosa-claro: #3D2119; --nao-feito-texto: #F4BBA6;
-  --mapa-vazio: #2E2219; --mapa-0: #2F4122; --mapa-1: #5A2E22; --mapa-2: #9A4A33;
   --listra-a: #2E2117; --listra-b: #241912; --listra-verde: #2C3B20; --listra-rosa: #4A281D;
   --sombra-rgb: 0, 0, 0; --latte-rgb: 62, 44, 31; --caramelo-rgb: 198, 139, 89;
 }
@@ -308,7 +306,6 @@ body.sem-rolagem { overflow: hidden; }
 #backup-resumo { margin-top: 12px; overflow-wrap: anywhere; }
 
 /* Anotações: situação da gravação, rascunho e editor visual na paleta */
-.card-barra-salvar { position: sticky; bottom: 0; z-index: 2; display: flex; justify-content: flex-end; gap: 8px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--creme); border-top: 1px solid var(--borda-campo); }
 .card-vencimento input[type="date"] { min-height: 44px; padding: 6px 12px; background: var(--espuma); border: 1px solid var(--borda-campo); border-radius: 10px; }
 .quadro-vence { font-size: .75rem; color: var(--texto-suave); }
 .quadro-vence.atrasado { color: var(--barra-suave); font-weight: 600; }
@@ -393,7 +390,7 @@ span.anexo-nome { color: var(--espresso); text-decoration: none; }
 .semana-grade { display: grid; grid-template-columns: 44px repeat(7, minmax(96px, 1fr)); min-width: 720px; border-top: 1px solid var(--linha); }
 /* No computador a semana inteira cabe na largura da página, até o domingo. */
 @media (min-width: 900px) {
-  body:has(#tela-semana:not([hidden])) main { max-width: 1240px; }
+  body:has(#tela-semana:not([hidden])) main { max-width: none; padding-inline: 12px; }
   .semana-grade { min-width: 0; grid-template-columns: 44px repeat(7, minmax(72px, 1fr)); }
 }
 .dia { display: contents; }
@@ -547,54 +544,14 @@ span.anexo-nome { color: var(--espresso); text-decoration: none; }
 #notif-prefs > .suave { margin: -4px 0 10px; font-size: 13px; }
 
 /* ===== Gráficos do acompanhamento ===== */
-.grafico { width: 100%; height: auto; display: block; }
-.grafico .g-rotulo { font-size: 11px; fill: var(--texto-suave); }
-.g-planejado { fill: var(--latte); }
-.g-cumprido { fill: var(--cumprido); }
-.g-mapa-vazio { fill: var(--mapa-vazio); }
-.g-mapa-0 { fill: var(--mapa-0); }
-.g-mapa-1 { fill: var(--mapa-1); }
-.g-mapa-2 { fill: var(--mapa-2); }
-.g-mapa-3 { fill: var(--nao-feito); }
 .tag-meta-campos { display: flex; align-items: center; gap: 6px; }
 .tag-meta-campos input { width: 76px; }
 .tag-estudo { color: var(--cumprido); font-size: 16px; }
 .tag-meta { font-size: 12px; color: var(--texto-suave); white-space: nowrap; }
 .campo-check { display: flex; align-items: center; gap: 8px; margin: 4px 0 10px; }
 
-/* ===== Dashboards e revisão ===== */
-#tela-dashboards, #tela-revisao { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
-.seg { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--latte); border-radius: 10px; padding: 3px; }
-.seg button { border: 0; background: none; padding: 7px 0; border-radius: 8px; color: var(--mocha); font: inherit; font-size: 13px; cursor: pointer; }
-.seg button[aria-pressed="true"] { background: var(--espuma); color: var(--espresso); font-weight: 500; }
-.dash-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.dash-rotulo { font-family: var(--fonte-titulo); font-size: 16px; text-align: center; flex: 1; }
-.dash-datas { display: flex; align-items: center; gap: 8px; }
-.dash-datas input { flex: 1; min-width: 0; background: var(--espuma); border: 1px solid var(--borda-campo); border-radius: 10px; padding: 8px 10px; }
-.dash-conteudo { display: grid; gap: 10px; }
-.dash-conteudo h3 { font-size: 15px; margin: 0 0 8px; }
-.dash-numeros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.metrica { background: var(--espuma); border-radius: 10px; padding: 10px; display: grid; gap: 2px; }
-.metrica small { color: var(--texto-suave); font-size: 11px; }
-.metrica b { font-size: 20px; font-weight: 600; color: var(--espresso); }
-.dash-tag { margin-bottom: 9px; }
-.dash-sub { padding-left: 16px; }
-.dash-tag-linha { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; margin-bottom: 3px; }
-.dash-tag-texto { color: var(--texto-suave); text-align: right; }
-.dash-barra { height: 8px; background: var(--latte); border-radius: 4px; overflow: hidden; }
-.dash-barra i { display: block; height: 100%; border-radius: 4px; background: var(--mocha); }
-.dash-barra[data-cor="ok"] i { background: var(--cumprido); }
-.dash-barra[data-cor="meio"] i { background: var(--caramelo); }
-.dash-barra[data-cor="baixo"] i { background: var(--nao-feito); }
-.dash-legenda { display: flex; flex-wrap: wrap; gap: 12px; font-size: 11px; color: var(--texto-suave); margin-top: 6px; }
-.dash-legenda span::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
-.leg-cumprido::before { background: var(--cumprido); } .leg-planejado::before { background: var(--latte); }
-.leg-ok::before { background: var(--mapa-0); } .leg-ruim::before { background: var(--nao-feito); } .leg-vazio::before { background: var(--mapa-vazio); }
-.dash-lista { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 8px; font-size: 13px; }
-.dash-lista li { border-top: 1px solid var(--linha); padding-top: 8px; }
 .estado-sem_marcar { color: var(--caramelo); }
 .estado-nao_feito { color: var(--nao-feito); }
-#dash-erro:empty, #rev-erro:empty { display: none; }
 .card-meta-chip { font-size: 11px; color: var(--cumprido-texto); background: var(--verde-claro); border-radius: 6px; padding: 1px 6px; }
 .card-meta-barra { display: block; margin-top: 6px; }
 .notif-aviso { font-size: 13px; color: var(--mocha); background: var(--rosa-claro); border-radius: 8px; padding: 8px 10px; margin: 4px 0 8px; }
@@ -725,8 +682,7 @@ input[type="checkbox"] { accent-color: var(--mocha); }
    e empurra a tela para os lados no celular. `minmax(0, 1fr)` deixa a coluna caber no espaço e o conteúdo encolher ou quebrar. */
 .tags-lista, .tag-bloco, .tag-subs, .grupos-icones, .nova-lista, .convite-quadro, .arquivo-lista, .arquivo-grupo, .arquivado, .arquivado-cartao,
 .escolha, .card-na-agenda, .novo-grupo, #card-anexos, .bloco-repeticao, .card-opcoes, .bloco-escopo, #busca-resultados, .resultado,
-.bloco-area-estado, .bloco-no-lugar-caixa, .nota-form, .aj-painel, .notif-status, .notif-aparelhos, .notif-diagnostico, .dash-conteudo, .dash-lista,
-.modelos-lista, .modelo-item, .org-secao, .modelo-dia-form, .baralho-tela, .flash-lista, .sessao-resultado, .baralho-grupo, .baralho-filhos,
+.bloco-area-estado, .bloco-no-lugar-caixa, .nota-form, .aj-painel, .notif-status, .notif-aparelhos, .notif-diagnostico, .modelos-lista, .modelo-item, .org-secao, .modelo-dia-form, .baralho-tela, .flash-lista, .sessao-resultado, .baralho-grupo, .baralho-filhos,
 .seletor-folha, .seletor-lista, .sg, .virada-lista { grid-template-columns: minmax(0, 1fr); }
 
 /* ---- Semana: cartões de cor suave, status no contorno, madrugada, "agora" e cabeçalho com progresso ---- */
@@ -827,3 +783,32 @@ input[type="checkbox"] { accent-color: var(--mocha); }
 .marcar-dia-opcoes { margin: 12px 0; }
 .marcar-dia-opcao { border-style: dashed; border-width: 2px; background: transparent; }
 .marcar-dia-opcao[aria-pressed="true"] { border-style: solid; }
+
+/* Quadro: usa a largura toda da janela (sem a faixa vazia nas laterais), para caberem mais listas. */
+body:has(#tela-quadro:not([hidden])) main { max-width: none; padding-inline: 12px; }
+body:has(#tela-quadro:not([hidden])) .quadro-colunas { margin-inline: -12px; padding-inline: 12px; scroll-padding-inline: 12px; }
+
+/* Card suspenso: no computador é uma janela sobre o quadro; no celular continua em tela cheia. */
+.card-fundo { position: fixed; inset: 0; z-index: 39; background: rgba(var(--sombra-rgb), .55); }
+@media (min-width: 900px) {
+  .folha-card { inset: 5vh calc((100vw - 780px) / 2); border-radius: 16px; box-shadow: 0 24px 60px rgba(var(--sombra-rgb), .45); }
+  .card-cabecalho { border-radius: 16px 16px 0 0; }
+}
+@media (max-width: 899px) { .card-fundo { display: none; } }
+/* Salvar, Cancelar e Excluir juntos no fim, como no bloco da agenda. */
+.card-barra-salvar { position: static; display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 0 0; background: none; border: none; }
+.card-barra-salvar .perigo { margin-left: auto; }
+/* Sinal de anotação no item. */
+.item-sinal-nota { color: var(--caramelo); font-size: 16px; flex: none; }
+.item-sinal-nota[hidden] { display: none; }
+
+/* Mover lista arrastando o cabeçalho. */
+.coluna-topo { cursor: grab; }
+.coluna-topo .coluna-nome, .coluna-topo .coluna-menu { cursor: auto; }
+.coluna.coluna-arrastando { opacity: .35; }
+.coluna.fantasma-lista { position: fixed; z-index: 90; pointer-events: none; opacity: .92; box-shadow: 0 10px 24px rgba(var(--sombra-rgb), .35); transform: rotate(1deg); }
+.marcador-soltar-lista { flex: none; align-self: stretch; width: 4px; min-height: 80px; border-radius: 2px; background: var(--caramelo); }
+
+/* Semana em tela cheia: bloco de até 1h mostra início e título na mesma linha; os longos mostram o intervalo. */
+.dia-blocos .bloco-uma-hora .bloco-cabeca { flex-direction: row; align-items: baseline; gap: 6px; flex-wrap: nowrap; min-width: 0; }
+.dia-blocos .bloco-uma-hora .bloco-titulo { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; min-width: 0; }

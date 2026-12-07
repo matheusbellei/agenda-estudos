@@ -2,7 +2,7 @@
 const telas = {};
 // Agenda (item do menu) = Semana.
 const AGENDA = ['semana'];
-const TITULOS = { semana: 'Agenda', quadro: 'Quadro', busca: 'Busca', tags: 'Tags', dashboards: 'Dashboards', flashcards: 'Flashcards', 'flash-sessao': 'Estudar flashcards', ajustes: 'Configurações' };
+const TITULOS = { semana: 'Agenda', quadro: 'Quadro', busca: 'Busca', tags: 'Tags', flashcards: 'Flashcards', 'flash-sessao': 'Estudar flashcards', ajustes: 'Configurações' };
 const $ = (s) => document.querySelector(s);
 
 export function registrarTela(nome, { mostrar }) {

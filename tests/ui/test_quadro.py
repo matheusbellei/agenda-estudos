@@ -59,21 +59,24 @@ class TestQuadro(QuadroBase):
         self.assertEqual(self.titulos('Em andamento'), ['C1'])
         self.assertEqual(self.titulos('Backlog'), [])
 
-    def test_mover_para_lista_de_conclusao_grava_e_zera_completed_at(self):
+    def test_quadro_usa_a_largura_toda_da_janela(self):
+        self.preparar(cards=[{'title': 'C1', 'lista': 'Backlog', 'position': 1024}])
+        p = self.page
+        larg = p.evaluate("document.querySelector('main').getBoundingClientRect().width")
+        self.assertGreaterEqual(larg, p.viewport_size['width'] - 1)
+        self.assertLessEqual(p.evaluate('document.documentElement.scrollWidth'), p.viewport_size['width'])
+
+    def test_menu_da_lista_nao_tem_mais_marcar_como_conclusao_e_mover_nao_conclui(self):
         self.preparar(cards=[{'title': 'C1', 'lista': 'Backlog', 'position': 1024}])
         p = self.page; cid = self.card_id('C1')
-        # marca "Em andamento" como lista de conclusão pelo menu da lista
         p.click(f'.coluna[data-lista="{self.ids["Em andamento"]}"] .coluna-menu')
-        p.click('.menu-lista [data-acao="conclusao"]')
-        p.wait_for_function("window.__memdb.lists.some(l => l.is_done)")
+        self.assertEqual(p.locator('.menu-lista [data-acao="conclusao"]').count(), 0)
+        p.click('.menu-fundo', position={'x': 5, 'y': 5})
         p.click(f'.cartao-card[data-card="{cid}"] .cartao-menu')
         p.click('.menu-card [data-acao="mover"]')
         p.click(f'.menu-card .mover-opcao[data-lista="{self.ids["Em andamento"]}"]')
-        p.wait_for_function("window.__memdb.cards[0].completed_at")
-        p.click(f'.cartao-card[data-card="{cid}"] .cartao-menu')
-        p.click('.menu-card [data-acao="mover"]')
-        p.click(f'.menu-card .mover-opcao[data-lista="{self.ids["Backlog"]}"]')
-        p.wait_for_function("window.__memdb.cards[0].completed_at === null")
+        p.wait_for_function(f"window.__memdb.cards[0].list_id === '{self.ids['Em andamento']}'")
+        self.assertIsNone(self.db()['cards'][0]['completed_at'])
 
     def test_marcar_lista_de_andamento_desmarca_a_anterior(self):
         self.preparar()
@@ -99,6 +102,49 @@ class TestQuadro(QuadroBase):
         p.wait_for_function("window.__memdb.cards.find(c => c.title === 'C3').position < 1024")
         self.assertEqual(self.titulos('Backlog'), ['C3', 'C1', 'C2'])
         self.assertEqual(p.locator('#folha-card:not([hidden])').count(), 0, 'arrastar não abre o card')
+
+    def nomes_das_listas(self):
+        return self.page.eval_on_selector_all('.quadro-colunas .coluna .coluna-nome', 'els => els.map(e => e.value)')
+
+    def test_arrastar_o_cabecalho_reordena_as_listas(self):
+        self.preparar(cards=[{'title': 'C1', 'lista': 'Backlog', 'position': 1024}])
+        p = self.page
+        self.assertEqual(self.nomes_das_listas(), ['Backlog', 'Em andamento'])
+        a = p.locator(f'.coluna[data-lista="{self.ids["Backlog"]}"] .coluna-topo').bounding_box()
+        b = p.locator(f'.coluna[data-lista="{self.ids["Em andamento"]}"]').bounding_box()
+        p.mouse.move(a['x'] + a['width'] - 60, a['y'] + a['height'] / 2)   # no vazio do cabeçalho, longe do nome e do menu
+        p.mouse.down()
+        p.mouse.move(a['x'] + a['width'] - 20, a['y'] + 10, steps=5)
+        p.mouse.move(b['x'] + b['width'] - 10, b['y'] + 20, steps=10)
+        p.mouse.up()
+        p.wait_for_function("window.__memdb.lists.find(l => l.name === 'Backlog').position > 2048")
+        self.assertEqual(self.nomes_das_listas(), ['Em andamento', 'Backlog'])
+        self.assertEqual(p.locator('.menu-lista:visible').count(), 0, 'arrastar não abre o menu')
+
+    def test_clicar_no_nome_da_lista_ainda_edita(self):
+        self.preparar()
+        p = self.page
+        p.click(f'.coluna[data-lista="{self.ids["Backlog"]}"] .coluna-nome')
+        p.keyboard.press('End'); p.keyboard.type(' 2'); p.keyboard.press('Enter')
+        p.wait_for_function("window.__memdb.lists.some(l => l.name === 'Backlog 2')")
+
+    def test_rolagem_ao_arrastar_comeca_longe_da_borda_e_acelera_perto(self):
+        from_ = [{'title': f'C{i}', 'lista': 'Backlog', 'position': 1024 * (i + 1)} for i in range(120)]
+        self.preparar(cards=from_)
+        p = self.page
+        larg = p.viewport_size['width']; alt = p.viewport_size['height']
+        p.evaluate('window.scrollTo(0, 0)')
+        c1 = p.locator(f'.cartao-card[data-card="{self.card_id("C0")}"]').bounding_box()
+        p.mouse.move(c1['x'] + 40, c1['y'] + 10); p.mouse.down()
+        p.mouse.move(c1['x'] + 40, c1['y'] + 40, steps=4)
+        # 10% da altura de cima da borda de baixo: dentro da zona de 15%, devagar
+        p.mouse.move(c1['x'] + 40, alt * 0.87, steps=4); p.wait_for_timeout(300)
+        perto = p.evaluate('window.scrollY')
+        p.mouse.move(c1['x'] + 40, alt - 4, steps=2); p.wait_for_timeout(300)
+        colado = p.evaluate('window.scrollY') - perto
+        p.mouse.up()
+        self.assertGreater(perto, 0, 'rola já na zona de 15%')
+        self.assertGreater(colado, perto * 1.2, 'rola mais rápido colado na borda')
 
     def test_arrastar_para_outra_coluna(self):
         self.preparar(cards=[

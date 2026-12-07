@@ -192,9 +192,17 @@ class TestLimparEOrganizar(ModelosBase):
         self.assertIn('Semanas (1)', p.inner_text('#modelos-aba-semana'))
 
 
-class TestAjusteFixasNoModelo(ModelosBase):
-    def test_opcao_grava_na_hora(self):
-        self.entrar(); self.ir('ajustes'); p = self.page
-        self.assertFalse(p.is_checked('#aj-modelos-fixas'))
-        p.check('#aj-modelos-fixas')
-        p.wait_for_function("window.__memdb.settings.length === 1 && window.__memdb.settings[0].modelos_com_fixas === true")
+class TestModeloSempreComFixas(ModelosBase):
+    def test_dia_so_com_fixa_salva_sem_perguntar_e_erro_some_ao_digitar(self):
+        self.entrar(commitments=[{'id': 'F1', 'title': 'Trabalho', 'days': [3, 4], 'start_min': 540, 'end_min': 1080, 'valid_from': '2026-11-01', 'valid_to': None}]); p = self.page
+        self.abrir()
+        p.evaluate("() => { window.__perguntas = 0; window.confirm = () => { window.__perguntas += 1; return true; }; }")
+        p.select_option('#modelo-dia-escolha', '2026-11-19')
+        p.click('#modelo-dia-salvar')
+        self.assertEqual(p.inner_text('#modelos-janela .erro'), 'Dê um nome ao modelo de dia.')
+        p.fill('#modelo-dia-nome', 'Terça habitual')
+        self.assertEqual(p.inner_text('#modelos-janela .erro'), '')
+        p.click('#modelo-dia-salvar')
+        p.wait_for_function("window.__memdb.modelos.length === 1")
+        self.assertEqual(p.evaluate("window.__perguntas"), 0)
+        self.assertEqual(self.db()['modelos'][0]['blocos'][0]['title'], 'Trabalho')

@@ -28,6 +28,19 @@ class TestCard(QuadroBase):
             p.press('#card-itens .grupo >> nth=0 >> .novo-item input', 'Enter')
             p.wait_for_function(f"document.querySelectorAll('#card-itens .item').length === {n + 1}")
 
+    def test_marcar_como_concluido_grava_so_ao_salvar_e_reabrir_limpa(self):
+        self.preparar_card(); p = self.page; self.abrir()
+        self.assertIn('Marcar como concluído', p.inner_text('#card-concluir'))
+        p.click('#card-concluir')
+        self.assertIn('Concluído em', p.inner_text('#card-concluir'))
+        self.assertIn('Reabrir', p.inner_text('#card-concluir'))
+        self.assertIsNone(self.db()['cards'][0]['completed_at'])  # nada grava antes de Salvar
+        self.salvar()
+        self.assertTrue(self.db()['cards'][0]['completed_at'])
+        self.abrir()
+        p.click('#card-concluir'); self.salvar()
+        self.assertIsNone(self.db()['cards'][0]['completed_at'])
+
     def test_nada_grava_antes_de_salvar_e_cancelar_descarta(self):
         self.preparar_card(); p = self.page; self.abrir()
         p.fill('#card-titulo', 'Outro nome'); p.press('#card-titulo', 'Enter')
@@ -284,3 +297,39 @@ class TestCard(QuadroBase):
         p.click('#card-salvar')
         p.wait_for_selector('#folha-card', state='hidden')
         self.assertEqual((self.db()['cards'][0]['title'], self.db()['items'][0]['title']), ('Curso de Python 3', 'Aula 1 revisada'))
+
+
+class TestCardSuspenso(QuadroBase):
+    preparar_card = TestCard.preparar_card
+    abrir = TestCard.abrir
+    add_itens = TestCard.add_itens
+
+    def test_no_computador_o_card_e_uma_janela_com_fundo_e_fecha_pelo_fundo(self):
+        self.preparar_card(); p = self.page; self.abrir()
+        caixa = p.eval_on_selector('#folha-card', 'e => { const r = e.getBoundingClientRect(); return [r.width, r.height, r.left]; }')
+        self.assertLessEqual(caixa[0], 800)
+        self.assertLess(caixa[1], p.viewport_size['height'])
+        self.assertGreater(caixa[2], 100)
+        self.assertTrue(p.is_visible('#card-fundo'))
+        p.click('#card-fundo', position={'x': 5, 'y': 5})
+        p.wait_for_selector('#folha-card', state='hidden')
+        self.assertFalse(p.is_visible('#card-fundo'))
+
+    def test_salvar_cancelar_e_excluir_juntos_no_fim_e_sem_barra_fixa(self):
+        self.preparar_card(); p = self.page; self.abrir()
+        self.assertEqual(p.locator('.card-barra-salvar').count(), 1)
+        self.assertEqual(p.eval_on_selector('.card-barra-salvar', 'e => getComputedStyle(e).position'), 'static')
+        self.assertEqual(p.eval_on_selector('.card-barra-salvar', 'e => [...e.children].map(c => c.id)'), ['card-salvar', 'card-cancelar', 'card-excluir'])
+        self.assertEqual(p.locator('#card-arquivar').count(), 1)
+        self.assertEqual(p.locator('.card-barra-salvar #card-arquivar').count(), 0)
+
+    def test_item_com_anotacao_tem_sinal_visivel_sem_abrir(self):
+        self.preparar_card(); p = self.page; self.abrir()
+        self.add_itens('Aula 1', 'Aula 2')
+        self.assertEqual(p.locator('#card-itens .item-sinal-nota:not([hidden])').count(), 0)
+        p.click('#card-itens .item >> nth=0 >> .item-acao[data-acao="expandir"]')
+        p.fill('#card-itens .item >> nth=0 >> .item-notas textarea', 'texto da anotação')
+        p.click('#card-itens .item >> nth=0 >> .item-acao[data-acao="expandir"]')  # fecha
+        self.assertEqual(p.locator('#card-itens .item-sinal-nota:not([hidden])').count(), 1)
+        self.assertEqual(p.locator('#card-itens .item >> nth=0 >> .item-sinal-nota:not([hidden])').count(), 1)
+        self.assertEqual(p.locator('#card-itens .item >> nth=1 >> .item-sinal-nota:not([hidden])').count(), 0)

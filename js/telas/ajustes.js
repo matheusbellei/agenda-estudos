@@ -311,21 +311,12 @@ export function iniciarAjustes({ estado, store }) {
     try { await estado.alterar('settings', null, { flash_card_novos_dia: n, flash_card_revisoes_dia: r, flash_card_fator: Math.round(f * 10) / 10 }); }
     catch (err) { erroFlash.textContent = err.message || 'Não foi possível salvar.'; }
   });
-  const modelosFixas = criar('input', { type: 'checkbox', id: 'aj-modelos-fixas' });
-  const cartaoModelos = criar('div', { class: 'cartao', id: 'aj-modelos' }, criar('h2', { texto: 'Modelos de semana' }),
-    criar('label', { class: 'campo-check' }, modelosFixas, criar('span', { texto: 'Modelos incluem os compromissos fixos' })),
-    criar('p', { class: 'suave', texto: 'Ao aplicar, um compromisso fixo que já aparece na semana nunca é duplicado.' }));
-  modelosFixas.addEventListener('change', () => estado.alterar('settings', null, { modelos_com_fixas: modelosFixas.checked }).catch(() => {
-    modelosFixas.checked = !modelosFixas.checked;
-  }));
-
   // Duas abas: Geral (horários, bloco sem card, importação e backup) e Notificações.
   const painelNotif = montarPainelNotificacoes({ estado, store });
   const geral = criar('div', { id: 'aj-geral', class: 'aj-painel' },
     criar('div', { class: 'cartao', id: 'aj-horarios' }, criar('h2', { texto: 'Horários' }), formHor),
     cartaoTema,
     cartaoAcomp,
-    cartaoModelos,
     cartaoFlash,
     cartaoImportar,
     cartaoBackup,
@@ -353,7 +344,6 @@ export function iniciarAjustes({ estado, store }) {
     faixa.value = String(a.week_slot_min);
     fatia.value = String(a.day_slot_min);
     if (document.activeElement !== sequenciaMin) sequenciaMin.value = String(a.sequencia_min);
-    modelosFixas.checked = !!a.modelos_com_fixas;
     if (!cartaoFlash.contains(document.activeElement)) {
       fcNovos.value = String(a.flash_card_novos_dia); fcRevisoes.value = String(a.flash_card_revisoes_dia); fcFator.value = String(Number(a.flash_card_fator));
     }

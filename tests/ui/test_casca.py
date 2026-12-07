@@ -117,7 +117,7 @@ class TestMenu(UITest):
         self.assertTrue(p.is_visible('#menu'))
         self.assertEqual(p.get_attribute('#menu-botao', 'aria-expanded'), 'true')
         itens = [t.strip() for t in p.locator('#menu button').all_inner_texts()]
-        self.assertEqual(itens, ['Agenda', 'Quadro', 'Busca', 'Tags', 'Dashboards', 'Flashcards', 'Configurações', 'Sair'])
+        self.assertEqual(itens, ['Agenda', 'Quadro', 'Busca', 'Tags', 'Flashcards', 'Configurações', 'Sair'])
 
     def test_escolher_item_troca_tela_titulo_e_fecha(self):
         self.login(); p = self.page
@@ -136,10 +136,6 @@ class TestMenu(UITest):
         p.click('#menu-botao'); p.mouse.click(200, 700)
         self.assertTrue(p.is_hidden('#menu'))
         self.assertTrue(p.is_visible('#tela-semana'))
-
-    def test_dashboards_sem_tag_de_estudo_convida(self):
-        self.login(); self.ir('dashboards')
-        self.assertIn('Marque quais tags contam como estudo', self.page.inner_text('#tela-dashboards'))
 
     def test_sair_pelo_menu(self):
         self.login(); p = self.page
