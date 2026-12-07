@@ -107,3 +107,12 @@ test('planoDeAplicacao com limparFixas: bloco gravado e planejado de uma fixa ta
   assert.deepEqual(p.criar.map((c) => c.date), ['2026-11-19']);
   assert.deepEqual(p.contagem, { planejados: 1, cumpridos: 0, nao_feitos: 0, fixas: 0 });
 });
+
+test('planoDeAplicacao: modelo com fixa numa semana que foi limpa remove o bloco cancelado e a fixa volta, sem duplicar', () => {
+  const cancelado = b('2026-11-19', 540, { commitment_id: 'F', kind: 'commitment', card_id: null, item_id: null, title: 'Trabalho', cancelled: true });
+  const itens = [{ dia: 4, start_min: 540, end_min: 1080, kind: 'commitment', title: 'Trabalho', commitment_id: 'F' },
+    { dia: 4, start_min: 1200, end_min: 1260, kind: 'commitment', title: 'Leitura', commitment_id: null }];
+  const p = planoDeAplicacao({ itens, dados: dados([cancelado]), segunda: SEG, hoje: '2026-11-16', manterCumpridos: true, manterNaoFeitos: true });
+  assert.deepEqual(p.remover, [cancelado.id]);
+  assert.deepEqual(p.criar.map((c) => c.title), ['Leitura']);
+});

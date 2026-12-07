@@ -41,7 +41,13 @@ export function planoDeAplicacao({ itens, dados, segunda, hoje, manterCumpridos,
   for (const it of itens) {
     const date = somaDias(segunda, it.dia - 1);
     if (date < hoje) continue;
-    if (it.commitment_id && fixaVale(dados.commitments.find((c) => c.id === it.commitment_id), date)) continue;
+    if (it.commitment_id && fixaVale(dados.commitments.find((c) => c.id === it.commitment_id), date)) {
+      // A fixa vale neste dia: não se duplica. Se uma limpeza a cancelou, o bloco cancelado sai e ela volta a aparecer.
+      for (const b of dados.blocks) {
+        if (b.cancelled && b.commitment_id === it.commitment_id && b.date === date && !remover.includes(b.id)) remover.push(b.id);
+      }
+      continue;
+    }
     const card = existe('cards', it.card_id) ? it.card_id : null;
     const item = card && dados.items.some((i) => i.id === it.item_id && i.card_id === card) ? it.item_id : null;
     criar.push({
