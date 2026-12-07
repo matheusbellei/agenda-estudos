@@ -332,12 +332,11 @@ class TestBarraDeTags(QuadroBase):
         self.assertEqual(p.locator('.coluna[data-lista]').count(), 1)
         self.assertEqual(p.inner_text('.coluna .coluna-contagem'), '1 de 2')
 
-    def test_qualquer_uma_e_todas(self):
+    def test_varias_tags_marcadas_mostram_cards_de_qualquer_uma(self):
         self.preparar_tags(); p = self.page
         p.click('#quadro-tags [data-tag="f"]'); p.click('#quadro-tags [data-tag="e"]')
         self.assertEqual(self.titulos('Backlog'), ['Verbos', 'Funções'])
-        p.click('#quadro-tags [data-modo="todas"]')
-        self.assertEqual(p.locator('.cartao-card').count(), 0)
+        self.assertEqual(p.locator('#quadro-tags [data-modo]').count(), 0)
 
     def test_recolher_e_reabrir_a_barra(self):
         self.preparar_tags(); p = self.page

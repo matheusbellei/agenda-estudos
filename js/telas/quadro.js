@@ -101,7 +101,7 @@ export function iniciarQuadro({ estado, abrirCard }) {
   const secao = document.querySelector('#tela-quadro');
   // Filtro por tags: caixinhas na barra lateral; "qualquer uma" ou "todas".
   let selecionados = new Set();
-  let modo = 'qualquer';
+  const modo = 'qualquer'; // com várias tags marcadas, o card entra se tiver qualquer uma delas
   let buscaTag = '';
   let buscaCard = '';
   let barraRecolhida = false;
@@ -540,11 +540,6 @@ export function iniciarQuadro({ estado, abrirCard }) {
       linhas.push(linha(m, 0, m.name));
       if (!fechado) for (const f of (q && !casa(m) ? filhasVisiveis : filhas)) linhas.push(linha(f, 1, f.name));
     }
-    const botao = (id, texto) => {
-      const b = criar('button', { type: 'button', class: `btn-seg${modo === id ? ' ativo' : ''}`, 'data-modo': id, 'aria-pressed': String(modo === id), texto });
-      b.addEventListener('click', () => { modo = id; desenhar(); });
-      return b;
-    };
     barra.hidden = barraRecolhida && !painelAberto;
     barra.classList.toggle('aberta', painelAberto);
     fundoPainel.hidden = !painelAberto;
@@ -552,9 +547,7 @@ export function iniciarQuadro({ estado, abrirCard }) {
       criar('div', { class: 'tags-cabeca' }, criar('h2', { texto: 'Tags' }), recolher),
       busca,
       criar('div', { class: 'fq-linha fq-todos' }, criar('span', { class: 'fq-nome', texto: 'Todos os cards' }), criar('span', { class: 'fq-contagem', texto: String(total) })),
-      criar('div', { class: 'tags-arvore' }, ...(linhas.length ? linhas : [criar('p', { class: 'suave', texto: 'Nenhuma tag encontrada.' })])),
-      criar('div', { class: 'tags-modo' }, criar('span', { class: 'suave', texto: 'Combinar tags' }),
-        criar('div', { class: 'seg-botoes' }, botao('qualquer', 'Qualquer uma'), botao('todas', 'Todas'))));
+      criar('div', { class: 'tags-arvore' }, ...(linhas.length ? linhas : [criar('p', { class: 'suave', texto: 'Nenhuma tag encontrada.' })])));
     if (foco) { const b = barra.querySelector('#quadro-tags-busca'); b.focus(); b.setSelectionRange(pos, pos); }
   }
 
