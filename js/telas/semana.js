@@ -7,10 +7,10 @@ import { diasDaSemana, somaDias, isoDe, horaTexto, rotuloSemana, rotuloDia, DIAS
 import { blocosDoPeriodo, faixasDaSemana, limitesDoDia, posicionar, trechoLivreNoMinuto, inicioMaisUmaHora, trechosLivres, temBlocoAte, resumoDoDia, blocosParaMarcar, FIM_MADRUGADA } from '../regras/calendario.js';
 
 // Altura de cada faixa da grade: os blocos são desenhados numa camada por cima, proporcionais à duração.
-const ALTURA_FAIXA = 104;
+const ALTURA_FAIXA = 132; // computador: sete colunas, cada hora com 66px
 const ALTURA_FAIXA_CELULAR = 144; // no celular cada faixa é mais alta: blocos e lembretes respiram
 const MINIMO_CURTO_PX = 20;     // blocos de até 30 min: uma linha legível
-const MINIMO_MINUSCULO_PX = 14; // blocos de até 15 min: menores e sobrepostos
+const MINIMO_MINUSCULO_PX = 24; // lembretes de até 15 min: uma linha própria, sempre acima do horário em que terminam
 // Recuo, por nível, de um bloco em cascata (começa depois de outro com que se cruza).
 const RECUO_PX = 14;
 
@@ -238,7 +238,11 @@ export function iniciarSemana({ estado }) {
         const duracao = b.end_min - b.start_min;
         const minimo = duracao <= 15 ? MINIMO_MINUSCULO_PX : MINIMO_CURTO_PX;
         el.style.height = duracao <= 30 ? `max(${minimo}px, calc(${px(duracao)} - 8px))` : `calc(${px(duracao)} - 8px)`;
-        if (duracao <= 15) el.classList.add('bloco-minusculo');
+        if (duracao <= 15) {
+          el.classList.add('bloco-minusculo');
+          // A linha termina onde o lembrete termina (com 2px de folga): fica acima do bloco que começa logo depois.
+          el.style.top = `calc(${px(b.end_min - inicio)} - ${MINIMO_MINUSCULO_PX + 2}px)`;
+        }
         el.style.left = `calc(${recuo}px + (100% - ${recuo}px) * ${b.indice / b.total} + 6px)`;
         el.style.width = `calc((100% - ${recuo}px) / ${b.total} - 12px)`;
         el.style.zIndex = String(duracao <= 15 ? b.camada + 500 : b.camada);

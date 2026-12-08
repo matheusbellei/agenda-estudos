@@ -906,6 +906,9 @@ body:has(#tela-quadro:not([hidden])) .quadro-principal .quadro-colunas { margin-
 .cartao-check:focus-visible { outline: 2px solid var(--caramelo); border-radius: 50%; }
 @media (hover: none) { .cartao-check { width: 24px; opacity: .8; } }
 
-/* Lembrete fino sobre um bloco de fundo (ex.: oração dentro do Descansar): vira etiqueta solta,
-   recuada dos lados e com um halo da cor da página, para não ficar colada na borda do bloco. */
-.dia-blocos .bloco-minusculo { margin-inline: 8px; z-index: 2; box-shadow: 0 0 0 4px var(--creme), 0 2px 4px rgba(0, 0, 0, .12); }
+/* Lembrete fino (até 15 min) vira uma linha própria: ponto + texto, com borda tracejada igual à dos blocos Livre (sem moldura em volta).
+   O fundo da cor da página corta as listras de um bloco de fundo por baixo; a posição (semana.js)
+   o deixa sempre acima do horário em que termina, então nunca encosta no bloco seguinte. */
+.dia-blocos .bloco-minusculo { background: var(--creme) !important; color: var(--mocha) !important; box-shadow: none !important; border: 1px dashed var(--borda-campo) !important; margin-inline: 0; padding: 0 6px; gap: 8px; align-items: center; border-radius: 6px; z-index: 2; }
+.dia-blocos .bloco-minusculo::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--cor, var(--caramelo)); }
+.dia-blocos .bloco-minusculo .bloco-hora { opacity: .8; }
