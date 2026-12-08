@@ -905,3 +905,7 @@ body:has(#tela-quadro:not([hidden])) .quadro-principal .quadro-colunas { margin-
 .cartao-check.feito { color: var(--cumprido); }
 .cartao-check:focus-visible { outline: 2px solid var(--caramelo); border-radius: 50%; }
 @media (hover: none) { .cartao-check { width: 24px; opacity: .8; } }
+
+/* Lembrete fino sobre um bloco de fundo (ex.: oração dentro do Descansar): vira etiqueta solta,
+   recuada dos lados e com um halo da cor da página, para não ficar colada na borda do bloco. */
+.dia-blocos .bloco-minusculo { margin-inline: 8px; z-index: 2; box-shadow: 0 0 0 4px var(--creme), 0 2px 4px rgba(0, 0, 0, .12); }
