@@ -78,6 +78,20 @@ class TestQuadro(QuadroBase):
         p.wait_for_function(f"window.__memdb.cards[0].list_id === '{self.ids['Em andamento']}'")
         self.assertIsNone(self.db()['cards'][0]['completed_at'])
 
+    def test_check_no_card_conclui_e_reabre(self):
+        self.preparar(cards=[{'title': 'C1', 'lista': 'Backlog', 'position': 1024}]); p = self.page
+        cid = self.card_id('C1')
+        sel = f'.cartao-card[data-card="{cid}"] .cartao-check'
+        self.assertEqual(p.eval_on_selector(sel, 'e => getComputedStyle(e).opacity'), '0')
+        p.hover(f'.cartao-card[data-card="{cid}"]')
+        p.click(sel)
+        p.wait_for_function("!!window.__memdb.cards[0].completed_at")
+        self.assertIn('feito', p.get_attribute(sel, 'class'))
+        self.assertEqual(p.eval_on_selector(sel, 'e => getComputedStyle(e).opacity'), '1')
+        self.assertFalse(p.is_visible('#card-fundo'))  # não abre o card
+        p.click(sel)
+        p.wait_for_function("window.__memdb.cards[0].completed_at === null")
+
     def test_marcar_lista_de_andamento_desmarca_a_anterior(self):
         self.preparar()
         p = self.page

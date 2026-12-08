@@ -28,18 +28,9 @@ class TestCard(QuadroBase):
             p.press('#card-itens .grupo >> nth=0 >> .novo-item input', 'Enter')
             p.wait_for_function(f"document.querySelectorAll('#card-itens .item').length === {n + 1}")
 
-    def test_marcar_como_concluido_grava_so_ao_salvar_e_reabrir_limpa(self):
+    def test_card_nao_tem_mais_botao_de_concluir(self):
         self.preparar_card(); p = self.page; self.abrir()
-        self.assertIn('Marcar como concluído', p.inner_text('#card-concluir'))
-        p.click('#card-concluir')
-        self.assertIn('Concluído em', p.inner_text('#card-concluir'))
-        self.assertIn('Reabrir', p.inner_text('#card-concluir'))
-        self.assertIsNone(self.db()['cards'][0]['completed_at'])  # nada grava antes de Salvar
-        self.salvar()
-        self.assertTrue(self.db()['cards'][0]['completed_at'])
-        self.abrir()
-        p.click('#card-concluir'); self.salvar()
-        self.assertIsNone(self.db()['cards'][0]['completed_at'])
+        self.assertEqual(p.locator('#card-concluir').count(), 0)
 
     def test_nada_grava_antes_de_salvar_e_cancelar_descarta(self):
         self.preparar_card(); p = self.page; self.abrir()
@@ -319,9 +310,7 @@ class TestCardSuspenso(QuadroBase):
         self.preparar_card(); p = self.page; self.abrir()
         self.assertEqual(p.locator('.card-barra-salvar').count(), 1)
         self.assertEqual(p.eval_on_selector('.card-barra-salvar', 'e => getComputedStyle(e).position'), 'static')
-        self.assertEqual(p.eval_on_selector('.card-barra-salvar', 'e => [...e.children].map(c => c.id)'), ['card-salvar', 'card-cancelar', 'card-excluir'])
-        self.assertEqual(p.locator('#card-arquivar').count(), 1)
-        self.assertEqual(p.locator('.card-barra-salvar #card-arquivar').count(), 0)
+        self.assertEqual(p.eval_on_selector('.card-barra-salvar', 'e => [...e.children].map(c => c.id)'), ['card-salvar', 'card-cancelar', 'card-arquivar', 'card-excluir'])
 
     def test_item_com_anotacao_tem_sinal_visivel_sem_abrir(self):
         self.preparar_card(); p = self.page; self.abrir()

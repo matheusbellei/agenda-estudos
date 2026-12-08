@@ -463,10 +463,6 @@ export function iniciarCard({ estado: real, store }) {
     if (!c) { ocultar(); return; }
     if (document.activeElement !== nodos.titulo) nodos.titulo.value = c.title;
     if (document.activeElement !== nodos.vencimento) nodos.vencimento.value = c.due_date || '';
-    nodos.concluir.textContent = c.completed_at
-      ? `Concluído em ${c.completed_at.slice(8, 10)}/${c.completed_at.slice(5, 7)} · Reabrir`
-      : 'Marcar como concluído';
-    nodos.concluir.classList.toggle('marcar-dia-verde', !!c.completed_at);
     const { feitos, total } = progresso(c.id, itensDoCard());
     nodos.progressoCaixa.hidden = !total;
     nodos.progresso.textContent = `${feitos} de ${total}`;
@@ -518,7 +514,6 @@ export function iniciarCard({ estado: real, store }) {
     const erroEl = criar('div', { class: 'erro', id: 'card-erro', role: 'alert' });
     const cancelarBtn = criar('button', { type: 'button', class: 'btn', id: 'card-cancelar', texto: 'Cancelar' });
     const salvarBtn = criar('button', { type: 'button', class: 'btn btn-principal', id: 'card-salvar', texto: 'Salvar' });
-    const concluir = criar('button', { type: 'button', class: 'btn', id: 'card-concluir' });
     const vencimento = criar('input', { type: 'date', id: 'card-vencimento', 'aria-label': 'Vencimento' });
     const vencimentoLimpar = criar('button', { type: 'button', class: 'btn', id: 'card-vencimento-limpar', texto: 'Limpar' });
     const anexos = criar('div', { id: 'card-anexos' });
@@ -548,7 +543,6 @@ export function iniciarCard({ estado: real, store }) {
         criar('section', {}, blocoLista),
         criar('section', { class: 'card-vencimento' }, criar('h3', { texto: 'Vencimento' }),
           criar('div', { class: 'linha-botoes' }, vencimento, vencimentoLimpar)),
-        criar('section', { class: 'card-concluido' }, criar('div', { class: 'linha-botoes' }, concluir, arquivar)),
         criar('section', { id: 'card-na-agenda', class: 'card-na-agenda' }, fixa),
         criar('section', {}, criar('h3', { texto: 'Anotações' }), notas),
         criar('section', {}, criar('h3', { texto: 'Itens' }), itens, criar('div', { class: 'linha-botoes' }, novoGrupoBtn), grupoForm),
@@ -557,15 +551,14 @@ export function iniciarCard({ estado: real, store }) {
         criar('section', {}, criar('h3', { texto: 'Anexos' }), anexos,
           criar('div', { class: 'linha-botoes' }, linkAbrir), linkForm),
         erroEl,
-        criar('div', { class: 'card-barra-salvar' }, salvarBtn, cancelarBtn, excluir)));
-    nodos = { titulo, progresso, progressoCaixa, barra, escolhaTag, escolhaSub, tagOutras, lista, blocoLista, fixa, notas, itens, arquivar, erro: erroEl, anexos, flashEstudar, flashLista, flashResumo, salvarBtn, vencimento, concluir };
+        criar('div', { class: 'card-barra-salvar' }, salvarBtn, cancelarBtn, arquivar, excluir)));
+    nodos = { titulo, progresso, progressoCaixa, barra, escolhaTag, escolhaSub, tagOutras, lista, blocoLista, fixa, notas, itens, arquivar, erro: erroEl, anexos, flashEstudar, flashLista, flashResumo, salvarBtn, vencimento };
 
     fecharBtn.addEventListener('click', fechar);
     cancelarBtn.addEventListener('click', cancelar);
     salvarBtn.addEventListener('click', salvarTudo);
     vencimento.addEventListener('change', () => tentar(() => estado.alterar('cards', cardId, { due_date: vencimento.value || null })));
     // Concluído: vale só ao Salvar, como o resto do card.
-    concluir.addEventListener('click', () => tentar(() => estado.alterar('cards', cardId, { completed_at: card()?.completed_at ? null : new Date().toISOString() })));
     vencimentoLimpar.addEventListener('click', () => { vencimento.value = ''; tentar(() => estado.alterar('cards', cardId, { due_date: null })); });
     const renomear = () => {
       const novo = titulo.value.trim();

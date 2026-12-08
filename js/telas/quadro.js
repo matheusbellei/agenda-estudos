@@ -337,10 +337,16 @@ export function iniciarQuadro({ estado, abrirCard }) {
       meta.push(criar('span', { class: `quadro-vence${atrasado ? ' atrasado' : ''}`, title: 'Vencimento', texto: `${card.due_date.slice(8)}/${card.due_date.slice(5, 7)}` }));
     }
     if (card.notes && card.notes.trim()) meta.push(criar('span', { class: 'cartao-nota', title: 'Tem anotações', 'aria-label': 'Tem anotações', texto: '≡' }));
+    // Como no Trello: o círculo aparece ao passar o mouse e fica verde quando o card está concluído.
+    const feito = !!card.completed_at;
+    const check = criar('button', { type: 'button', class: `cartao-check${feito ? ' feito' : ''}`, 'aria-pressed': String(feito), 'aria-label': feito ? 'Reabrir card' : 'Marcar card como concluído', title: feito ? 'Reabrir' : 'Marcar como concluído' },
+      criar('i', { class: feito ? 'ti ti-circle-check-filled' : 'ti ti-circle', 'aria-hidden': 'true' }));
+    check.addEventListener('click', (e) => { e.stopPropagation(); tentar(() => estado.alterar('cards', card.id, { completed_at: feito ? null : new Date().toISOString() })); });
+    check.addEventListener('keydown', (e) => e.stopPropagation());
     const el = criar('div', { class: 'cartao-card', 'data-card': card.id, role: 'button', tabindex: '0' },
       menu,
       ...(chips.length ? [criar('div', { class: 'cartao-topo' }, criar('div', { class: 'cartao-chips' }, ...chips))] : []),
-      criar('div', { class: 'cartao-titulo', texto: card.title }),
+      criar('div', { class: 'cartao-titulo-linha' }, check, criar('div', { class: 'cartao-titulo', texto: card.title })),
       ...(meta.length ? [criar('div', { class: 'cartao-meta' }, ...meta)] : []));
     el.addEventListener('click', () => { if (!bloquearClique) abrirCard(card.id); });
     el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === el) abrirCard(card.id); });

@@ -882,3 +882,26 @@ body:has(#tela-quadro:not([hidden])) .quadro-principal .quadro-colunas { margin-
 #tela-ajustes .cartao { padding: 18px; }
 #tela-ajustes .cartao > h2 { margin-bottom: 8px; }
 #tela-ajustes .cartao > .suave { margin: 0 0 12px; line-height: 1.45; }
+
+/* Computador: mais respiro na Semana (um pouco mais de altura por hora e espaço dentro dos blocos). */
+@media (min-width: 701px) {
+  .dia-blocos .bloco { font-size: 13px; }
+  .dia-blocos .bloco:not(.bloco-curto) { padding: 9px 12px; gap: 3px; }
+  .dia-blocos .bloco:not(.bloco-curto) .bloco-marca { right: 12px; top: 9px; }
+  .dia-blocos .bloco-curto { padding: 0 12px; gap: 8px; }
+  .dia-blocos .bloco-minusculo { padding: 0 10px; font-size: 11px; line-height: 15px; }
+  .dia-blocos .bloco-minusculo .bloco-hora, .dia-blocos .bloco-minusculo .bloco-titulo { font-size: 11px; }
+}
+
+/* Bloco de fundo (listrado): o texto começa abaixo de um lembrete fino que caia no topo dele. */
+.dia-blocos .bloco-fundo:not(.bloco-curto) { padding-top: 26px; }
+
+/* Check de concluir no card do Quadro: aparece ao passar o mouse (sempre visível no toque e quando concluído). */
+.cartao-titulo-linha { display: flex; align-items: flex-start; margin-top: 4px; }
+.cartao-titulo-linha .cartao-titulo { margin-top: 0; flex: 1; min-width: 0; }
+.cartao-check { flex: none; width: 0; height: 22px; opacity: 0; overflow: hidden; padding: 0; border: none; background: none; color: var(--texto-suave); font-size: 18px; line-height: 22px; cursor: pointer; transition: width .12s, opacity .12s; }
+.cartao-card:hover .cartao-check, .cartao-card:focus-within .cartao-check, .cartao-check.feito { width: 24px; opacity: 1; }
+.cartao-check:hover { color: var(--cumprido); }
+.cartao-check.feito { color: var(--cumprido); }
+.cartao-check:focus-visible { outline: 2px solid var(--caramelo); border-radius: 50%; }
+@media (hover: none) { .cartao-check { width: 24px; opacity: .8; } }
