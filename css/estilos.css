@@ -860,3 +860,25 @@ body:has(#tela-quadro:not([hidden])) .quadro-principal .quadro-colunas { margin-
   #quadro-busca-cards { flex: 1; min-width: 0; width: auto; }
   .filtro-ativos { flex-basis: 100%; order: -1; }
 }
+
+/* Celular: agenda do dia com mais respiro (blocos maiores, texto 14px, vãos entre vizinhos). */
+@media (max-width: 700px) {
+  .dia-blocos .bloco { font-size: 14px; border-radius: 14px; }
+  .dia-blocos .bloco:not(.bloco-curto) { padding: 10px 14px; min-height: 52px; gap: 4px; }
+  .dia-blocos .bloco:not(.bloco-curto) .bloco-marca { right: 14px; top: 10px; }
+  .dia-blocos .bloco-curto { padding: 0 14px; gap: 8px; }
+  .dia-blocos .bloco-curto .bloco-cabeca { gap: 8px; }
+  .dia-blocos .bloco-minusculo { padding: 0 12px; font-size: 12px; line-height: 16px; }
+  .dia-blocos .bloco-minusculo .bloco-hora, .dia-blocos .bloco-minusculo .bloco-titulo { font-size: 12px; }
+  .dia-blocos .bloco-uma-hora .bloco-cabeca { gap: 10px; }
+  .faixa .livre { left: 8px; right: 8px; font-size: 13px; }
+  .fatia-hora, .semana-grade .hora { font-size: 12px; }
+}
+
+/* Configurações: três tamanhos só. Título 18px, texto e campos 15px, rótulos e explicações 13px. */
+#tela-ajustes .campo > span, #tela-ajustes .suave, #tela-ajustes .erro { font-size: 13px; }
+#tela-ajustes .campo input, #tela-ajustes .campo select, #tela-ajustes .campo textarea,
+#tela-ajustes .btn, #tela-ajustes .chip, #tela-ajustes .chips-escolha button, #tela-ajustes .aj-abas button { font-size: 15px; }
+#tela-ajustes .cartao { padding: 18px; }
+#tela-ajustes .cartao > h2 { margin-bottom: 8px; }
+#tela-ajustes .cartao > .suave { margin: 0 0 12px; line-height: 1.45; }

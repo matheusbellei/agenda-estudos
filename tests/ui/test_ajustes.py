@@ -14,54 +14,22 @@ class TestAjustes(UITest):
 
     def test_secoes_existem(self):
         self.abrir_ajustes()
-        for s in ['horarios', 'importar', 'backup']:
+        for s in ['importar', 'backup']:
             self.assertEqual(self.page.locator(f'#tela-ajustes #aj-{s}.cartao').count(), 1)
         self.assertEqual(self.page.locator('#aj-sair').count(), 0)
 
-    def test_horarios_gravam_e_persistem(self):
+    def test_horarios_nao_sao_mais_personalizaveis(self):
         self.abrir_ajustes(); p = self.page
-        p.fill('#aj-inicio', '07:00'); p.fill('#aj-fim', '23:00')
-        p.select_option('#aj-faixa-semana', '180'); p.select_option('#aj-fatia-dia', '15')
-        p.click('#aj-horarios-salvar')
-        p.wait_for_function("window.__memdb.settings.length === 1")
-        s = self.db()['settings'][0]
-        self.assertEqual((s['day_start_min'], s['day_end_min'], s['week_slot_min'], s['day_slot_min']), (420, 1380, 180, 15))
-        p.reload(); p.wait_for_selector('#app', state='visible')
-        self.ir('ajustes')
-        self.assertEqual(p.input_value('#aj-inicio'), '07:00')
-        self.assertEqual(p.input_value('#aj-fim'), '23:00')
-        self.assertEqual(p.input_value('#aj-faixa-semana'), '180')
-        self.assertEqual(p.input_value('#aj-fatia-dia'), '15')
+        self.assertEqual(p.locator('#aj-horarios, #aj-inicio, #aj-fim, #aj-faixa-semana, #aj-fatia-dia').count(), 0)
 
-    def test_horarios_mostram_padrao_sem_settings(self):
+    def test_textos_seguem_tres_tamanhos(self):
         self.abrir_ajustes(); p = self.page
-        # dia inteiro: o fim "00:00" é a meia-noite do fim do dia
-        self.assertEqual((p.input_value('#aj-inicio'), p.input_value('#aj-fim')), ('00:00', '00:00'))
-        self.assertEqual((p.input_value('#aj-faixa-semana'), p.input_value('#aj-fatia-dia')), ('120', '30'))
-
-    def test_fim_meia_noite_grava_o_dia_inteiro(self):
-        self.abrir_ajustes(); p = self.page
-        p.fill('#aj-inicio', '05:00'); p.fill('#aj-fim', '00:00')
-        p.click('#aj-horarios-salvar')
-        p.wait_for_function("window.__memdb.settings.length === 1")
-        s = self.db()['settings'][0]
-        self.assertEqual((s['day_start_min'], s['day_end_min']), (300, 1440))
-
-    def test_fim_antes_do_inicio_e_recusado(self):
-        self.abrir_ajustes(); p = self.page
-        self.seed('settings', [{}])
-        before = self.db()['settings'][0]
-        p.fill('#aj-inicio', '22:00'); p.fill('#aj-fim', '21:00')
-        p.click('#aj-horarios-salvar')
-        self.assertNotEqual(p.inner_text('#aj-horarios-erro'), '')
-        self.assertEqual(self.db()['settings'][0], before)
-
-    def test_fim_menor_que_uma_faixa_e_recusado(self):
-        self.abrir_ajustes(); p = self.page
-        p.fill('#aj-inicio', '10:00'); p.fill('#aj-fim', '11:00')  # 60 min < faixa padrão de 120
-        p.click('#aj-horarios-salvar')
-        self.assertNotEqual(p.inner_text('#aj-horarios-erro'), '')
-        self.assertEqual(self.db()['settings'], [])
+        def tam(sel): return p.eval_on_selector(sel, 'e => getComputedStyle(e).fontSize')
+        self.assertEqual(tam('#aj-geral .cartao > h2'), '18px')
+        self.assertEqual(tam('#aj-geral .campo > span'), '13px')
+        self.assertEqual(tam('#aj-geral .cartao > p.suave'), '13px')
+        self.assertEqual(tam('#aj-sequencia'), '15px')
+        self.assertEqual(tam('#aj-acomp-salvar'), '15px')
 
     def test_sair_volta_ao_login(self):
         self.abrir_ajustes(); p = self.page

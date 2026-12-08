@@ -39,7 +39,7 @@ class TestAbaNotificacoes(NotifBase):
         self.assertTrue(p.is_hidden('#aj-geral'))
         p.click('#aj-abas [data-aba-ajustes="geral"]')
         self.assertTrue(p.is_visible('#aj-geral')); self.assertTrue(p.is_hidden('#aj-notificacoes'))
-        self.assertTrue(p.is_visible('#aj-horarios'))
+        self.assertTrue(p.is_visible('#aj-acompanhamento'))
 
     def test_aparelhos_e_verificacao_ficam_recolhidos(self):
         self.abrir(); p = self.page

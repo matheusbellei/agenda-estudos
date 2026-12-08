@@ -8,6 +8,7 @@ import { blocosDoPeriodo, faixasDaSemana, limitesDoDia, posicionar, trechoLivreN
 
 // Altura de cada faixa da grade: os blocos são desenhados numa camada por cima, proporcionais à duração.
 const ALTURA_FAIXA = 104;
+const ALTURA_FAIXA_CELULAR = 144; // no celular cada faixa é mais alta: blocos e lembretes respiram
 const MINIMO_CURTO_PX = 20;     // blocos de até 30 min: uma linha legível
 const MINIMO_MINUSCULO_PX = 14; // blocos de até 15 min: menores e sobrepostos
 // Recuo, por nível, de um bloco em cascata (começa depois de outro com que se cruza).
@@ -170,8 +171,9 @@ export function iniciarSemana({ estado }) {
     const porDia = dias.map((d) => faixasDaSemana(todos.filter((b) => b.date === d), inicio, fim, a.week_slot_min));
     const linhas = porDia[0].length;
     const r0 = temMadrugada ? 3 : 2; // primeira linha das horas (a faixa da madrugada ocupa a linha 2)
-    grade.style.gridTemplateRows = `auto ${temMadrugada ? 'auto ' : ''}repeat(${linhas}, ${ALTURA_FAIXA}px)`;
-    const pxPorMin = ALTURA_FAIXA / a.week_slot_min;
+    const alturaFaixa = modoDia ? ALTURA_FAIXA_CELULAR : ALTURA_FAIXA;
+    grade.style.gridTemplateRows = `auto ${temMadrugada ? 'auto ' : ''}repeat(${linhas}, ${alturaFaixa}px)`;
+    const pxPorMin = alturaFaixa / a.week_slot_min;
     const px = (min) => `${Math.round(min * pxPorMin)}px`;
     linhaAgora = null;
 

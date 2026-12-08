@@ -3,7 +3,7 @@ import { registrarTela } from './casca.js';
 import { montarPainelNotificacoes } from './notificacoes.js';
 import { maesPrimeiro } from '../regras/tags.js';
 import { paisPrimeiro } from '../regras/baralhos.js';
-import { horaTexto, minutosDe, inicioDaSemana, isoDe } from '../regras/datas.js';
+import { inicioDaSemana, isoDe } from '../regras/datas.js';
 import { planoDeImportacao } from '../regras/trello.js';
 import { TABELAS } from '../estado.js';
 import { temaAtual, aplicarTema } from '../tema.js';
@@ -228,21 +228,6 @@ export function iniciarAjustes({ estado, store }) {
 
   // ---- esqueleto fixo da tela
 
-  const inicio = criar('input', { id: 'aj-inicio', type: 'time' });
-  const fim = criar('input', { id: 'aj-fim', type: 'time', title: '00:00 = meia-noite (o dia inteiro)' });
-  const faixa = criar('select', { id: 'aj-faixa-semana' }, ...[60, 120, 180, 240].map((m) => criar('option', { value: m, texto: `${m / 60} h` })));
-  const fatia = criar('select', { id: 'aj-fatia-dia' }, ...[15, 30, 60].map((m) => criar('option', { value: m, texto: `${m} min` })));
-  const erroHor = criar('div', { class: 'erro', id: 'aj-horarios-erro', role: 'alert' });
-  const formHor = criar('form', { id: 'aj-horarios-form', novalidate: '' },
-    criar('div', { class: 'linha-campos' },
-      criar('label', { class: 'campo' }, criar('span', { texto: 'Início do dia' }), inicio),
-      criar('label', { class: 'campo' }, criar('span', { texto: 'Fim do dia' }), fim)),
-    criar('div', { class: 'linha-campos' },
-      criar('label', { class: 'campo' }, criar('span', { texto: 'Faixa da semana' }), faixa),
-      criar('label', { class: 'campo' }, criar('span', { texto: 'Divisão do dia' }), fatia)),
-    erroHor,
-    criar('button', { class: 'btn btn-principal', id: 'aj-horarios-salvar', type: 'submit', texto: 'Salvar horários' }));
-
   const arquivo = criar('input', { id: 'importar-arquivo', type: 'file', accept: '.json,application/json', 'aria-label': 'Arquivo exportado do Trello' });
   const importarIr = criar('button', { class: 'btn btn-principal', id: 'importar-ir', type: 'button', texto: 'Importar' });
   const resumoEl = criar('div', { id: 'importar-resumo', role: 'status', 'aria-live': 'polite' });
@@ -311,10 +296,9 @@ export function iniciarAjustes({ estado, store }) {
     try { await estado.alterar('settings', null, { flash_card_novos_dia: n, flash_card_revisoes_dia: r, flash_card_fator: Math.round(f * 10) / 10 }); }
     catch (err) { erroFlash.textContent = err.message || 'Não foi possível salvar.'; }
   });
-  // Duas abas: Geral (horários, bloco sem card, importação e backup) e Notificações.
+  // Duas abas: Geral (bloco sem card, importação e backup) e Notificações.
   const painelNotif = montarPainelNotificacoes({ estado, store });
   const geral = criar('div', { id: 'aj-geral', class: 'aj-painel' },
-    criar('div', { class: 'cartao', id: 'aj-horarios' }, criar('h2', { texto: 'Horários' }), formHor),
     cartaoTema,
     cartaoAcomp,
     cartaoFlash,
@@ -336,40 +320,13 @@ export function iniciarAjustes({ estado, store }) {
   mostrarAba('geral');
 
   // ---- horários
-  function desenharHorarios() {
+  function desenharAjustes() {
     const a = estado.ajustes();
-    inicio.value = horaTexto(a.day_start_min);
-    // O campo de hora não aceita 24:00: o fim à meia-noite aparece como 00:00.
-    fim.value = horaTexto(a.day_end_min % 1440);
-    faixa.value = String(a.week_slot_min);
-    fatia.value = String(a.day_slot_min);
     if (document.activeElement !== sequenciaMin) sequenciaMin.value = String(a.sequencia_min);
     if (!cartaoFlash.contains(document.activeElement)) {
       fcNovos.value = String(a.flash_card_novos_dia); fcRevisoes.value = String(a.flash_card_revisoes_dia); fcFator.value = String(Number(a.flash_card_fator));
     }
   }
-
-  formHor.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const ini = minutosDe(inicio.value || '');
-    const fiBruto = minutosDe(fim.value || '');
-    const fi = fiBruto === 0 ? 1440 : fiBruto; // fim 00:00 = meia-noite do fim do dia
-    const faixaMin = Number(faixa.value);
-    if (Number.isNaN(ini) || Number.isNaN(fi)) { erroHor.textContent = 'Informe o início e o fim do dia.'; return; }
-    if (fi - ini < faixaMin) {
-      erroHor.textContent = fi <= ini
-        ? 'O fim do dia precisa ser depois do início.'
-        : 'O dia precisa ter pelo menos uma faixa da semana (escolha uma faixa menor ou amplie o horário).';
-      return;
-    }
-    try {
-      await estado.alterar('settings', null, { day_start_min: ini, day_end_min: fi, week_slot_min: faixaMin, day_slot_min: Number(fatia.value) });
-      erroHor.textContent = '';
-    } catch (err) {
-      erroHor.textContent = err.message || 'Não foi possível salvar.';
-    }
-  });
-
 
   function mostrarResumo(r) {
     const novo = r.cards + r.itens + r.categorias + r.listas > 0;
@@ -449,7 +406,7 @@ export function iniciarAjustes({ estado, store }) {
   });
 
   function desenhar() {
-    desenharHorarios();
+    desenharAjustes();
   }
 
   registrarTela('ajustes', { mostrar: () => { desenhar(); mostrarAba(abaAtual); } });
