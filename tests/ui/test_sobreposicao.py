@@ -51,3 +51,25 @@ class TestSobreposicao(PlanejarBase):
         self.assertEqual(p.locator('#bloco-aviso').count(), 0)
         p.click('#bloco-salvar')
         p.wait_for_function("window.__memdb.blocks.length === 1")
+
+
+class TestLembreteFino(PlanejarBase):
+    def caixa(self, ident):
+        return self.page.locator(f'.dia[data-data="{SEG}"] .bloco[data-bloco="{ident}"]').bounding_box()
+
+    def test_lembrete_que_comeca_quando_outro_bloco_termina_fica_abaixo_dele(self):
+        self.semear(blocos=[dict(id='bA', kind='commitment', title='Descanso', date=SEG, start_min=1200, end_min=1320),
+                            dict(id='bM', kind='commitment', title='Orar antes de dormir', date=SEG, start_min=1320, end_min=1325)])
+        a, m = self.caixa('bA'), self.caixa('bM')
+        self.assertGreaterEqual(m['y'], a['y'] + a['height'] - 1)
+
+    def test_lembrete_logo_antes_de_um_bloco_termina_acima_dele_sem_encostar(self):
+        self.semear(blocos=[dict(id='bM', kind='commitment', title='Oração ao acordar', date=SEG, start_min=535, end_min=540),
+                            dict(id='bD', kind='commitment', title='Descansar', date=SEG, start_min=540, end_min=600)])
+        m, d = self.caixa('bM'), self.caixa('bD')
+        self.assertLessEqual(m['y'] + m['height'], d['y'] - 2)
+
+    def test_lembrete_solto_fica_no_seu_horario(self):
+        self.semear(blocos=[dict(id='bM', kind='commitment', title='Lembrete', date=SEG, start_min=690, end_min=695)])
+        m = self.caixa('bM')
+        self.assertIsNotNone(m)

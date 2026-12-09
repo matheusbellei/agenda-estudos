@@ -10,7 +10,7 @@ import { blocosDoPeriodo, faixasDaSemana, limitesDoDia, posicionar, trechoLivreN
 const ALTURA_FAIXA = 132; // computador: sete colunas, cada hora com 66px
 const ALTURA_FAIXA_CELULAR = 144; // no celular cada faixa é mais alta: blocos e lembretes respiram
 const MINIMO_CURTO_PX = 20;     // blocos de até 30 min: uma linha legível
-const MINIMO_MINUSCULO_PX = 24; // lembretes de até 15 min: uma linha própria, sempre acima do horário em que terminam
+const MINIMO_MINUSCULO_PX = 24; // lembretes de até 15 min: uma linha própria
 // Recuo, por nível, de um bloco em cascata (começa depois de outro com que se cruza).
 const RECUO_PX = 14;
 
@@ -226,7 +226,8 @@ export function iniciarSemana({ estado }) {
       // Cada bloco é um cartão, da hora de início à de fim. Sobrepostos: fundo embaixo, lado a lado ou cascata.
       const camada = criar('div', { class: 'dia-blocos', style: `grid-column:${c};grid-row:${r0} / span ${linhas}` });
       infoDoDia.set(camada, { date: iso, inicio, fim, pxPorMin, fatia: a.day_slot_min, doDia });
-      posicionar(doDia).forEach((b) => {
+      const dispostos = posicionar(doDia);
+      dispostos.forEach((b) => {
         const el = elementoBloco(b, { compacto: true });
         if (b.fundo) el.classList.add('bloco-fundo');
         // Por cima de outro (dentro dele ou em cascata): contorno na cor da página para separar.
@@ -240,8 +241,17 @@ export function iniciarSemana({ estado }) {
         el.style.height = duracao <= 30 ? `max(${minimo}px, calc(${px(duracao)} - 8px))` : `calc(${px(duracao)} - 8px)`;
         if (duracao <= 15) {
           el.classList.add('bloco-minusculo');
-          // A linha termina onde o lembrete termina (com 2px de folga): fica acima do bloco que começa logo depois.
-          el.style.top = `calc(${px(b.end_min - inicio)} - ${MINIMO_MINUSCULO_PX + 2}px)`;
+          // O lembrete fica no seu horário. Só sobe se um bloco comum começar logo depois dele (cabe menos que a altura da linha):
+          // aí termina 4px acima desse bloco, desde que isso não o jogue por cima de outro bloco que ainda não acabou.
+          const comum = (x) => !x.fundo && x !== b && x.end_min - x.start_min > 15;
+          const topoMin = b.start_min - inicio;
+          const seguinte = dispostos.filter((x) => comum(x) && x.start_min > b.start_min && (x.start_min - inicio - topoMin) * pxPorMin < MINIMO_MINUSCULO_PX + 2)
+            .sort((x, y) => x.start_min - y.start_min)[0];
+          if (seguinte) {
+            const subidaMin = seguinte.start_min - MINIMO_MINUSCULO_PX / pxPorMin;
+            const batePorCima = dispostos.some((x) => comum(x) && x !== seguinte && x.start_min < seguinte.start_min && x.end_min > subidaMin);
+            if (!batePorCima) el.style.top = `calc(${px(seguinte.start_min - inicio)} - ${MINIMO_MINUSCULO_PX}px)`;
+          }
         }
         el.style.left = `calc(${recuo}px + (100% - ${recuo}px) * ${b.indice / b.total} + 6px)`;
         el.style.width = `calc((100% - ${recuo}px) / ${b.total} - 12px)`;
