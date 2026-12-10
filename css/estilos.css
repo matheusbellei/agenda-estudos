@@ -377,7 +377,6 @@ span.anexo-nome { color: var(--espresso); text-decoration: none; }
 .bloco-fundo .bloco-cabeca { cursor: pointer; }
 .bloco-fundo.bloco-cumprido { background: repeating-linear-gradient(135deg, var(--listra-verde) 0 6px, var(--verde-claro) 6px 12px) !important; color: var(--cumprido-texto) !important; }
 .bloco-fundo.bloco-nao-feito { background: repeating-linear-gradient(135deg, var(--listra-rosa) 0 6px, var(--rosa-claro) 6px 12px) !important; color: var(--nao-feito-texto) !important; }
-.bloco-sobre { box-shadow: 0 0 0 2px var(--creme); }
 .bloco:focus-visible { outline: 2px solid var(--espresso); outline-offset: 1px; }
 .bloco-cabeca { display: flex; align-items: baseline; gap: 5px; min-width: 0; max-width: 100%; }
 .bloco-compacto .bloco-cabeca, .linha-do-tempo .bloco:not(.bloco-curto) .bloco-cabeca { flex-direction: column; align-items: flex-start; gap: 0; }
@@ -689,11 +688,15 @@ input[type="checkbox"] { accent-color: var(--mocha); }
 .btn-caramelo { background: var(--caramelo); border-color: var(--caramelo); color: var(--sobre-caramelo); font-weight: 600; }
 .btn-caramelo:hover { background: var(--caramelo); filter: brightness(1.06); border-color: var(--caramelo); }
 
-.dia-blocos .bloco { border-radius: 12px; margin-top: 0; box-shadow: none; border: 2px solid transparent; }
+/* Contornos dos blocos: só tracejado fino (1px), nunca linha cheia nem moldura grossa. Planejado: a borda tem a cor do fundo
+   (não aparece). Cumprido e não feito: tracejado fino verde e terra. Por cima de outro bloco: tracejado fino num tom da própria cor. */
+.dia-blocos .bloco { border-radius: 12px; margin-top: 0; box-shadow: none; border: 1px solid transparent; }
 .bloco-cat { background: var(--cor); color: var(--texto-cat, var(--espresso)); border-color: var(--cor) !important; }
-.bloco-cumprido { background: var(--verde-claro); color: var(--cumprido-texto); border-color: var(--cumprido) !important; }
-.bloco-nao-feito { background: var(--rosa-claro); color: var(--nao-feito-texto); border: 2px dashed var(--nao-feito) !important; }
-.dia-blocos .bloco-sobre { box-shadow: 0 0 0 2px var(--creme); }
+.bloco-cumprido { background: var(--verde-claro); color: var(--cumprido-texto); border: 1px dashed var(--cumprido) !important; }
+.bloco-nao-feito { background: var(--rosa-claro); color: var(--nao-feito-texto); border: 1px dashed var(--nao-feito) !important; }
+.dia-blocos .bloco-sobre { box-shadow: none; }
+.dia-blocos .bloco-sobre.bloco-cat { border: 1px dashed color-mix(in srgb, var(--texto-cat, var(--espresso)) 55%, var(--cor)) !important; }
+.dia-blocos .bloco-sobre.bloco-sem-categoria { border: 1px dashed color-mix(in srgb, var(--mocha) 45%, var(--latte)) !important; }
 .bloco-cumprido .bloco-marca { color: var(--cumprido); }
 .bloco-nao-feito .bloco-marca { color: var(--nao-feito); }
 .dia-blocos .bloco-curto { flex-direction: row; align-items: center; gap: 4px; padding: 0 8px; min-height: 0; }
@@ -738,19 +741,15 @@ input[type="checkbox"] { accent-color: var(--mocha); }
   .semana-rolagem { margin: 0; padding: 0 0 6px; }
 }
 
-/* Blocos de até 15 min: faixa fininha por cima dos vizinhos, texto menor. */
-.dia-blocos .bloco-minusculo { padding: 0 6px; font-size: 10px; line-height: 12px; overflow: hidden; box-shadow: 0 0 0 1px var(--creme); }
-.dia-blocos .bloco-minusculo .bloco-hora, .dia-blocos .bloco-minusculo .bloco-titulo { font-size: 10px; }
-
 /* Espaço e alinhamento dos blocos da Semana. */
-.dia-blocos .bloco:not(.bloco-curto) { min-height: 40px; padding: 7px 10px; gap: 2px; }
+.semana-grade { --bloco-min: 40px; }
+.dia-blocos .bloco:not(.bloco-curto) { min-height: var(--bloco-min); padding: 7px 10px; gap: 2px; }
 .dia-blocos .bloco:not(.bloco-curto) .bloco-cabeca { gap: 2px; }
 .dia-blocos .bloco:not(.bloco-curto) .bloco-marca { position: absolute; right: 10px; top: 7px; width: 14px; text-align: center; line-height: 1.2; }
 .dia-blocos .bloco-hora { line-height: 1.2; }
 .dia-blocos .bloco-curto { padding: 0 10px; gap: 6px; }
 .dia-blocos .bloco-curto .bloco-cabeca { gap: 6px; }
 .dia-blocos .bloco-curto .bloco-marca { order: 3; margin-left: auto; width: 14px; text-align: center; }
-.dia-blocos .bloco-minusculo { padding: 0 8px; }
 .faixa .livre { left: 5px; right: 5px; }
 /* Número do dia: mesma caixa redonda em todos os dias; hoje vai preenchido. */
 .dia-nome b { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; min-width: 0; border-radius: 50%; font-size: 17px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; background: none; }
@@ -864,12 +863,11 @@ body:has(#tela-quadro:not([hidden])) .quadro-principal .quadro-colunas { margin-
 /* Celular: agenda do dia com mais respiro (blocos maiores, texto 14px, vãos entre vizinhos). */
 @media (max-width: 700px) {
   .dia-blocos .bloco { font-size: 14px; border-radius: 14px; }
-  .dia-blocos .bloco:not(.bloco-curto) { padding: 10px 14px; min-height: 52px; gap: 4px; }
+  .semana-grade { --bloco-min: 52px; }
+  .dia-blocos .bloco:not(.bloco-curto) { padding: 10px 14px; min-height: var(--bloco-min); gap: 4px; }
   .dia-blocos .bloco:not(.bloco-curto) .bloco-marca { right: 14px; top: 10px; }
   .dia-blocos .bloco-curto { padding: 0 14px; gap: 8px; }
   .dia-blocos .bloco-curto .bloco-cabeca { gap: 8px; }
-  .dia-blocos .bloco-minusculo { padding: 0 12px; font-size: 12px; line-height: 16px; }
-  .dia-blocos .bloco-minusculo .bloco-hora, .dia-blocos .bloco-minusculo .bloco-titulo { font-size: 12px; }
   .dia-blocos .bloco-uma-hora .bloco-cabeca { gap: 10px; }
   .faixa .livre { left: 8px; right: 8px; font-size: 13px; }
   .fatia-hora, .semana-grade .hora { font-size: 12px; }
@@ -889,11 +887,9 @@ body:has(#tela-quadro:not([hidden])) .quadro-principal .quadro-colunas { margin-
   .dia-blocos .bloco:not(.bloco-curto) { padding: 9px 12px; gap: 3px; }
   .dia-blocos .bloco:not(.bloco-curto) .bloco-marca { right: 12px; top: 9px; }
   .dia-blocos .bloco-curto { padding: 0 12px; gap: 8px; }
-  .dia-blocos .bloco-minusculo { padding: 0 10px; font-size: 11px; line-height: 15px; }
-  .dia-blocos .bloco-minusculo .bloco-hora, .dia-blocos .bloco-minusculo .bloco-titulo { font-size: 11px; }
 }
 
-/* Bloco de fundo (listrado): o texto começa abaixo de um lembrete fino que caia no topo dele. */
+/* Bloco de fundo (listrado): o texto começa abaixo de um bloco pequeno que caia no topo dele. */
 .dia-blocos .bloco-fundo:not(.bloco-curto) { padding-top: 26px; }
 
 /* Check de concluir no card do Quadro: aparece ao passar o mouse (sempre visível no toque e quando concluído). */
@@ -906,12 +902,11 @@ body:has(#tela-quadro:not([hidden])) .quadro-principal .quadro-colunas { margin-
 .cartao-check:focus-visible { outline: 2px solid var(--caramelo); border-radius: 50%; }
 @media (hover: none) { .cartao-check { width: 24px; opacity: .8; } }
 
-/* Bloco curto (até 15 min): uma linha própria, ponto + texto, com borda tracejada igual à dos blocos Livre.
-   O fundo da cor da página corta as listras de um bloco de fundo por baixo. Cumprido e não cumprido
-   mantêm as cores de sempre (verde e vermelho), só que na versão de uma linha. */
-.dia-blocos .bloco-minusculo { background: var(--creme) !important; color: var(--mocha) !important; box-shadow: none !important; border: 1px dashed var(--borda-campo) !important; margin-inline: 0; padding: 0 6px; gap: 8px; align-items: center; border-radius: 6px; z-index: 2; }
-.dia-blocos .bloco-minusculo::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--cor, var(--caramelo)); box-shadow: inset 0 0 0 1px currentColor; }
-.dia-blocos .bloco-minusculo .bloco-hora { opacity: .8; }
-.dia-blocos .bloco-minusculo.bloco-cumprido { background: var(--verde-claro) !important; color: var(--cumprido-texto) !important; border: 1px solid var(--cumprido) !important; }
-.dia-blocos .bloco-minusculo.bloco-nao-feito { background: var(--rosa-claro) !important; color: var(--nao-feito-texto) !important; border: 1px dashed var(--nao-feito) !important; }
-.dia-blocos .bloco-minusculo.bloco-cumprido::before, .dia-blocos .bloco-minusculo.bloco-nao-feito::before { background: currentColor; box-shadow: none; }
+/* Bloco que fica por baixo de outros (listrado): sem borda forte. Com tag, as listras ficam na cor da tag, bem mais claras
+   (a cor misturada com a da página), e a borda é tracejada fininha, na mesma cor suave. No tema escuro a mistura é mais forte,
+   senão a cor some no fundo escuro. Sem tag segue neutro; cumprido e não cumprido seguem verde e rosa, no mesmo estilo. */
+:root { --tinta-a: 45%; --tinta-b: 30%; --tinta-borda: 55%; }
+:root[data-tema="escuro"] { --tinta-a: 62%; --tinta-b: 44%; --tinta-borda: 72%; }
+.bloco-fundo.bloco-cat { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--cor) var(--tinta-a), var(--creme)) 0 6px, color-mix(in srgb, var(--cor) var(--tinta-b), var(--creme)) 6px 12px) !important; color: var(--espresso) !important; box-shadow: none; border: 1px dashed color-mix(in srgb, var(--cor) var(--tinta-borda), var(--creme)) !important; }
+.dia-blocos .bloco-fundo.bloco-cumprido { border: 1px dashed color-mix(in srgb, var(--cumprido) var(--tinta-borda), var(--creme)) !important; }
+.dia-blocos .bloco-fundo.bloco-nao-feito { border: 1px dashed color-mix(in srgb, var(--nao-feito) var(--tinta-borda), var(--creme)) !important; }

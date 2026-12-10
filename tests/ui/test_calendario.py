@@ -360,9 +360,9 @@ class TestCores(CalendarioBase):
             el = p.locator(f'.bloco:has-text("{titulo}")')
             self.assertIn(classe, el.get_attribute('class').split())
             self.assertEqual(el.get_attribute('data-status'), status)
-        # Status no contorno e no ícone: cumprido = contorno verde + check; não feito = contorno tracejado terra + X.
+        # Status no contorno e no ícone: cumprido = contorno verde tracejado fino + check; não feito = contorno tracejado terra + X.
         estilo = lambda sel: p.eval_on_selector(sel, 'e => { const c = getComputedStyle(e); return [c.borderTopColor, c.borderTopStyle]; }')
-        self.assertEqual(estilo('.bloco-cumprido'), ['rgb(91, 122, 58)', 'solid'])
+        self.assertEqual(estilo('.bloco-cumprido'), ['rgb(91, 122, 58)', 'dashed'])
         self.assertEqual(estilo('.bloco-nao-feito'), ['rgb(181, 84, 58)', 'dashed'])
         self.assertEqual(p.inner_text('.bloco-cumprido .bloco-marca'), '✓')
         self.assertEqual(p.inner_text('.bloco-nao-feito .bloco-marca'), '✕')

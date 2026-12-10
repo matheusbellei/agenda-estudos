@@ -4,13 +4,12 @@ import { registrarTela, irPara } from './casca.js';
 import { criar, elementoBloco, abrirBloco, ligarCabecaECorpo, idDoBloco, mudarEstado } from './bloco.js';
 import { abrirJanela } from './janela.js';
 import { diasDaSemana, somaDias, isoDe, horaTexto, rotuloSemana, rotuloDia, DIAS_CURTOS, inicioDaSemana } from '../regras/datas.js';
-import { blocosDoPeriodo, faixasDaSemana, limitesDoDia, posicionar, trechoLivreNoMinuto, inicioMaisUmaHora, trechosLivres, temBlocoAte, resumoDoDia, blocosParaMarcar, FIM_MADRUGADA } from '../regras/calendario.js';
+import { blocosDoPeriodo, faixasDaSemana, limitesDoDia, posicionar, arrumarVertical, trechoVisivel, trechoLivreNoMinuto, inicioMaisUmaHora, trechosLivres, temBlocoAte, resumoDoDia, blocosParaMarcar, FIM_MADRUGADA } from '../regras/calendario.js';
 
 // Altura de cada faixa da grade: os blocos são desenhados numa camada por cima, proporcionais à duração.
 const ALTURA_FAIXA = 132; // computador: sete colunas, cada hora com 66px
 const ALTURA_FAIXA_CELULAR = 144; // no celular cada faixa é mais alta: blocos e lembretes respiram
-const MINIMO_CURTO_PX = 20;     // blocos de até 30 min: uma linha legível
-const MINIMO_MINUSCULO_PX = 24; // lembretes de até 15 min: uma linha própria
+const MINIMO_CURTO_PX = 20; // blocos de 16 a 30 min: uma linha legível
 // Recuo, por nível, de um bloco em cascata (começa depois de outro com que se cruza).
 const RECUO_PX = 14;
 
@@ -174,7 +173,9 @@ export function iniciarSemana({ estado }) {
     const alturaFaixa = modoDia ? ALTURA_FAIXA_CELULAR : ALTURA_FAIXA;
     grade.style.gridTemplateRows = `auto ${temMadrugada ? 'auto ' : ''}repeat(${linhas}, ${alturaFaixa}px)`;
     const pxPorMin = alturaFaixa / a.week_slot_min;
-    const px = (min) => `${Math.round(min * pxPorMin)}px`;
+    // Todo bloco de até 15 min tem a altura de um de 30 min; o mínimo dos blocos longos vem do CSS (--bloco-min).
+    const alturaCurto = Math.max(MINIMO_CURTO_PX, Math.round(30 * pxPorMin) - 8);
+    const minimoNormal = parseFloat(getComputedStyle(grade).getPropertyValue('--bloco-min')) || 40;
     linhaAgora = null;
 
     const celulas = [criar('div', { class: 'semana-canto', style: 'grid-column:1;grid-row:1' })];
@@ -203,12 +204,21 @@ export function iniciarSemana({ estado }) {
         criar('span', { class: 'dia-resumo', texto: resumo.texto }),
         marcar);
       const coluna = criar('div', { class: `dia${iso === hojeIso ? ' hoje' : ''}`, 'data-data': iso }, nome);
+      // Posição e altura de cada bloco do dia (px a partir do topo da coluna): ver arrumarVertical.
+      const dispostos = posicionar(doDia);
+      const vertical = arrumarVertical(dispostos, { pxPorMin, inicio, alturaCurto, minimoCurto: MINIMO_CURTO_PX, minimoNormal });
+      const ocupados = vertical.map((v) => ({ topo: v.topo, fim: v.topo + v.altura }));
       porDia[k].forEach((f, i) => {
         const faixa = criar('div', { class: 'faixa', 'data-inicio': String(f.start_min), style: `grid-column:${c};grid-row:${i + r0}` });
         // Todo vão de 20 min ou mais fica pontilhado: tocar nele cria ou agenda ali.
+        // Um bloco pequeno, mais alto que o horário dele, pode invadir o vão: o "Livre" fica só na parte que sobra (ou some).
         trechosLivres(f.blocos, f.start_min, f.end_min).forEach((l) => {
+          const topoFaixa = i * alturaFaixa;
+          const topo = Math.round((l.start_min - f.start_min) * pxPorMin) + 3;
+          const visivel = trechoVisivel(topoFaixa + topo, topoFaixa + topo + Math.round((l.end_min - l.start_min) * pxPorMin) - 6, ocupados);
+          if (!visivel) return;
           const livre = criar('div', { class: 'livre', 'data-inicio': String(l.start_min), texto: 'Livre',
-            style: `top:calc(${px(l.start_min - f.start_min)} + 3px);height:calc(${px(l.end_min - l.start_min)} - 6px)` });
+            style: `top:${visivel.topo - topoFaixa}px;height:${visivel.base - visivel.topo}px` });
           livre.addEventListener('click', (ev) => {
             ev.stopPropagation();
             abrirBloco({ novo: true, date: iso, start_min: l.start_min, end_min: l.end_min });
@@ -226,43 +236,18 @@ export function iniciarSemana({ estado }) {
       // Cada bloco é um cartão, da hora de início à de fim. Sobrepostos: fundo embaixo, lado a lado ou cascata.
       const camada = criar('div', { class: 'dia-blocos', style: `grid-column:${c};grid-row:${r0} / span ${linhas}` });
       infoDoDia.set(camada, { date: iso, inicio, fim, pxPorMin, fatia: a.day_slot_min, doDia });
-      const dispostos = posicionar(doDia);
-      // Todo bloco é um compromisso comum. Os de até 15 min só ganham uma altura mínima legível (MINIMO_MINUSCULO_PX), maior que o
-      // espaço do horário deles; para essa altura não cobrir o bloco que começa logo depois:
-      //  1. se há espaço antes, ela sobe e termina 4px acima do começo desse bloco;
-      //  2. se não há (outro bloco termina bem ali), o bloco seguinte ganha folga no topo (empurra) e o curto fica no horário.
-      // Um bloco curto que está dentro de outro (ex.: oração dentro do Descansar) fica no horário dele.
-      const sobe = new Map();
-      const empurra = new Map();
-      dispostos.filter((b) => b.end_min - b.start_min <= 15).forEach((b) => {
-        if (dispostos.some((x) => x !== b && x.start_min <= b.start_min && x.end_min >= b.end_min)) return;
-        const seguinte = dispostos.filter((x) => x !== b && x.start_min > b.start_min && (x.start_min - b.start_min) * pxPorMin < MINIMO_MINUSCULO_PX + 2)
-          .sort((x, y) => x.start_min - y.start_min)[0];
-        if (!seguinte) return;
-        const subidaMin = seguinte.start_min - MINIMO_MINUSCULO_PX / pxPorMin;
-        const semEspaco = dispostos.some((x) => x !== b && x !== seguinte && x.start_min < seguinte.start_min && x.end_min > subidaMin);
-        if (!semEspaco) { sobe.set(b, seguinte); return; }
-        const folga = Math.ceil(MINIMO_MINUSCULO_PX + 8 - (seguinte.start_min - b.start_min) * pxPorMin);
-        empurra.set(seguinte, Math.max(folga, empurra.get(seguinte) || 0));
-      });
-      dispostos.forEach((b) => {
+      dispostos.forEach((b, n) => {
         const el = elementoBloco(b, { compacto: true });
         if (b.fundo) el.classList.add('bloco-fundo');
         // Por cima de outro (dentro dele ou em cascata): contorno na cor da página para separar.
         else if (b.camada >= 1000 || b.recuo > 0) el.classList.add('bloco-sobre');
         const recuo = b.recuo * RECUO_PX;
         el.dataset.inicio = String(b.start_min);
-        const folga = empurra.get(b) || 0;
-        el.style.top = `calc(${px(b.start_min - inicio)} + ${4 + folga}px)`;
-        // Bloco curto nunca fica menor que uma linha legível; os de até 15 min ficam ainda mais baixos e por cima dos vizinhos.
-        const duracao = b.end_min - b.start_min;
-        const minimo = duracao <= 15 ? MINIMO_MINUSCULO_PX : MINIMO_CURTO_PX;
-        el.style.height = duracao <= 30 ? `max(${minimo}px, calc(${px(duracao)} - ${8 + folga}px))` : `calc(${px(duracao)} - ${8 + folga}px)`;
-        if (duracao <= 15) el.classList.add('bloco-minusculo');
-        if (sobe.has(b)) el.style.top = `calc(${px(sobe.get(b).start_min - inicio)} - ${MINIMO_MINUSCULO_PX}px)`;
+        el.style.top = `${vertical[n].topo}px`;
+        el.style.height = `${vertical[n].altura}px`;
         el.style.left = `calc(${recuo}px + (100% - ${recuo}px) * ${b.indice / b.total} + 6px)`;
         el.style.width = `calc((100% - ${recuo}px) / ${b.total} - 12px)`;
-        el.style.zIndex = String(duracao <= 15 ? b.camada + 500 : b.camada);
+        el.style.zIndex = String(b.camada);
         const original = doDia.find((x) => idDoBloco(x) === idDoBloco(b)) || b;
         ligarCabecaECorpo(el, original, {
           aoCorpo: (e) => {

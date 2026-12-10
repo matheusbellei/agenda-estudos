@@ -158,6 +158,71 @@ export function trechosLivres(blocos, inicio, fim) {
   return horariosLivres(blocos, inicio, fim).filter((l) => l.end_min - l.start_min >= LIVRE_MIN);
 }
 
+// ---- Semana: posição vertical dos blocos de um dia
+
+// Até aqui o horário do bloco é menor que uma linha de texto.
+const MINUSCULO_MIN = 15;
+
+// Posição (`topo`) e `altura`, em px a partir do topo da coluna, de cada bloco de `blocos` (saída de `posicionar`), na mesma ordem.
+// Todo bloco ocupa o horário dele, com `margem` px de folga em cima e embaixo. Só por legibilidade há três mínimos:
+// o bloco de até 15 min tem a altura de um de 30 min (`alturaCurto`); o de 16 a 30 min, `minimoCurto`; o mais longo, `minimoNormal`
+// (o que o CSS já impõe). Como o mínimo passa do horário, o bloco poderia cobrir o que vem depois dele na mesma coluna. Para isso não acontecer:
+//  1. o bloco pequeno solto sobe e termina `respiro` px acima do seguinte, se houver espaço livre antes dele;
+//  2. senão ele fica no horário e quem vem depois desce (mantendo o fim, até o mínimo), em cascata.
+// Um pequeno dentro de outro bloco (oração dentro do Descansar) fica sempre no horário dele; lado a lado nunca empurra.
+export function arrumarVertical(blocos, {
+  pxPorMin, inicio, alturaCurto, minimoCurto = 20, minimoNormal = 0, margem = 4, respiro = 8, folgaMinima = 2,
+}) {
+  const y = (min) => Math.round((min - inicio) * pxPorMin);
+  const itens = blocos.map((b) => {
+    const dur = b.end_min - b.start_min;
+    const minimo = dur <= MINUSCULO_MIN ? alturaCurto : dur <= 30 ? minimoCurto : minimoNormal;
+    const topo = y(b.start_min) + margem;
+    const altura = Math.max(minimo, Math.round(dur * pxPorMin) - 2 * margem);
+    return { b, dur, minimo, topo, altura, fimNatural: topo + altura, empurrado: false };
+  });
+  const ordem = [...itens].sort((p, q) => p.b.start_min - q.b.start_min || p.b.end_min - q.b.end_min);
+  const fim = (x) => x.topo + x.altura;
+  const depois = (p, o) => o.b.start_min >= p.b.end_min; // `o` começa quando `p` termina ou mais tarde
+  const irmaos = (p, o) => p.b.camada === o.b.camada && p.b.recuo === o.b.recuo && p.b.indice !== o.b.indice; // lado a lado
+  const minusculo = (x) => x.dur <= MINUSCULO_MIN;
+  const dentroDe = (t) => ordem.some((x) => x !== t && x.b.start_min <= t.b.start_min && x.b.end_min >= t.b.end_min);
+
+  // Do mais cedo para o mais tarde: quando chega a vez de um bloco, tudo o que termina antes dele já está no lugar final.
+  for (const o of ordem) {
+    for (const p of ordem) {
+      if (p === o || !depois(p, o) || irmaos(p, o)) continue;
+      const piso = fim(p) + (minusculo(p) || p.empurrado ? respiro : folgaMinima);
+      if (o.topo >= piso) continue;
+      o.topo = piso;
+      o.altura = Math.max(o.minimo, o.fimNatural - piso);
+      o.empurrado = true;
+    }
+    if (!minusculo(o) || o.empurrado || dentroDe(o)) continue;
+    const seguintes = ordem.filter((x) => x !== o && depois(o, x) && !irmaos(o, x) && x.topo < fim(o) + respiro);
+    if (!seguintes.length) continue;
+    const novoTopo = Math.min(...seguintes.map((x) => x.topo)) - respiro - o.altura;
+    const cabe = novoTopo >= margem && !ordem.some((x) => x !== o && !seguintes.includes(x) && depois(x, o) && !irmaos(x, o) && fim(x) + respiro > novoTopo);
+    if (cabe) o.topo = novoTopo;
+  }
+  return itens.map(({ topo, altura }) => ({ topo, altura }));
+}
+
+// Parte de um vão "Livre" (de `topo` a `base`, em px) que nenhum bloco cobre: `ocupados` são { topo, fim } já no lugar final.
+// Devolve o maior pedaço livre, deixando `folga` px de cada lado dos blocos, ou null se sobrar menos que `minimo` px (o texto não cabe).
+// Um vão que nenhum bloco toca volta como está, mesmo se for menor que `minimo`.
+export function trechoVisivel(topo, base, ocupados, { folga = 3, minimo = 18 } = {}) {
+  let livres = [{ topo, base }];
+  for (const o of ocupados) {
+    const de = o.topo - folga;
+    const ate = o.fim + folga;
+    livres = livres.flatMap((l) => (ate <= l.topo || de >= l.base ? [l]
+      : [{ topo: l.topo, base: Math.min(l.base, de) }, { topo: Math.max(l.topo, ate), base: l.base }].filter((q) => q.base > q.topo)));
+  }
+  const maior = livres.sort((a, b) => (b.base - b.topo) - (a.base - a.topo))[0];
+  return maior && maior.base - maior.topo >= Math.min(minimo, base - topo) ? maior : null;
+}
+
 export function temBlocoAte(blocos, limite) {
   return blocos.some((b) => b.start_min < limite);
 }
