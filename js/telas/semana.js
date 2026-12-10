@@ -227,6 +227,24 @@ export function iniciarSemana({ estado }) {
       const camada = criar('div', { class: 'dia-blocos', style: `grid-column:${c};grid-row:${r0} / span ${linhas}` });
       infoDoDia.set(camada, { date: iso, inicio, fim, pxPorMin, fatia: a.day_slot_min, doDia });
       const dispostos = posicionar(doDia);
+      // Todo bloco é um compromisso comum. Os de até 15 min só ganham uma altura mínima legível (MINIMO_MINUSCULO_PX), maior que o
+      // espaço do horário deles; para essa altura não cobrir o bloco que começa logo depois:
+      //  1. se há espaço antes, ela sobe e termina 4px acima do começo desse bloco;
+      //  2. se não há (outro bloco termina bem ali), o bloco seguinte ganha folga no topo (empurra) e o curto fica no horário.
+      // Um bloco curto que está dentro de outro (ex.: oração dentro do Descansar) fica no horário dele.
+      const sobe = new Map();
+      const empurra = new Map();
+      dispostos.filter((b) => b.end_min - b.start_min <= 15).forEach((b) => {
+        if (dispostos.some((x) => x !== b && x.start_min <= b.start_min && x.end_min >= b.end_min)) return;
+        const seguinte = dispostos.filter((x) => x !== b && x.start_min > b.start_min && (x.start_min - b.start_min) * pxPorMin < MINIMO_MINUSCULO_PX + 2)
+          .sort((x, y) => x.start_min - y.start_min)[0];
+        if (!seguinte) return;
+        const subidaMin = seguinte.start_min - MINIMO_MINUSCULO_PX / pxPorMin;
+        const semEspaco = dispostos.some((x) => x !== b && x !== seguinte && x.start_min < seguinte.start_min && x.end_min > subidaMin);
+        if (!semEspaco) { sobe.set(b, seguinte); return; }
+        const folga = Math.ceil(MINIMO_MINUSCULO_PX + 8 - (seguinte.start_min - b.start_min) * pxPorMin);
+        empurra.set(seguinte, Math.max(folga, empurra.get(seguinte) || 0));
+      });
       dispostos.forEach((b) => {
         const el = elementoBloco(b, { compacto: true });
         if (b.fundo) el.classList.add('bloco-fundo');
@@ -234,25 +252,14 @@ export function iniciarSemana({ estado }) {
         else if (b.camada >= 1000 || b.recuo > 0) el.classList.add('bloco-sobre');
         const recuo = b.recuo * RECUO_PX;
         el.dataset.inicio = String(b.start_min);
-        el.style.top = `calc(${px(b.start_min - inicio)} + 4px)`;
+        const folga = empurra.get(b) || 0;
+        el.style.top = `calc(${px(b.start_min - inicio)} + ${4 + folga}px)`;
         // Bloco curto nunca fica menor que uma linha legível; os de até 15 min ficam ainda mais baixos e por cima dos vizinhos.
         const duracao = b.end_min - b.start_min;
         const minimo = duracao <= 15 ? MINIMO_MINUSCULO_PX : MINIMO_CURTO_PX;
-        el.style.height = duracao <= 30 ? `max(${minimo}px, calc(${px(duracao)} - 8px))` : `calc(${px(duracao)} - 8px)`;
-        if (duracao <= 15) {
-          el.classList.add('bloco-minusculo');
-          // O lembrete fica no seu horário. Só sobe se um bloco comum começar logo depois dele (cabe menos que a altura da linha):
-          // aí termina 4px acima desse bloco, desde que isso não o jogue por cima de outro bloco que ainda não acabou.
-          const comum = (x) => !x.fundo && x !== b && x.end_min - x.start_min > 15;
-          const topoMin = b.start_min - inicio;
-          const seguinte = dispostos.filter((x) => comum(x) && x.start_min > b.start_min && (x.start_min - inicio - topoMin) * pxPorMin < MINIMO_MINUSCULO_PX + 2)
-            .sort((x, y) => x.start_min - y.start_min)[0];
-          if (seguinte) {
-            const subidaMin = seguinte.start_min - MINIMO_MINUSCULO_PX / pxPorMin;
-            const batePorCima = dispostos.some((x) => comum(x) && x !== seguinte && x.start_min < seguinte.start_min && x.end_min > subidaMin);
-            if (!batePorCima) el.style.top = `calc(${px(seguinte.start_min - inicio)} - ${MINIMO_MINUSCULO_PX}px)`;
-          }
-        }
+        el.style.height = duracao <= 30 ? `max(${minimo}px, calc(${px(duracao)} - ${8 + folga}px))` : `calc(${px(duracao)} - ${8 + folga}px)`;
+        if (duracao <= 15) el.classList.add('bloco-minusculo');
+        if (sobe.has(b)) el.style.top = `calc(${px(sobe.get(b).start_min - inicio)} - ${MINIMO_MINUSCULO_PX}px)`;
         el.style.left = `calc(${recuo}px + (100% - ${recuo}px) * ${b.indice / b.total} + 6px)`;
         el.style.width = `calc((100% - ${recuo}px) / ${b.total} - 12px)`;
         el.style.zIndex = String(duracao <= 15 ? b.camada + 500 : b.camada);

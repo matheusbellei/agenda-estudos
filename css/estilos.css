@@ -906,9 +906,12 @@ body:has(#tela-quadro:not([hidden])) .quadro-principal .quadro-colunas { margin-
 .cartao-check:focus-visible { outline: 2px solid var(--caramelo); border-radius: 50%; }
 @media (hover: none) { .cartao-check { width: 24px; opacity: .8; } }
 
-/* Lembrete fino (até 15 min) vira uma linha própria: ponto + texto, com borda tracejada igual à dos blocos Livre (sem moldura em volta).
-   O fundo da cor da página corta as listras de um bloco de fundo por baixo; a posição (semana.js)
-   o deixa sempre acima do horário em que termina, então nunca encosta no bloco seguinte. */
+/* Bloco curto (até 15 min): uma linha própria, ponto + texto, com borda tracejada igual à dos blocos Livre.
+   O fundo da cor da página corta as listras de um bloco de fundo por baixo. Cumprido e não cumprido
+   mantêm as cores de sempre (verde e vermelho), só que na versão de uma linha. */
 .dia-blocos .bloco-minusculo { background: var(--creme) !important; color: var(--mocha) !important; box-shadow: none !important; border: 1px dashed var(--borda-campo) !important; margin-inline: 0; padding: 0 6px; gap: 8px; align-items: center; border-radius: 6px; z-index: 2; }
-.dia-blocos .bloco-minusculo::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--cor, var(--caramelo)); }
+.dia-blocos .bloco-minusculo::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--cor, var(--caramelo)); box-shadow: inset 0 0 0 1px currentColor; }
 .dia-blocos .bloco-minusculo .bloco-hora { opacity: .8; }
+.dia-blocos .bloco-minusculo.bloco-cumprido { background: var(--verde-claro) !important; color: var(--cumprido-texto) !important; border: 1px solid var(--cumprido) !important; }
+.dia-blocos .bloco-minusculo.bloco-nao-feito { background: var(--rosa-claro) !important; color: var(--nao-feito-texto) !important; border: 1px dashed var(--nao-feito) !important; }
+.dia-blocos .bloco-minusculo.bloco-cumprido::before, .dia-blocos .bloco-minusculo.bloco-nao-feito::before { background: currentColor; box-shadow: none; }

@@ -3,6 +3,7 @@ from test_calendario import SEG, TER
 
 EXP = dict(id='cE', title='Expediente', days=[1, 2, 3, 4, 5], start_min=462, end_min=1050, valid_from=SEG)
 V_EXP = f'v:cE:{SEG}'
+EXP_DESC = dict(id='cD', title='Descansar', days=[1, 2, 3, 4, 5], start_min=540, end_min=960, valid_from=SEG)
 
 
 class TestSobreposicao(PlanejarBase):
@@ -73,3 +74,24 @@ class TestLembreteFino(PlanejarBase):
         self.semear(blocos=[dict(id='bM', kind='commitment', title='Lembrete', date=SEG, start_min=690, end_min=695)])
         m = self.caixa('bM')
         self.assertIsNotNone(m)
+
+    def test_bloco_curto_dentro_de_bloco_de_fundo_logo_antes_dele_nao_cobre_o_comeco(self):
+        self.semear(blocos=[dict(id='bM', kind='commitment', title='Oração ao acordar', date=SEG, start_min=535, end_min=540)], commitments=[EXP_DESC])
+        m, d = self.caixa('bM'), self.page.locator(f'.dia[data-data="{SEG}"] .bloco[data-bloco="v:cD:{SEG}"]').bounding_box()
+        self.assertLessEqual(m['y'] + m['height'], d['y'] - 2)
+
+    def test_bloco_curto_sem_espaco_antes_empurra_o_seguinte_para_baixo(self):
+        self.semear(blocos=[dict(id='bA', kind='commitment', title='Antes', date=SEG, start_min=480, end_min=535),
+                            dict(id='bM', kind='commitment', title='Curto', date=SEG, start_min=535, end_min=540),
+                            dict(id='bD', kind='commitment', title='Depois', date=SEG, start_min=540, end_min=620)])
+        a, m, d = self.caixa('bA'), self.caixa('bM'), self.caixa('bD')
+        self.assertGreaterEqual(m['y'], a['y'] + a['height'] - 1)
+        self.assertGreaterEqual(d['y'], m['y'] + m['height'] + 2)
+
+    def test_bloco_curto_cumprido_e_nao_feito_ficam_verde_e_vermelho(self):
+        self.semear(blocos=[dict(id='bC', kind='commitment', title='Feito', date=SEG, start_min=690, end_min=695, status='done'),
+                            dict(id='bN', kind='commitment', title='Faltou', date=SEG, start_min=750, end_min=755, status='missed')])
+        cor = lambda i: self.page.eval_on_selector(f'.dia[data-data="{SEG}"] .bloco[data-bloco="{i}"]', 'e => getComputedStyle(e).backgroundColor')
+        raiz = lambda v: self.page.evaluate("v => { const e = document.createElement('i'); e.style.background = `var(${v})`; document.body.append(e); const c = getComputedStyle(e).backgroundColor; e.remove(); return c; }", v)
+        self.assertEqual(cor('bC'), raiz('--verde-claro'))
+        self.assertEqual(cor('bN'), raiz('--rosa-claro'))
