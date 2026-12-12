@@ -159,3 +159,16 @@ test('limitesDe: grupo com limites sobrepõe novos e revisões do baralho; o fat
   baralhos[0].limites_do_grupo = false;
   assert.deepEqual(limitesDe(flash('x'), { baralhos, ajustes: AJ }), { novos: 20, revisoes: 200, fator: 3 });
 });
+
+// ---- Seção "Flashcards dos cards": todos os cards com flashcard, em ordem alfabética ----
+import { cardsComFlash } from '../../js/regras/flash.js';
+
+test('cardsComFlash: só cards com flashcard, sem arquivados, em ordem alfabética (acento e maiúscula não contam)', () => {
+  const cards = [
+    { id: 'z', title: 'Zoologia' }, { id: 'e', title: 'espanhol' }, { id: 'a', title: 'Árvores' },
+    { id: 'g', title: 'Gênesis' }, { id: 'x', title: 'Arquivado', archived: true }, { id: 's', title: 'Sem flashcard' },
+  ];
+  const flashcards = ['z', 'e', 'a', 'g', 'x', 'g'].map((card_id, i) => ({ id: `f${i}`, card_id, baralho_id: null }))
+    .concat([{ id: 'fb', card_id: null, baralho_id: 'b1' }]);
+  assert.deepEqual(cardsComFlash({ cards, flashcards }).map((c) => c.id), ['a', 'e', 'g', 'z']);
+});

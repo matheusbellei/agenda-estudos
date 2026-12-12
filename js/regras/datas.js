@@ -58,3 +58,24 @@ export function rotuloDia(iso) {
   const [, m, d] = partes(iso);
   return `${DIAS_LONGOS[diaDaSemana(iso) - 1]}, ${d} de ${MESES[m - 1]}`;
 }
+
+// Data curta e bonita para os chips de data (card e itens): "Hoje", "Ontem", "Amanhã", "3 de dez.", "30 de nov. de 2025".
+export function dataBonita(iso, hoje) {
+  if (iso === hoje) return 'Hoje';
+  if (iso === somaDias(hoje, -1)) return 'Ontem';
+  if (iso === somaDias(hoje, 1)) return 'Amanhã';
+  const [a, m, d] = partes(iso);
+  const curto = `${d} de ${MESES[m - 1].slice(0, 3)}.`;
+  return a === partes(hoje)[0] ? curto : `${curto} de ${a}`;
+}
+
+// Data e hora gravadas (ex.: quando um item foi concluído) → o dia no fuso do aparelho.
+export function diaDoInstante(instante) {
+  return instante ? isoDe(new Date(instante)) : null;
+}
+
+// Dia escolhido à mão → instante gravado. Meio-dia local, para o dia não mudar com o fuso.
+// (Aqui o toISOString é de propósito: o banco guarda data e hora, e o meio-dia local volta sempre para o mesmo dia.)
+export function instanteDoDia(iso) {
+  return dataDe(iso).toISOString();
+}

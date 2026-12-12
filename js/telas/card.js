@@ -13,6 +13,8 @@ import { caminhosNoMarkdown, comEnderecos, semEnderecos, nomeParaCaminho } from 
 import { criarEditor, modoVisual } from '../editor.js';
 import { registrarTextoNaoSalvo } from './folhas.js';
 import { criarRascunho } from './card-rascunho.js';
+import { criarChipData } from './data-bonita.js';
+import { diaDoInstante, instanteDoDia } from '../regras/datas.js';
 
 const DIAS = [[1, 'Seg'], [2, 'Ter'], [3, 'Qua'], [4, 'Qui'], [5, 'Sex'], [6, 'Sáb'], [7, 'Dom']];
 const LIMITE_ANEXO = 10 * 1024 * 1024;
@@ -267,9 +269,20 @@ export function iniciarCard({ estado: real, store }) {
     const descer = btn('descer', '↓', 'Descer item');
     const excluir = btn('excluir', '×', 'Excluir item');
     const notas = criar('div', { class: 'item-notas' });
+    // Dia em que o item foi concluído: aparece só marcado e dá para corrigir (estudou ontem e marcou hoje).
+    const concluidoEm = criarChipData({
+      rotulo: 'Concluído', icone: 'ti-circle-check', classe: 'feito', hoje: () => hojeDoApp(estado),
+      aoMudar: (dia) => tentar(() => estado.alterar('items', id, { done_at: instanteDoDia(dia) })),
+    });
+    const rodape = criar('div', { class: 'item-rodape', hidden: '' }, concluidoEm.el);
     const el = criar('div', { class: 'item', 'data-item': id },
       criar('div', { class: 'item-linha' }, feito, titulo, sinal, expandirBtn, subir, descer, excluir),
+      rodape,
       criar('div', { class: 'item-detalhe' }, notas));
+    const mostrarData = (item) => {
+      rodape.hidden = !item.done;
+      if (item.done) concluidoEm.definir(diaDoInstante(item.done_at) || hojeDoApp(estado));
+    };
 
     feito.addEventListener('change', () => tentar(() => estado.alterar('items', id, {
       done: feito.checked, done_at: feito.checked ? new Date().toISOString() : null,
@@ -296,7 +309,7 @@ export function iniciarCard({ estado: real, store }) {
       if (notasItem?.id === id) { notasItem.reg.destruir(); notasItem = null; }
       tentar(() => estado.excluir('items', id));
     });
-    return { el, feito, titulo, notas, expandir: expandirBtn, marcar };
+    return { el, feito, titulo, notas, expandir: expandirBtn, marcar, mostrarData };
   }
 
   function criarGrupo(nome) {
@@ -333,6 +346,7 @@ export function iniciarCard({ estado: real, store }) {
         const l = linhas.get(item.id);
         l.feito.checked = item.done;
         l.marcar();
+        l.mostrarData(item);
         if (document.activeElement !== l.titulo) l.titulo.value = item.title;
         return l.el;
       });
@@ -462,7 +476,10 @@ export function iniciarCard({ estado: real, store }) {
     const c = card();
     if (!c) { ocultar(); return; }
     if (document.activeElement !== nodos.titulo) nodos.titulo.value = c.title;
-    if (document.activeElement !== nodos.vencimento) nodos.vencimento.value = c.due_date || '';
+    const diaConcluido = diaDoInstante(c.completed_at);
+    nodos.vencimento.definir(c.due_date, { atrasado: !diaConcluido && c.due_date && c.due_date < hojeDoApp(estado) });
+    nodos.linhaConcluido.hidden = !diaConcluido;
+    if (diaConcluido) nodos.concluido.definir(diaConcluido);
     const { feitos, total } = progresso(c.id, itensDoCard());
     nodos.progressoCaixa.hidden = !total;
     nodos.progresso.textContent = `${feitos} de ${total}`;
@@ -514,8 +531,17 @@ export function iniciarCard({ estado: real, store }) {
     const erroEl = criar('div', { class: 'erro', id: 'card-erro', role: 'alert' });
     const cancelarBtn = criar('button', { type: 'button', class: 'btn', id: 'card-cancelar', texto: 'Cancelar' });
     const salvarBtn = criar('button', { type: 'button', class: 'btn btn-principal', id: 'card-salvar', texto: 'Salvar' });
-    const vencimento = criar('input', { type: 'date', id: 'card-vencimento', 'aria-label': 'Vencimento' });
-    const vencimentoLimpar = criar('button', { type: 'button', class: 'btn', id: 'card-vencimento-limpar', texto: 'Limpar' });
+    const vencimento = criarChipData({
+      id: 'card-vencimento', idLimpar: 'card-vencimento-limpar', rotulo: 'Vencimento', icone: 'ti-calendar-event',
+      vazio: 'Sem data', limpar: true, hoje: () => hojeDoApp(estado),
+      aoMudar: (dia) => tentar(() => estado.alterar('cards', cardId, { due_date: dia })),
+    });
+    // Conclusão do card (marcada pelo check do Quadro): aparece só quando concluído, e a data pode ser corrigida.
+    const concluido = criarChipData({
+      id: 'card-concluido', rotulo: 'Concluído', icone: 'ti-circle-check', classe: 'feito', hoje: () => hojeDoApp(estado),
+      aoMudar: (dia) => tentar(() => estado.alterar('cards', cardId, { completed_at: instanteDoDia(dia) })),
+    });
+    const linhaConcluido = criar('div', { class: 'card-data', id: 'card-concluido-linha', hidden: '' }, criar('span', { class: 'card-data-rotulo', texto: 'Concluído' }), concluido.el);
     const anexos = criar('div', { id: 'card-anexos' });
     const flashEstudar = criar('button', { type: 'button', class: 'btn btn-principal', id: 'card-flash-estudar' });
     // Ao sair da sessão, volta para este card (por cima do Quadro).
@@ -541,8 +567,9 @@ export function iniciarCard({ estado: real, store }) {
         criar('section', { class: 'card-categoria' }, criar('h3', { texto: 'Categoria' }),
           criar('div', { class: 'card-escolhas' }, escolhaTag.el, escolhaSub.el), tagOutras),
         criar('section', {}, blocoLista),
-        criar('section', { class: 'card-vencimento' }, criar('h3', { texto: 'Vencimento' }),
-          criar('div', { class: 'linha-botoes' }, vencimento, vencimentoLimpar)),
+        criar('section', { class: 'card-datas' }, criar('h3', { texto: 'Datas' }),
+          criar('div', { class: 'card-data' }, criar('span', { class: 'card-data-rotulo', texto: 'Vencimento' }), vencimento.el),
+          linhaConcluido),
         criar('section', { id: 'card-na-agenda', class: 'card-na-agenda' }, fixa),
         criar('section', {}, criar('h3', { texto: 'Anotações' }), notas),
         criar('section', {}, criar('h3', { texto: 'Itens' }), itens, criar('div', { class: 'linha-botoes' }, novoGrupoBtn), grupoForm),
@@ -552,14 +579,11 @@ export function iniciarCard({ estado: real, store }) {
           criar('div', { class: 'linha-botoes' }, linkAbrir), linkForm),
         erroEl,
         criar('div', { class: 'card-barra-salvar' }, salvarBtn, cancelarBtn, arquivar, excluir)));
-    nodos = { titulo, progresso, progressoCaixa, barra, escolhaTag, escolhaSub, tagOutras, lista, blocoLista, fixa, notas, itens, arquivar, erro: erroEl, anexos, flashEstudar, flashLista, flashResumo, salvarBtn, vencimento };
+    nodos = { titulo, progresso, progressoCaixa, barra, escolhaTag, escolhaSub, tagOutras, lista, blocoLista, fixa, notas, itens, arquivar, erro: erroEl, anexos, flashEstudar, flashLista, flashResumo, salvarBtn, vencimento, concluido, linhaConcluido };
 
     fecharBtn.addEventListener('click', fechar);
     cancelarBtn.addEventListener('click', cancelar);
     salvarBtn.addEventListener('click', salvarTudo);
-    vencimento.addEventListener('change', () => tentar(() => estado.alterar('cards', cardId, { due_date: vencimento.value || null })));
-    // Concluído: vale só ao Salvar, como o resto do card.
-    vencimentoLimpar.addEventListener('click', () => { vencimento.value = ''; tentar(() => estado.alterar('cards', cardId, { due_date: null })); });
     const renomear = () => {
       const novo = titulo.value.trim();
       if (!novo) { titulo.value = card().title; return; }

@@ -306,7 +306,6 @@ body.sem-rolagem { overflow: hidden; }
 #backup-resumo { margin-top: 12px; overflow-wrap: anywhere; }
 
 /* Anotações: situação da gravação, rascunho e editor visual na paleta */
-.card-vencimento input[type="date"] { min-height: 44px; padding: 6px 12px; background: var(--espuma); border: 1px solid var(--borda-campo); border-radius: 10px; }
 .quadro-vence { font-size: .75rem; color: var(--texto-suave); }
 .quadro-vence.atrasado { color: var(--barra-suave); font-weight: 600; }
 .rascunho { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: var(--latte); border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; font-size: 13px; }
@@ -910,3 +909,37 @@ body:has(#tela-quadro:not([hidden])) .quadro-principal .quadro-colunas { margin-
 .bloco-fundo.bloco-cat { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--cor) var(--tinta-a), var(--creme)) 0 6px, color-mix(in srgb, var(--cor) var(--tinta-b), var(--creme)) 6px 12px) !important; color: var(--espresso) !important; box-shadow: none; border: 1px dashed color-mix(in srgb, var(--cor) var(--tinta-borda), var(--creme)) !important; }
 .dia-blocos .bloco-fundo.bloco-cumprido { border: 1px dashed color-mix(in srgb, var(--cumprido) var(--tinta-borda), var(--creme)) !important; }
 .dia-blocos .bloco-fundo.bloco-nao-feito { border: 1px dashed color-mix(in srgb, var(--nao-feito) var(--tinta-borda), var(--creme)) !important; }
+
+/* Datas bonitas (card e itens): selo arredondado com ícone e data por extenso curto ("Hoje", "3 de dez."), no lugar do campo
+   cinza do sistema. O campo de data de verdade fica invisível embaixo do selo e só serve para abrir o calendário do aparelho.
+   Sem data: contorno tracejado fino. Concluído: verde. Vencido: rosa. */
+.chip-data-caixa { position: relative; display: inline-flex; align-items: center; gap: 2px; }
+.chip-data { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 14px 6px 11px; border-radius: 999px;
+  border: 1px dashed transparent; background: var(--latte); color: var(--espresso); font: inherit; font-weight: 600; font-size: .92rem; cursor: pointer; }
+.chip-data i { font-size: 17px; color: var(--caramelo); }
+.chip-data:hover { border-color: var(--caramelo); }
+.chip-data:focus-visible { outline: 2px solid var(--caramelo); outline-offset: 2px; }
+.chip-data.vazio { background: transparent; border-color: var(--borda-campo); color: var(--texto-suave); font-weight: 500; }
+.chip-data.feito { background: var(--verde-claro); color: var(--cumprido-texto); }
+.chip-data.feito i { color: var(--cumprido); }
+.chip-data.feito:hover { border-color: var(--cumprido); }
+.chip-data.atrasado { background: var(--rosa-claro); color: var(--nao-feito-texto); }
+.chip-data.atrasado i { color: var(--nao-feito); }
+.chip-data.atrasado:hover { border-color: var(--nao-feito); }
+.chip-data-campo { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; margin: 0; pointer-events: none; }
+.chip-data-limpar { width: 32px; height: 32px; border: 0; border-radius: 50%; background: none; color: var(--texto-suave); font-size: 18px; line-height: 1; cursor: pointer; }
+.chip-data-limpar:hover { background: var(--latte); color: var(--espresso); }
+.chip-data-limpar[hidden] { display: none; }
+.card-data { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+.card-data[hidden] { display: none; }
+.card-data-rotulo { min-width: 96px; color: var(--texto-suave); font-size: .92rem; }
+.item-rodape { padding: 0 10px 8px 40px; margin-top: -2px; }
+.item-rodape[hidden] { display: none; }
+.item-rodape .chip-data { min-height: 26px; padding: 2px 10px 2px 8px; font-size: .8rem; gap: 4px; }
+.item-rodape .chip-data i { font-size: 14px; }
+
+/* Flashcards dos cards: o nome abre o card (botão sem cara de botão). */
+.flash-card-abrir { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left;
+  background: none; border: 0; padding: 4px 0; font: inherit; color: inherit; cursor: pointer; }
+.flash-card-abrir b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.flash-card-abrir:hover b { text-decoration: underline; text-decoration-color: var(--caramelo); text-underline-offset: 3px; }

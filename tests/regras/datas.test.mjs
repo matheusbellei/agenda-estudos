@@ -51,3 +51,33 @@ test('rótulos da semana e do dia', async () => {
   assert.equal(rotuloDia('2026-11-16'), 'segunda-feira, 16 de novembro');
   assert.equal(rotuloDia('2026-11-15'), 'domingo, 15 de novembro');
 });
+
+// ---- Datas bonitas (chips de data do card e dos itens) ----
+import { dataBonita, diaDoInstante, instanteDoDia } from '../../js/regras/datas.js';
+
+test('dataBonita: hoje, ontem e amanhã por extenso', () => {
+  assert.equal(dataBonita('2026-12-11', '2026-12-11'), 'Hoje');
+  assert.equal(dataBonita('2026-12-10', '2026-12-11'), 'Ontem');
+  assert.equal(dataBonita('2026-12-12', '2026-12-11'), 'Amanhã');
+});
+
+test('dataBonita: outros dias com mês abreviado, ano só se for outro', () => {
+  assert.equal(dataBonita('2026-12-03', '2026-12-11'), '3 de dez.');
+  assert.equal(dataBonita('2026-05-20', '2026-12-11'), '20 de mai.');
+  assert.equal(dataBonita('2025-11-30', '2026-12-11'), '30 de nov. de 2025');
+  assert.equal(dataBonita('2027-01-01', '2026-12-31'), 'Amanhã');
+  assert.equal(dataBonita('2027-01-02', '2026-12-31'), '2 de jan. de 2027');
+});
+
+test('diaDoInstante: o dia é o do fuso do aparelho, não o de UTC', () => {
+  // 01:30 UTC do dia 12 ainda é dia 11 em São Paulo (UTC-3)
+  assert.equal(diaDoInstante('2026-12-12T01:30:00.000Z'), '2026-12-11');
+  assert.equal(diaDoInstante('2026-12-11T15:00:00+00:00'), '2026-12-11');
+  assert.equal(diaDoInstante(null), null);
+});
+
+test('instanteDoDia: volta para o mesmo dia e cai no meio do dia', () => {
+  const ins = instanteDoDia('2026-12-03');
+  assert.equal(diaDoInstante(ins), '2026-12-03');
+  assert.equal(new Date(ins).getHours(), 12);
+});

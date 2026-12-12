@@ -7,7 +7,8 @@ import { hojeDoApp } from './hoje-do-app.js';
 import { estudar } from './flash-sessao.js';
 import { marcacaoParaHtml, limparSaidaDoEditor } from '../regras/marcacao.js';
 import { criarEditor } from '../editor.js';
-import { paraHoje, validarFlashcard, pergunta, resposta } from '../regras/flash.js';
+import { paraHoje, validarFlashcard, pergunta, resposta, cardsComFlash } from '../regras/flash.js';
+import { abrirCard } from './card.js';
 import { normalizar } from '../regras/busca.js';
 import { arvoreDeBaralhos, contagemDoGrupo, filhosAoExcluirGrupo, grupoQueDefineLimites } from '../regras/baralhos.js';
 
@@ -184,19 +185,22 @@ export function iniciarFlashcards({ estado }) {
     novoGrupo.addEventListener('click', () => editarGrupo(null));
     const hojeTudo = paraHoje(estado.dados, hoje(), estado.ajustes());
     const itens = arvoreDeBaralhos(estado.dados.baralhos).map((no) => itemDaArvore(no, hojeTudo));
-    // Os flashcards dos cards são estudados no próprio card; aqui só aparece o atalho para os que têm algo para hoje
-    // (é o que o aviso e o contador também contam).
-    const porCard = [...hojeTudo.porCard].filter(([, c]) => c.novos + c.revisar > 0);
-    const doCards = porCard.map(([cardId, c]) => {
-      const card = estado.dados.cards.find((x) => x.id === cardId);
+    // Todos os cards com flashcard, em ordem alfabética: tocar no nome abre o card (para revisar à mão);
+    // "Estudar" estuda o que está pendente hoje e fica apagado quando não há nada.
+    const doCards = cardsComFlash(estado.dados).map((card) => {
+      const c = hojeTudo.porCard.get(card.id) || { novos: 0, revisar: 0 };
+      const pendentes = c.novos + c.revisar;
       const estudarBtn = criar('button', { type: 'button', class: 'btn btn-principal flash-card-estudar', texto: 'Estudar' });
-      estudarBtn.addEventListener('click', () => estudar({ cardId }, 'flashcards'));
-      return criar('div', { class: 'flash-card-item', 'data-card': cardId },
-        criar('div', { class: 'baralho-info' }, criar('b', { texto: card?.title || 'Card' }), criar('span', { class: 'baralho-contagem', texto: contar(c) })), estudarBtn);
+      estudarBtn.disabled = !pendentes;
+      estudarBtn.addEventListener('click', () => estudar({ cardId: card.id }, 'flashcards'));
+      const abrir = criar('button', { type: 'button', class: 'flash-card-abrir', title: 'Abrir o card' }, criar('b', { texto: card.title || 'Card' }),
+        ...(pendentes ? [criar('span', { class: 'baralho-contagem', texto: contar(c) })] : []));
+      abrir.addEventListener('click', () => abrirCard(card.id));
+      return criar('div', { class: 'flash-card-item', 'data-card': card.id }, abrir, estudarBtn);
     });
     secao.replaceChildren(criar('div', { class: 'linha-botoes' }, novo, novoGrupo),
       ...(itens.length ? itens : [criar('div', { class: 'cartao vazio', texto: 'Crie um baralho para estudar com flashcards. Os flashcards de cada card ficam dentro do próprio card.' })]),
-      ...(doCards.length ? [criar('div', { class: 'cartao', id: 'flash-dos-cards' }, criar('h3', { texto: 'Flashcards dos cards para hoje' }), ...doCards)] : []));
+      ...(doCards.length ? [criar('div', { class: 'cartao', id: 'flash-dos-cards' }, criar('h3', { texto: 'Flashcards dos cards' }), ...doCards)] : []));
   }
 
   // Criar (grupo = null) ou editar um grupo: nome, dentro de qual grupo e excluir.

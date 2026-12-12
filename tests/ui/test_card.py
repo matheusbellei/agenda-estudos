@@ -85,6 +85,60 @@ class TestCard(QuadroBase):
         self.assertIsNone(self.db()['cards'][0]['due_date'])
         self.assertEqual(p.locator('.quadro-vence').count(), 0)
 
+    # ---- Datas bonitas: selo com a data por extenso curto, nada de campo cinza do sistema
+    def chip(self, sel):
+        return self.page.eval_on_selector(sel, "e => { const c = getComputedStyle(e); return [e.innerText.trim(), e.className, c.borderRadius, c.backgroundColor]; }")
+
+    def test_vencimento_aparece_como_selo_bonito_e_campo_do_sistema_fica_escondido(self):
+        self.preparar_card(); p = self.page; self.abrir()
+        texto, classe, raio, _ = self.chip('.card-datas .chip-data')
+        self.assertEqual(texto, 'Sem data'); self.assertIn('vazio', classe)
+        p.fill('#card-vencimento', '2026-12-05')
+        p.wait_for_function("document.querySelector('.card-datas .chip-data').innerText.includes('5 de dez.')")
+        self.assertGreaterEqual(float(self.chip('.card-datas .chip-data')[2][:-2]), 14)
+        self.assertEqual(p.eval_on_selector('#card-vencimento', 'e => getComputedStyle(e).opacity'), '0')
+        p.fill('#card-vencimento', '2026-11-17')
+        p.wait_for_function("document.querySelector('.card-datas .chip-data').innerText.includes('Amanhã')")
+
+    def test_vencimento_passado_fica_rosa_e_concluido_nao(self):
+        self.preparar_card(); p = self.page; self.abrir()
+        p.fill('#card-vencimento', '2026-11-10')
+        p.wait_for_function("document.querySelector('.card-datas .chip-data').classList.contains('atrasado')")
+
+    def test_card_concluido_mostra_a_data_e_ela_pode_ser_corrigida(self):
+        self.preparar(categorias=True, cards=[{'title': 'Curso de Python', 'lista': 'Backlog', 'position': 1024, 'completed_at': '2026-11-14T15:00:00.000Z'}])
+        self.cid = self.card_id('Curso de Python'); p = self.page
+        self.abrir()
+        self.assertTrue(p.is_visible('#card-concluido-linha'))
+        texto, classe, _, _ = self.chip('#card-concluido-linha .chip-data')
+        self.assertIn('14 de nov.', texto); self.assertIn('feito', classe)
+        p.fill('#card-concluido', '2026-11-12'); self.salvar()
+        dia = p.evaluate("(() => { const d = new Date(window.__memdb.cards[0].completed_at); return [d.getFullYear(), d.getMonth() + 1, d.getDate()]; })()")
+        self.assertEqual(dia, [2026, 11, 12])
+
+    def test_card_nao_concluido_nao_mostra_data_de_conclusao(self):
+        self.preparar_card(); p = self.page; self.abrir()
+        self.assertTrue(p.is_hidden('#card-concluido-linha'))
+
+    def test_item_concluido_mostra_o_dia_e_a_data_pode_ser_corrigida(self):
+        self.preparar_card(); p = self.page; self.abrir()
+        self.add_itens('Aula 1', 'Aula 2')
+        rodape = '#card-itens .item >> nth=0 >> .item-rodape'
+        self.assertTrue(p.is_hidden(rodape))
+        p.click('#card-itens .item >> nth=0 >> .item-feito')
+        p.wait_for_selector(rodape, state='visible')
+        self.assertEqual(p.inner_text(rodape).strip(), 'Hoje')
+        self.assertTrue(p.is_hidden('#card-itens .item >> nth=1 >> .item-rodape'))
+        p.fill('#card-itens .item >> nth=0 >> .chip-data-campo', '2026-11-13')
+        p.wait_for_function("document.querySelector('#card-itens .item .item-rodape').innerText.includes('13 de nov.')")
+        self.salvar()
+        dia = p.evaluate("(() => { const i = window.__memdb.items.find(x => x.title === 'Aula 1'); const d = new Date(i.done_at); return [i.done, d.getMonth() + 1, d.getDate()]; })()")
+        self.assertEqual(dia, [True, 11, 13])
+        self.abrir()
+        self.assertIn('13 de nov.', p.inner_text('#card-itens .item >> nth=0 >> .item-rodape'))
+        p.click('#card-itens .item >> nth=0 >> .item-feito')
+        p.wait_for_selector('#card-itens .item >> nth=0 >> .item-rodape', state='hidden')
+
     def test_item_com_anotacao_tem_a_seta_marcada(self):
         self.preparar_card()
         self.seed('items', [{'card_id': self.cid, 'title': 'Com nota', 'position': 1, 'notes': 'algo'},

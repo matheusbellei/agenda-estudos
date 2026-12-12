@@ -175,3 +175,11 @@ export function filaDoGrupo({ baralhos = [], flashcards = [], flash_lados: lados
   }
   return [...revisoes, ...novos, ...errados];
 }
+
+// Seção "Flashcards dos cards" da tela Flashcards: todos os cards (não arquivados) que têm flashcard, em ordem alfabética
+// (sem diferença de acento e maiúscula), para achar qualquer um e revisar à mão, tenha ou não algo para estudar hoje.
+export function cardsComFlash({ cards = [], flashcards = [] }) {
+  const comFlash = new Set(flashcards.filter((f) => f.card_id).map((f) => f.card_id));
+  return cards.filter((c) => !c.archived && comFlash.has(c.id))
+    .sort((a, b) => String(a.title).localeCompare(String(b.title), 'pt-BR', { sensitivity: 'base' }));
+}

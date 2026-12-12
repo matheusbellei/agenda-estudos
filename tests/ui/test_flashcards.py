@@ -246,6 +246,35 @@ class TestSessaoRobusta(FlashBase):
         self.assertEqual(p.get_attribute('#menu-flash-contador', 'aria-label'), '1 para hoje')
 
 
+    def test_secao_lista_todos_os_cards_com_flashcard_em_ordem_alfabetica(self):
+        hoje_feito = {'id': 'lx', 'flashcard_id': 'c', 'lado': 'frente', 'intervalo': 5, 'vence': '2026-12-20', 'introduzido_em': '2026-11-01', 'revisado_em': '2026-11-15', 'errado_em': None}
+        self.entrar(lists=[{'id': 'L1', 'name': 'Em andamento', 'position': 1, 'is_active': True}],
+                    cards=[{'id': 'K1', 'title': 'Zoologia', 'list_id': 'L1', 'position': 1},
+                           {'id': 'K2', 'title': 'Árvores', 'list_id': 'L1', 'position': 2},
+                           {'id': 'K3', 'title': 'Leitura de Gênesis', 'list_id': 'L1', 'position': 3}],
+                    flashcards=[F('a', 'p', 'r', baralho_id=None, card_id='K1'), F('b', 'p', 'r', baralho_id=None, card_id='K2'),
+                                F('c', 'p', 'r', baralho_id=None, card_id='K3')],
+                    flash_lados=[hoje_feito]); p = self.page
+        self.ir('flashcards')
+        self.assertEqual(p.inner_text('#flash-dos-cards h3'), 'Flashcards dos cards')
+        nomes = p.eval_on_selector_all('#flash-dos-cards .flash-card-item b', 'es => es.map(e => e.textContent)')
+        self.assertEqual(nomes, ['Árvores', 'Leitura de Gênesis', 'Zoologia'])
+        # Sem nada pendente: só o botão Estudar (apagado), sem texto de contagem.
+        em_dia = p.locator('#flash-dos-cards .flash-card-item[data-card="K3"]')
+        self.assertTrue(em_dia.locator('.flash-card-estudar').is_disabled())
+        self.assertEqual(em_dia.locator('.baralho-contagem').count(), 0)
+        self.assertNotIn('para hoje', p.inner_text('#flash-dos-cards'))
+        self.assertIn('1 novo', p.inner_text('#flash-dos-cards .flash-card-item[data-card="K1"]'))
+
+    def test_tocar_no_nome_abre_o_card(self):
+        self.entrar(lists=[{'id': 'L1', 'name': 'Em andamento', 'position': 1, 'is_active': True}],
+                    cards=[{'id': 'K', 'title': 'Curso de Python', 'list_id': 'L1', 'position': 1}],
+                    flashcards=[F('a', 'p', 'r', baralho_id=None, card_id='K')]); p = self.page
+        self.ir('flashcards')
+        p.click('#flash-dos-cards .flash-card-item[data-card="K"] .flash-card-abrir')
+        p.wait_for_selector('#folha-card', state='visible')
+        self.assertEqual(p.input_value('#card-titulo'), 'Curso de Python')
+
 def BG(id, nome, pai=None, grupo=False):
     return {'id': id, 'nome': nome, 'fator': 2.5, 'novos_dia': 20, 'revisoes_dia': 200, 'e_grupo': grupo, 'pai_id': pai}
 
