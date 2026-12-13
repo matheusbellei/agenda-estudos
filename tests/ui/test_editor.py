@@ -28,6 +28,23 @@ class TestEditorVisual(UITest):
         self.page.click('#card-salvar')
         self.page.wait_for_selector('#folha-card', state='hidden')
 
+    def test_tocar_de_novo_no_botao_de_lista_tira_a_lista(self):
+        self.card_com_notas('')
+        self.abrir_card(); p = self.page
+        ul = '#card-notas .toastui-editor-toolbar-icons.bullet-list'
+        ol = '#card-notas .toastui-editor-toolbar-icons.ordered-list'
+        p.click(WW); p.keyboard.type('Em que lado do Jardim')
+        p.click(ul)
+        p.wait_for_selector(f'{WW} ul li')
+        p.click(ul)
+        p.wait_for_selector(f'{WW} ul', state='detached')
+        self.assertNotIn('active', p.get_attribute(ul, 'class'))
+        p.keyboard.type(' do Éden')
+        p.click(ol); p.wait_for_selector(f'{WW} ol li')
+        p.click(ol); p.wait_for_selector(f'{WW} ol', state='detached')
+        self.fechar()
+        self.assertEqual(self.db()['cards'][0]['notes'].strip(), 'Em que lado do Jardim do Éden')
+
     def test_biblioteca_carregou(self):
         self.login()
         self.assertTrue(self.page.evaluate('!!(window.toastui && window.toastui.Editor)'))

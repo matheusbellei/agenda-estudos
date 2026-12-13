@@ -471,9 +471,10 @@ create table if not exists public.flashcards (
   owner_id   uuid not null default auth.uid() references auth.users(id) on delete cascade,
   baralho_id uuid references public.baralhos(id) on delete cascade,
   card_id    uuid references public.cards(id) on delete cascade,
-  tipo       text not null check (tipo in ('basico','invertido','lacuna','digitar')),
+  tipo       text not null check (tipo in ('basico','invertido','lacuna','digitar','alternativas')),
   frente     text not null check (length(trim(frente)) > 0),
   verso      text not null default '',
+  alternativas text[] not null default '{}',  -- "Escolher alternativa": as erradas (a certa fica no verso)
   criado_em  timestamptz not null default now(),
   constraint flashcards_um_dono check ((baralho_id is null) <> (card_id is null))
 );

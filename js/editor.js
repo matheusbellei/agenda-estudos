@@ -82,6 +82,30 @@ function editorVisual(el, markdown, aoMudar, aoColarImagem, { barra = BARRA, alt
   // Nome acessível da área de edição (a do modo visual).
   caixa.querySelector('.toastui-editor-ww-container .ProseMirror')?.setAttribute('aria-label', rotulo);
 
+  // A biblioteca não tira a lista ao tocar de novo no botão de lista (ele fica aceso e nada acontece).
+  // Aqui, com o botão aceso, a lista onde está o cursor volta a ser texto normal (e o Ctrl+Z desfaz).
+  const tirarLista = () => {
+    const v = ed.wwEditor?.view;
+    if (!v) return false;
+    const { state } = v;
+    const { $from } = state.selection;
+    for (let d = $from.depth; d > 0; d -= 1) {
+      const no = $from.node(d);
+      if (no.type.name !== 'bulletList' && no.type.name !== 'orderedList') continue;
+      const conteudo = [];
+      no.forEach((item) => item.forEach((filho) => conteudo.push(filho)));
+      v.dispatch(state.tr.replaceWith($from.before(d), $from.after(d), conteudo).scrollIntoView());
+      v.focus();
+      return true;
+    }
+    return false;
+  };
+  caixa.querySelector('.toastui-editor-toolbar')?.addEventListener('click', (e) => {
+    const botao = e.target.closest('.bullet-list, .ordered-list');
+    if (!botao || !botao.classList.contains('active')) return;
+    if (tirarLista()) { e.stopPropagation(); e.preventDefault(); }
+  }, true);
+
   const marcar = () => { mexeu = true; };
   GESTOS.forEach((g) => el.addEventListener(g, marcar, true));
   // A biblioteca não fecha os balões (link, imagem, título) com Esc; aqui Esc fecha só o balão.

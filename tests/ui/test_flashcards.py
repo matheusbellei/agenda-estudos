@@ -52,7 +52,8 @@ class TestBaralhos(FlashBase):
         bid = self.db()['baralhos'][0]['id']
         p.wait_for_selector('#baralho-tela')
         p.click('#flash-adicionar'); p.wait_for_selector('#flash-janela')
-        self.assertEqual(p.locator('#flash-tipo:visible').count(), 0)
+        # Cartão novo: só "Digitar a resposta" (marcado) e "Escolher alternativa".
+        self.assertEqual(p.eval_on_selector_all('#flash-tipo [data-tipo]', 'bs => bs.map(b => [b.dataset.tipo, b.getAttribute("aria-checked")])'), [['digitar', 'true'], ['alternativas', 'false']])
         p.fill('#flash-frente', 'cachorro'); p.fill('#flash-resposta', 'Perro')
         p.click('#flash-salvar'); p.wait_for_selector('#flash-janela', state='detached')
         fs = self.db()['flashcards']
@@ -73,9 +74,9 @@ class TestBaralhos(FlashBase):
         self.entrar(baralhos=[BAR], flashcards=[F('l', 'Yo {{tuve}} un perro', '', 'lacuna')]); self.abrir_baralho(); p = self.page
         p.click('.flash-item[data-flash="l"] .flash-editar'); p.wait_for_selector('#flash-janela')
         self.assertNotIn('Formatação', p.inner_text('#flash-janela'))
-        p.select_option('#flash-tipo', 'digitar')
+        p.click('#flash-tipo [data-tipo=\"digitar\"]')
         self.assertFalse(p.is_visible('#flash-previa'))
-        p.select_option('#flash-tipo', 'lacuna'); p.fill('#flash-frente', 'Yo {{tuve}} un perro')
+        p.click('#flash-tipo [data-tipo=\"lacuna\"]'); p.fill('#flash-frente', 'Yo {{tuve}} un perro')
         self.assertTrue(p.is_visible('#flash-previa'))
         self.assertNotIn('tuve', p.inner_text('#flash-previa').split('\n')[0])
 
@@ -124,7 +125,7 @@ class TestBaralhos(FlashBase):
                                  {'id': 'l2', 'flashcard_id': 'i', 'lado': 'verso', 'intervalo': 3, 'vence': '2026-11-20', 'introduzido_em': '2026-11-10'}])
         self.abrir_baralho(); p = self.page
         p.click('.flash-item[data-flash="i"] .flash-editar'); p.wait_for_selector('#flash-janela')
-        p.select_option('#flash-tipo', 'digitar'); p.fill('#flash-resposta', 'cachorro'); p.click('#flash-salvar')
+        p.click('#flash-tipo [data-tipo=\"digitar\"]'); p.fill('#flash-resposta', 'cachorro'); p.click('#flash-salvar')
         p.wait_for_function("window.__memdb.flash_lados.length === 1")
         self.assertEqual(self.db()['flash_lados'][0]['lado'], 'frente')
         self.assertEqual(self.db()['flashcards'][0]['tipo'], 'digitar')
@@ -274,6 +275,90 @@ class TestSessaoRobusta(FlashBase):
         p.click('#flash-dos-cards .flash-card-item[data-card="K"] .flash-card-abrir')
         p.wait_for_selector('#folha-card', state='visible')
         self.assertEqual(p.input_value('#card-titulo'), 'Curso de Python')
+
+class TestAlternativas(FlashBase):
+    PERG = 'Em que lado do Jardim do Éden ficavam os querubins?'
+
+    def novo(self):
+        self.entrar(baralhos=[BAR]); self.abrir_baralho(); p = self.page
+        p.click('#flash-adicionar'); p.wait_for_selector('#flash-janela')
+        p.click('#flash-tipo [data-tipo="alternativas"]')
+        return p
+
+    def test_criar_com_alternativas_grava_a_certa_no_verso_e_as_erradas_na_lista(self):
+        p = self.novo()
+        self.assertTrue(p.is_hidden('#flash-resposta'))
+        self.assertEqual(p.locator('#flash-alternativas .alt-linha').count(), 4)
+        p.fill('#flash-frente', self.PERG)
+        campos = p.locator('#flash-alternativas .alt-texto')
+        for i, t in enumerate(['Oeste', 'Leste', 'Norte', '']): campos.nth(i).fill(t)
+        p.locator('#flash-alternativas .alt-certa').nth(1).click()   # a certa é Leste
+        self.assertEqual(p.locator('#flash-alternativas .alt-certa[aria-checked="true"]').count(), 1)
+        p.click('#flash-salvar'); p.wait_for_selector('#flash-janela', state='detached')
+        f = self.db()['flashcards'][0]
+        self.assertEqual((f['tipo'], f['verso'], f['alternativas']), ('alternativas', 'Leste', ['Oeste', 'Norte']))
+        self.assertIn('Escolher alternativa', p.inner_text('#baralho-tela .flash-item'))
+
+    def test_valida_certa_errada_e_repetida(self):
+        p = self.novo(); p.fill('#flash-frente', self.PERG)
+        p.click('#flash-salvar'); self.assertEqual(p.inner_text('#flash-erro'), 'Escreva a alternativa certa.')
+        p.locator('#flash-alternativas .alt-texto').nth(0).fill('Leste')
+        p.click('#flash-salvar'); self.assertEqual(p.inner_text('#flash-erro'), 'Escreva pelo menos uma alternativa errada.')
+        p.locator('#flash-alternativas .alt-texto').nth(1).fill('leste')
+        p.click('#flash-salvar'); self.assertEqual(p.inner_text('#flash-erro'), 'Há alternativas repetidas.')
+        self.assertEqual(self.db()['flashcards'], [])
+
+    def test_adicionar_ate_6_e_tirar_ate_2(self):
+        p = self.novo()
+        p.click('#flash-alt-mais'); p.click('#flash-alt-mais')
+        self.assertEqual(p.locator('#flash-alternativas .alt-linha').count(), 6)
+        self.assertTrue(p.is_hidden('#flash-alt-mais'))
+        # Tirar a certa passa a marca para a primeira que sobrou.
+        for _ in range(4): p.locator('#flash-alternativas .alt-tirar').nth(0).click()
+        self.assertEqual(p.locator('#flash-alternativas .alt-linha').count(), 2)
+        self.assertTrue(p.locator('#flash-alternativas .alt-tirar').nth(0).is_disabled())
+        self.assertEqual(p.locator('#flash-alternativas .alt-certa[aria-checked="true"]').count(), 1)
+
+    def test_editar_abre_com_as_alternativas_e_a_certa_marcada(self):
+        self.entrar(baralhos=[BAR], flashcards=[F('a', self.PERG, 'Leste', 'alternativas', alternativas=['Oeste', 'Sul'])])
+        self.abrir_baralho(); p = self.page
+        p.click('.flash-item[data-flash="a"] .flash-editar'); p.wait_for_selector('#flash-janela')
+        self.assertEqual(p.get_attribute('#flash-tipo [data-tipo="alternativas"]', 'aria-checked'), 'true')
+        textos = p.eval_on_selector_all('#flash-alternativas .alt-texto', 'es => es.map(e => e.value)')
+        self.assertEqual(textos, ['Leste', 'Oeste', 'Sul'])
+        self.assertEqual(p.get_attribute('#flash-alternativas .alt-certa >> nth=0', 'aria-checked'), 'true')
+
+    def estudar_alt(self):
+        self.entrar(baralhos=[BAR], flashcards=[F('a', self.PERG, 'Leste', 'alternativas', alternativas=['Oeste', 'Norte', 'Sul'])])
+        self.estudar_baralho(); p = self.page
+        p.wait_for_selector('#sessao-alternativas .sessao-alt')
+        return p
+
+    def test_estudar_errando_mostra_a_certa_e_volta_para_a_fila(self):
+        p = self.estudar_alt()
+        self.assertEqual(p.locator('#sessao-alternativas .sessao-alt').count(), 4)
+        self.assertTrue(p.is_hidden('#sessao-mostrar')); self.assertTrue(p.is_hidden('#sessao-digitado'))
+        letras = p.eval_on_selector_all('.sessao-alt-letra', 'es => es.map(e => e.textContent)')
+        self.assertEqual(letras, ['A', 'B', 'C', 'D'])
+        p.click('#sessao-alternativas .sessao-alt[data-certa="false"] >> nth=0')
+        self.assertEqual(p.locator('.sessao-alt.certa').count(), 1)
+        self.assertEqual(p.locator('.sessao-alt.errada').count(), 1)
+        self.assertEqual(p.locator('.sessao-alt.apagada').count(), 2)
+        self.assertIn('Leste', p.inner_text('.sessao-alt.certa'))
+        self.assertIn('Errou', p.inner_text('#sessao-resultado')); self.assertIn('Certa: Leste', p.inner_text('#sessao-resultado'))
+        p.click('#sessao-continuar')
+        p.wait_for_function("window.__memdb.flash_lados.length === 1 && window.__memdb.flash_lados[0].intervalo === 0")
+        p.wait_for_selector('#sessao-alternativas .sessao-alt:not(:disabled)')  # o cartão errado volta
+        self.assertEqual(p.inner_text('#sessao-restantes'), '1 restante')
+
+    def test_estudar_acertando_grava_o_acerto(self):
+        p = self.estudar_alt()
+        p.click('#sessao-alternativas .sessao-alt[data-certa="true"]')
+        self.assertEqual(p.locator('.sessao-alt.errada').count(), 0)
+        self.assertEqual(p.inner_text('#sessao-resultado').strip(), 'Acertou')
+        p.click('#sessao-continuar')
+        p.wait_for_function("window.__memdb.flash_lados.length === 1 && window.__memdb.flash_lados[0].intervalo === 1")
+        p.wait_for_selector('#sessao-fim', state='visible')
 
 def BG(id, nome, pai=None, grupo=False):
     return {'id': id, 'nome': nome, 'fator': 2.5, 'novos_dia': 20, 'revisoes_dia': 200, 'e_grupo': grupo, 'pai_id': pai}

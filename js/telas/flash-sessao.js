@@ -4,7 +4,7 @@ import { registrarTela, irPara } from './casca.js';
 import { criar } from './bloco.js';
 import { hojeDoApp } from './hoje-do-app.js';
 import { marcacaoParaHtml } from '../regras/marcacao.js';
-import { filaDaSessao, filaDoGrupo, limitesDe, responder, pergunta, resposta, confereDigitado } from '../regras/flash.js';
+import { filaDaSessao, filaDoGrupo, limitesDe, responder, pergunta, resposta, confereDigitado, opcoesDeAlternativas } from '../regras/flash.js';
 
 let iniciar = null;
 
@@ -40,6 +40,7 @@ export function iniciarSessao({ estado }) {
   const conferir = criar('button', { type: 'button', class: 'btn btn-principal', id: 'sessao-conferir', texto: 'Conferir' });
   const caixaDigitar = criar('div', { class: 'sessao-digitar' }, digitado, conferir);
   const resultado = criar('div', { id: 'sessao-resultado', class: 'sessao-resultado', hidden: '' });
+  const caixaAlts = criar('div', { id: 'sessao-alternativas', class: 'sessao-alts', role: 'group', 'aria-label': 'Alternativas', hidden: '' });
   const continuar = criar('button', { type: 'button', class: 'btn btn-principal', id: 'sessao-continuar', texto: 'Continuar', hidden: '' });
   const mostrar = criar('button', { type: 'button', class: 'btn btn-principal sessao-grande', id: 'sessao-mostrar', texto: 'Mostrar resposta' });
   const errei = criar('button', { type: 'button', class: 'btn sessao-grande sessao-errei', id: 'sessao-errei', texto: 'Errei' });
@@ -50,7 +51,7 @@ export function iniciarSessao({ estado }) {
   const fimVoltar = criar('button', { type: 'button', class: 'btn btn-principal', texto: 'Voltar' });
   const fim = criar('div', { id: 'sessao-fim', class: 'cartao sessao-fim', hidden: '' }, criar('h3', { texto: 'Sessão concluída' }), resumo, fimVoltar);
   const sair = criar('button', { type: 'button', class: 'btn', id: 'sessao-sair', texto: 'Sair' });
-  const cartao = criar('div', { class: 'cartao sessao-cartao' }, perguntaEl, respostaEl, caixaDigitar, resultado, continuar, mostrar, botoes, erro);
+  const cartao = criar('div', { class: 'cartao sessao-cartao' }, perguntaEl, respostaEl, caixaAlts, caixaDigitar, resultado, continuar, mostrar, botoes, erro);
   secao.replaceChildren(criar('div', { class: 'sessao-topo' }, titulo, restantes, sair), cartao, fim);
 
   let fila = []; let pos = 0; let voltarPara = 'flashcards';
@@ -71,12 +72,41 @@ export function iniciarSessao({ estado }) {
       return;
     }
     const ehDigitar = item.flashcard.tipo === 'digitar';
+    const ehAlt = item.flashcard.tipo === 'alternativas';
     html(perguntaEl, pergunta(item.flashcard, item.lado));
     respostaEl.hidden = true; respostaEl.replaceChildren();
     caixaDigitar.hidden = !ehDigitar; digitado.value = ''; digitado.disabled = false;
     resultado.hidden = true; continuar.hidden = true; digitarResultado = null;
-    mostrar.hidden = ehDigitar; botoes.hidden = true; erro.textContent = '';
+    mostrar.hidden = ehDigitar || ehAlt; botoes.hidden = true; erro.textContent = '';
+    caixaAlts.hidden = !ehAlt; caixaAlts.replaceChildren();
+    if (ehAlt) desenharAlternativas(item.flashcard);
     if (ehDigitar) digitado.focus();
+  }
+
+  // "Escolher alternativa": tocar numa alternativa já responde. Depois: a certa fica verde, a escolhida errada fica rosa.
+  function desenharAlternativas(flashcard) {
+    const opcoes = opcoesDeAlternativas(flashcard);
+    const botoesAlt = opcoes.map((o, i) => {
+      const b = criar('button', { type: 'button', class: 'sessao-alt', 'data-certa': String(o.certa) },
+        criar('b', { class: 'sessao-alt-letra', texto: String.fromCharCode(65 + i) }), criar('span', { texto: o.texto }), criar('i', { class: 'sessao-alt-marca', 'aria-hidden': 'true' }));
+      b.addEventListener('click', () => {
+        if (digitarResultado) return;
+        digitarResultado = { acertou: o.certa };
+        botoesAlt.forEach((x, j) => {
+          x.disabled = true;
+          const certa = opcoes[j].certa; const escolhida = x === b;
+          x.classList.add(certa ? 'certa' : escolhida ? 'errada' : 'apagada');
+          x.querySelector('.sessao-alt-marca').textContent = certa ? '✓' : escolhida ? '✕' : '';
+        });
+        const certaTexto = opcoes.find((x) => x.certa).texto;
+        resultado.replaceChildren(
+          criar('b', { class: o.certa ? 'sessao-certo' : 'sessao-errado', texto: o.certa ? 'Acertou' : 'Errou' }),
+          ...(o.certa ? [] : [criar('div', {}, criar('span', { class: 'suave', texto: 'Certa: ' }), criar('span', { texto: certaTexto }))]));
+        resultado.hidden = false; continuar.hidden = false; continuar.focus();
+      });
+      return b;
+    });
+    caixaAlts.replaceChildren(...botoesAlt);
   }
 
   function revelar() {

@@ -110,7 +110,7 @@ export function confereDigitado(digitado, flashcard) {
   return { acertou: d === certa, certa, digitado: d, trechos: d === certa ? [{ texto: d, igual: true }] : trechos };
 }
 
-export function validarFlashcard({ tipo, frente, verso }) {
+export function validarFlashcard({ tipo, frente, verso, alternativas = [] }) {
   const f = String(frente || ''); const v = String(verso || '');
   if (!f.trim()) return 'Escreva a frente.';
   if (f.length > 2000 || v.length > 2000) return 'Use até 2000 letras em cada lado.';
@@ -121,6 +121,7 @@ export function validarFlashcard({ tipo, frente, verso }) {
     if (fechadas.length !== abertas || fechadas.some((m) => !m[1].trim())) return 'Há uma lacuna sem fechar ou vazia.';
     return null;
   }
+  if (tipo === 'alternativas') return validarAlternativas(v, alternativas);
   if (!v.trim()) return tipo === 'digitar' ? 'Escreva a resposta exata.' : 'Escreva o verso.';
   if (tipo === 'digitar' && /\n/.test(v.trim())) return 'A resposta exata precisa ser de uma linha só.';
   return null;
@@ -182,4 +183,29 @@ export function cardsComFlash({ cards = [], flashcards = [] }) {
   const comFlash = new Set(flashcards.filter((f) => f.card_id).map((f) => f.card_id));
   return cards.filter((c) => !c.archived && comFlash.has(c.id))
     .sort((a, b) => String(a.title).localeCompare(String(b.title), 'pt-BR', { sensitivity: 'base' }));
+}
+
+// "Escolher alternativa": a certa fica no verso; as erradas, em `alternativas`. De 2 a 6 no total, sem repetir.
+const MAX_ALTERNATIVAS = 6;
+const chaveAlt = (t) => String(t).trim().toLocaleLowerCase('pt-BR');
+const erradasDe = (alternativas) => (alternativas || []).map((t) => String(t).trim()).filter(Boolean);
+function validarAlternativas(certa, alternativas) {
+  if (!certa.trim()) return 'Escreva a alternativa certa.';
+  const erradas = erradasDe(alternativas);
+  if (!erradas.length) return 'Escreva pelo menos uma alternativa errada.';
+  const todas = [certa.trim(), ...erradas];
+  if (todas.length > MAX_ALTERNATIVAS) return `Use até ${MAX_ALTERNATIVAS} alternativas.`;
+  if (todas.some((t) => t.length > 300)) return 'Use até 300 letras em cada alternativa.';
+  if (new Set(todas.map(chaveAlt)).size !== todas.length) return 'Há alternativas repetidas.';
+  return null;
+}
+
+// Alternativas na ordem do estudo: sorteada a cada vez (Fisher–Yates), com a certa marcada.
+export function opcoesDeAlternativas(flashcard, aleatorio = Math.random) {
+  const opcoes = [{ texto: String(flashcard.verso).trim(), certa: true }, ...erradasDe(flashcard.alternativas).map((texto) => ({ texto, certa: false }))];
+  for (let i = opcoes.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(aleatorio() * (i + 1));
+    [opcoes[i], opcoes[j]] = [opcoes[j], opcoes[i]];
+  }
+  return opcoes;
 }

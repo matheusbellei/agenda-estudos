@@ -952,3 +952,35 @@ body:has(#tela-quadro:not([hidden])) .quadro-principal .quadro-colunas { margin-
   background: none; border: 0; padding: 4px 0; font: inherit; color: inherit; cursor: pointer; }
 .flash-card-abrir b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .flash-card-abrir:hover b { text-decoration: underline; text-decoration-color: var(--caramelo); text-underline-offset: 3px; }
+
+/* Flashcard "Escolher alternativa": botões de modo no formulário, linhas de alternativa e as opções do estudo.
+   Certa = verde, escolhida errada = rosa, outras apagadas; contornos em tracejado fino. */
+.flash-modo { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; }
+.flash-modo .btn { justify-content: center; }
+.flash-modo .btn[aria-checked="true"] { background: var(--latte); border-color: var(--caramelo); color: var(--espresso); font-weight: 600; }
+.alt-lista { display: grid; gap: 8px; }
+.alt-linha { display: grid; grid-template-columns: 34px minmax(0, 1fr) 32px; align-items: center; gap: 8px; }
+.alt-certa { width: 34px; height: 34px; border-radius: 50%; border: 1px dashed var(--borda-campo); background: transparent; color: var(--cumprido); display: grid; place-items: center; font-size: 16px; cursor: pointer; padding: 0; }
+.alt-certa[aria-checked="true"] { background: var(--verde-claro); border-color: var(--cumprido); }
+.alt-certa:focus-visible { outline: 2px solid var(--caramelo); outline-offset: 2px; }
+.alt-linha .alt-texto { min-height: 40px; width: 100%; }
+.alt-linha.certa .alt-texto { border-color: var(--cumprido); }
+.alt-tirar { width: 32px; height: 32px; border: 0; border-radius: 50%; background: none; color: var(--texto-suave); font-size: 18px; cursor: pointer; padding: 0; }
+.alt-tirar:hover:not(:disabled) { background: var(--latte); color: var(--espresso); }
+.alt-tirar:disabled { opacity: .3; cursor: default; }
+.alt-mais { justify-self: start; margin-top: 8px; }
+.alt-mais[hidden] { display: none; }
+.alt-dica { font-size: 13px; margin: 6px 0 0; }
+.sessao-alts { display: grid; gap: 8px; }
+.sessao-alts[hidden] { display: none; }
+.sessao-alt { display: grid; grid-template-columns: 30px minmax(0, 1fr) 22px; align-items: center; gap: 10px; text-align: left; padding: 12px 14px; border-radius: 12px;
+  border: 1px solid var(--borda-campo); background: var(--creme); color: var(--espresso); font: inherit; font-size: 16px; cursor: pointer; overflow-wrap: anywhere; }
+.sessao-alt:hover:not(:disabled) { border-color: var(--caramelo); }
+.sessao-alt:disabled { cursor: default; }
+.sessao-alt-letra { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--latte); font-size: 14px; }
+.sessao-alt-marca { font-style: normal; font-weight: 700; }
+.sessao-alt.certa { background: var(--verde-claro); color: var(--cumprido-texto); border: 1px dashed var(--cumprido); }
+.sessao-alt.certa .sessao-alt-letra { background: var(--cumprido); color: var(--espuma); }
+.sessao-alt.errada { background: var(--rosa-claro); color: var(--nao-feito-texto); border: 1px dashed var(--nao-feito); }
+.sessao-alt.errada .sessao-alt-letra { background: var(--nao-feito); color: var(--espuma); }
+.sessao-alt.apagada { opacity: .45; }

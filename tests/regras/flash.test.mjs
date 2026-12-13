@@ -172,3 +172,39 @@ test('cardsComFlash: só cards com flashcard, sem arquivados, em ordem alfabéti
     .concat([{ id: 'fb', card_id: null, baralho_id: 'b1' }]);
   assert.deepEqual(cardsComFlash({ cards, flashcards }).map((c) => c.id), ['a', 'e', 'g', 'z']);
 });
+
+// ---- Escolher alternativa ----
+import { opcoesDeAlternativas } from '../../js/regras/flash.js';
+
+const ALT = { tipo: 'alternativas', frente: 'Em que lado do Éden ficavam os querubins?', verso: 'Leste', alternativas: ['Oeste', 'Norte', 'Sul'] };
+
+test('validarFlashcard (alternativas): precisa da certa e de pelo menos uma errada', () => {
+  assert.equal(validarFlashcard(ALT), null);
+  assert.equal(validarFlashcard({ ...ALT, verso: '  ' }), 'Escreva a alternativa certa.');
+  assert.equal(validarFlashcard({ ...ALT, alternativas: [] }), 'Escreva pelo menos uma alternativa errada.');
+  assert.equal(validarFlashcard({ ...ALT, alternativas: ['  '] }), 'Escreva pelo menos uma alternativa errada.');
+});
+
+test('validarFlashcard (alternativas): até 6 no total e sem repetir (maiúscula e espaço não contam)', () => {
+  assert.equal(validarFlashcard({ ...ALT, alternativas: ['a', 'b', 'c', 'd', 'e'] }), null);
+  assert.equal(validarFlashcard({ ...ALT, alternativas: ['a', 'b', 'c', 'd', 'e', 'f'] }), 'Use até 6 alternativas.');
+  assert.equal(validarFlashcard({ ...ALT, alternativas: ['Oeste', ' leste '] }), 'Há alternativas repetidas.');
+  assert.equal(validarFlashcard({ ...ALT, alternativas: ['Oeste', 'oeste'] }), 'Há alternativas repetidas.');
+  assert.equal(validarFlashcard({ ...ALT, alternativas: ['x'.repeat(301)] }), 'Use até 300 letras em cada alternativa.');
+});
+
+test('opcoesDeAlternativas: todas aparecem, só uma é a certa, e a ordem muda com o sorteio', () => {
+  const a = opcoesDeAlternativas(ALT, () => 0);
+  const b = opcoesDeAlternativas(ALT, () => 0.99);
+  for (const o of [a, b]) {
+    assert.deepEqual(o.map((x) => x.texto).sort(), ['Leste', 'Norte', 'Oeste', 'Sul']);
+    assert.deepEqual(o.filter((x) => x.certa).map((x) => x.texto), ['Leste']);
+  }
+  assert.notDeepEqual(a.map((x) => x.texto), b.map((x) => x.texto));
+});
+
+test('opcoesDeAlternativas: ignora alternativas vazias; resposta é a certa', () => {
+  const o = opcoesDeAlternativas({ ...ALT, alternativas: ['Oeste', ' ', ''] }, Math.random);
+  assert.equal(o.length, 2);
+  assert.deepEqual(resposta(ALT, 'frente'), { texto: 'Leste' });
+});
