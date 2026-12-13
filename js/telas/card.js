@@ -469,7 +469,8 @@ export function iniciarCard({ estado: real, store }) {
     // Só aparece quando o card já tem flashcard.
     nodos.flashEstudar.hidden = !fs.length;
     nodos.flashResumo.textContent = fs.length ? `${fs.length} ${fs.length === 1 ? 'flashcard' : 'flashcards'}` : 'Crie perguntas e respostas sobre este card para estudar com repetição espaçada.';
-    nodos.flashLista.replaceChildren(...fs.map((f) => itemDeFlash(estado, f)));
+    // Flashcards não fazem parte da cópia de trabalho do card: editar e excluir vão direto ao estado de verdade.
+    nodos.flashLista.replaceChildren(...fs.map((f) => itemDeFlash(real, f)));
   }
 
   function atualizar() {

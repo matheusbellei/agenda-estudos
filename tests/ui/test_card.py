@@ -139,6 +139,28 @@ class TestCard(QuadroBase):
         p.click('#card-itens .item >> nth=0 >> .item-feito')
         p.wait_for_selector('#card-itens .item >> nth=0 >> .item-rodape', state='hidden')
 
+    def flash_do_card(self):
+        self.preparar_card(); p = self.page
+        self.seed('flashcards', [{'id': 'f1', 'card_id': self.cid, 'baralho_id': None, 'tipo': 'digitar', 'frente': 'Em que lado?', 'verso': 'Leste', 'criado_em': '2026-11-01T00:00:00Z'}])
+        p.reload(); p.wait_for_selector('#app', state='visible'); self.ir('quadro'); self.abrir()
+        return p
+
+    def test_editar_flashcard_dentro_do_card_salva(self):
+        p = self.flash_do_card()
+        p.click('.flash-item[data-flash="f1"] .flash-editar'); p.wait_for_selector('#flash-janela')
+        p.click('#flash-tipo [data-tipo="alternativas"]')
+        c = p.locator('#flash-alternativas .alt-texto'); c.nth(0).fill('Leste'); c.nth(1).fill('Oeste')
+        p.click('#flash-salvar'); p.wait_for_selector('#flash-janela', state='detached')
+        f = self.db()['flashcards'][0]
+        self.assertEqual((f['tipo'], f['verso'], f['alternativas']), ('alternativas', 'Leste', ['Oeste']))
+        self.assertIn('Escolher alternativa', p.inner_text('.flash-item[data-flash="f1"]'))
+
+    def test_excluir_flashcard_dentro_do_card(self):
+        p = self.flash_do_card()
+        p.click('.flash-item[data-flash="f1"] .flash-excluir')
+        p.wait_for_function("window.__memdb.flashcards.length === 0")
+        p.wait_for_selector('.flash-item[data-flash="f1"]', state='detached')
+
     def test_item_com_anotacao_tem_a_seta_marcada(self):
         self.preparar_card()
         self.seed('items', [{'card_id': self.cid, 'title': 'Com nota', 'position': 1, 'notes': 'algo'},
