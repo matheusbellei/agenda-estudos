@@ -121,7 +121,7 @@ create table public.blocks (
   item_id       uuid references public.items(id) on delete set null,
   commitment_id uuid references public.commitments(id) on delete cascade,
   fixed_date    date,
-  status        text not null default 'planned' check (status in ('planned','done','missed')),
+  status        text not null default 'planned' check (status in ('planned','done','missed','compensated')),
   instead_note  text not null default '',
   cancelled     boolean not null default false,
   unique (commitment_id, date),

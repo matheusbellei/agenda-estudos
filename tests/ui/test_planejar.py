@@ -70,21 +70,48 @@ class TestEstado(PlanejarBase):
         p.wait_for_selector(f'.dia[data-data="{TER}"] .bloco[data-status="planned"]')
         self.assertEqual(self.db()['blocks'][0]['status'], 'planned')
 
-    def test_nao_feito_com_motivo_e_o_que_fiz_no_lugar(self):
+    def test_nao_feito_tem_um_campo_so_o_que_aconteceu(self):
         self.semear(blocos=[self.estudo()])
         p = self.page
         self.abrir_bloco_de_terca()
         self.assertEqual(p.locator('#bloco-no-lugar:visible').count(), 0)
         p.click('#bloco-nao-feito')
-        self.assertIn('Por que não fez?', p.inner_text('#bloco-no-lugar-caixa'))
-        p.fill('#bloco-motivo', 'Machuquei a perna')
-        p.fill('#bloco-no-lugar', 'Revisei outra matéria <b>x</b>')
+        self.assertEqual(p.locator('#bloco-no-lugar-caixa textarea').count(), 1)
+        self.assertIn('O que aconteceu?', p.inner_text('#bloco-no-lugar-caixa'))
+        self.assertEqual(p.locator('#bloco-motivo').count(), 0)
+        p.fill('#bloco-no-lugar', 'Machuquei a perna, revisei outra matéria <b>x</b>')
         self.salvar_folha()
         p.wait_for_selector(f'.dia[data-data="{TER}"] .bloco.bloco-nao-feito')
         b = self.db()['blocks'][0]
-        self.assertEqual((b['status'], b['motivo'], b['instead_note']), ('missed', 'Machuquei a perna', 'Revisei outra matéria <b>x</b>'))
+        self.assertEqual((b['status'], b['motivo'], b['instead_note']), ('missed', '', 'Machuquei a perna, revisei outra matéria <b>x</b>'))
         self.assertFalse(self.item()['done'])
         self.assertEqual(self.page.locator(f'.dia[data-data="{TER}"] .bloco .bloco-nota').count(), 1)
+
+    def test_bloco_antigo_com_dois_textos_abre_juntado_num_campo_so(self):
+        self.semear(blocos=[dict(self.estudo(), status='missed', motivo='Cansado', instead_note='Li um capítulo')])
+        p = self.page
+        self.abrir_bloco_de_terca()
+        self.assertEqual(p.input_value('#bloco-no-lugar'), 'Cansado\nLi um capítulo')
+        self.assertIn('Cansado', p.get_attribute(f'.dia[data-data="{TER}"] .bloco .bloco-nota', 'title'))
+
+    def test_compensado_marca_amarelo_sem_texto_e_tocar_de_novo_desfaz(self):
+        self.semear(blocos=[self.estudo()])
+        p = self.page
+        self.abrir_bloco_de_terca()
+        p.click('#bloco-compensado')
+        self.assertTrue(p.is_hidden('#bloco-no-lugar-caixa'))
+        self.salvar_folha()
+        el = p.wait_for_selector(f'.dia[data-data="{TER}"] .bloco.bloco-compensado')
+        self.assertEqual(self.db()['blocks'][0]['status'], 'compensated')
+        self.assertEqual(el.query_selector('.bloco-marca').inner_text(), '↻')
+        fundo, borda = el.evaluate("e => { const c = getComputedStyle(e); return [c.backgroundColor, c.borderTopStyle]; }")
+        r, g, b = [int(x) for x in fundo[fundo.index('(') + 1:fundo.index(')')].split(',')[:3]]
+        self.assertTrue(r > b + 20 and g > b + 20, f'amarelo: {fundo}')
+        self.assertEqual(borda, 'dashed')
+        self.abrir_bloco_de_terca()
+        self.assertEqual(p.get_attribute('#bloco-compensado', 'aria-pressed'), 'true')
+        p.click('#bloco-compensado'); self.salvar_folha()
+        p.wait_for_function("window.__memdb.blocks[0].status === 'planned'")
 
     def test_cumprir_card_avulso_nao_pergunta_nem_conclui_o_card(self):
         self.semear(blocos=[dict(kind='study', title='A', card_id='cA', date=TER, start_min=1080, end_min=1140)])
@@ -108,13 +135,13 @@ class TestEstado(PlanejarBase):
         for dia in (SEG, SEX):
             self.assertEqual(p.locator(f'.dia[data-data="{dia}"] .bloco:not([data-status="planned"])').count(), 0)
 
-    def test_ocorrencia_de_fixa_nao_feita_grava_o_porque_na_linha_nova(self):
+    def test_ocorrencia_de_fixa_nao_feita_grava_o_que_aconteceu_na_linha_nova(self):
         self.semear(commitments=[dict(title='Trabalho', days=[1, 3, 5], start_min=540, end_min=720, valid_from=SEG)])
         p = self.page
         p.click(f'.dia[data-data="{QUA}"] .bloco .bloco-cabeca'); self.folha_aberta()
-        p.click('#bloco-nao-feito'); p.fill('#bloco-motivo', 'Feriado')
+        p.click('#bloco-nao-feito'); p.fill('#bloco-no-lugar', 'Feriado')
         self.salvar_folha()
-        p.wait_for_function("window.__memdb.blocks.length === 1 && window.__memdb.blocks[0].motivo === 'Feriado'")
+        p.wait_for_function("window.__memdb.blocks.length === 1 && window.__memdb.blocks[0].instead_note === 'Feriado'")
         self.assertEqual(self.db()['blocks'][0]['status'], 'missed')
 
     def test_falha_na_gravacao_mantem_a_folha_com_o_erro(self):

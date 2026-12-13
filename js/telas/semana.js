@@ -74,7 +74,7 @@ export function iniciarSemana({ estado }) {
     const estadoDe = (bloco) => bloco.status || 'planned';
     const todos = doDia();
     // Dia uniforme (todos cumpridos, ou todos não cumpridos): a opção já abre preenchida e tocar de novo desfaz (tudo volta a planejado).
-    const uniforme = ['done', 'missed'].find((alvo) => todos.length > 0 && todos.every((x) => estadoDe(x) === alvo)) || null;
+    const uniforme = ['done', 'missed', 'compensated'].find((alvo) => todos.length > 0 && todos.every((x) => estadoDe(x) === alvo)) || null;
     let escolha = uniforme; // 'done' | 'missed' | 'planned' | null (nada escolhido)
     const erro = criar('div', { class: 'erro', id: 'marcar-dia-erro', role: 'alert' });
     let ocupado = false;
@@ -85,17 +85,17 @@ export function iniciarSemana({ estado }) {
     };
     const btnCumprido = opcao('marcar-dia-cumprido', 'done', 'Cumprido');
     const btnNao = opcao('marcar-dia-nao-cumprido', 'missed', 'Não cumprido');
-    // Não cumprido: o porquê e o que fez no lugar (opcionais), iguais ao bloco; o texto vale para todos os blocos do dia.
-    const motivo = criar('textarea', { id: 'marcar-dia-motivo', rows: '2', placeholder: 'Opcional' });
-    const noLugar = criar('textarea', { id: 'marcar-dia-no-lugar', rows: '3', placeholder: 'Opcional' });
+    const btnCompensado = opcao('marcar-dia-compensado', 'compensated', 'Compensado');
+    // Não cumprido: "O que aconteceu?" (opcional), igual ao bloco; o texto vale para todos os blocos do dia.
+    const noLugar = criar('textarea', { id: 'marcar-dia-no-lugar', rows: '3', placeholder: 'Opcional. Ex.: cansado, li um capítulo no lugar' });
     const caixaMotivos = criar('div', { class: 'bloco-no-lugar-caixa', id: 'marcar-dia-motivos' },
-      criar('label', { class: 'campo' }, criar('span', { texto: 'Por que não fez?' }), motivo),
-      criar('label', { class: 'campo' }, criar('span', { texto: 'O que fez no lugar?' }), noLugar));
+      criar('label', { class: 'campo' }, criar('span', { texto: 'O que aconteceu?' }), noLugar));
     const salvar = criar('button', { type: 'button', class: 'btn btn-principal', id: 'marcar-dia-salvar' });
     const cancelar = criar('button', { type: 'button', class: 'btn', id: 'marcar-dia-cancelar', texto: 'Cancelar' });
     function atualizar() {
       btnCumprido.setAttribute('aria-pressed', String(escolha === 'done'));
       btnNao.setAttribute('aria-pressed', String(escolha === 'missed'));
+      btnCompensado.setAttribute('aria-pressed', String(escolha === 'compensated'));
       caixaMotivos.hidden = escolha !== 'missed';
       const n = escolha ? blocosParaMarcar(doDia(), escolha).length : 0;
       salvar.textContent = escolha === 'planned' ? `Desfazer marcações (${n})` : `Salvar (${n})`;
@@ -115,11 +115,11 @@ export function iniciarSemana({ estado }) {
         ocupado = false;
       }
     }
-    salvar.addEventListener('click', () => escolha && aplicar(escolha, escolha === 'missed' ? { instead_note: noLugar.value, motivo: motivo.value } : {}));
+    salvar.addEventListener('click', () => escolha && aplicar(escolha, escolha === 'missed' ? { instead_note: noLugar.value } : {}));
     if (zerar) zerar.addEventListener('click', () => aplicar('planned'));
     const { fechar } = abrirJanela('marcar-dia-janela', `Marcar ${rotuloDia(iso)}`,
       criar('p', { class: 'suave', texto: 'Vale para todos os blocos do dia, mesmo os que já foram marcados de outro jeito. O número entre parênteses é quantos blocos mudam.' }),
-      criar('div', { class: 'bloco-estado marcar-dia-opcoes', role: 'group', 'aria-label': 'Estado do dia' }, btnCumprido, btnNao),
+      criar('div', { class: 'bloco-estado marcar-dia-opcoes', role: 'group', 'aria-label': 'Estado do dia' }, btnCumprido, btnNao, btnCompensado),
       caixaMotivos, zerar, erro, criar('div', { class: 'linha-botoes' }, cancelar, salvar));
     cancelar.addEventListener('click', fechar);
     atualizar();

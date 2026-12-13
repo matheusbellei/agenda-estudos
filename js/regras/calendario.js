@@ -248,3 +248,10 @@ export function resumoDoDia(blocos, { passado = false } = {}) {
 export function blocosParaMarcar(blocos, novo) {
   return blocos.filter((b) => (b.status || 'planned') !== novo && !(b.virtual && novo === 'planned'));
 }
+
+// Não feito: um campo só, "O que aconteceu?". Blocos antigos tinham dois ("por que não fez" e "o que fez no lugar"):
+// aqui eles viram um texto só, o porquê primeiro, sem repetir quando os dois são iguais.
+export function oQueAconteceu(b) {
+  const partes = [(b.motivo || '').trim(), (b.instead_note || '').trim()].filter(Boolean);
+  return [...new Set(partes)].join('\n');
+}

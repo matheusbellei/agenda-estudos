@@ -1,6 +1,6 @@
 // Blocos do calendário: elemento visual, gravação e (mais abaixo) a folha de criar/editar.
 import { chipCategoria } from './ajustes.js';
-import { ehCurto, LIMITE_TITULO } from '../regras/calendario.js';
+import { ehCurto, LIMITE_TITULO, oQueAconteceu } from '../regras/calendario.js';
 import { criarEscolha } from './escolha.js';
 import { OPCOES_LEMBRETE, textoDoLembrete } from './notificacoes.js';
 import { emOrdem, categoriaParaBloco } from '../regras/tags.js';
@@ -50,9 +50,9 @@ function textoSobre(hex) {
   return lum > 0.6 ? '#2A1A10' : '#FFFFFF';
 }
 const HEX = /^#[0-9a-f]{6}$/i;
-const MARCAS = { done: '✓', missed: '✕' };
+const MARCAS = { done: '✓', missed: '✕', compensated: '↻' };
 const MANTER_ABERTA = Symbol('manter-aberta');
-const CLASSES = { planned: 'bloco-planejado', done: 'bloco-cumprido', missed: 'bloco-nao-feito' };
+const CLASSES = { planned: 'bloco-planejado', done: 'bloco-cumprido', missed: 'bloco-nao-feito', compensated: 'bloco-compensado' };
 
 export const idDoBloco = (b) => (b.virtual ? `v:${b.commitment_id}:${b.date}` : b.id);
 
@@ -82,11 +82,11 @@ export function elementoBloco(bloco, { compacto = false } = {}) {
       criar('span', { class: 'bloco-hora', texto: hora }),
       criar('span', { class: 'bloco-titulo', texto: nome })),
   );
-  // "O que fiz no lugar": texto abaixo do título no Hoje, só um ícone de nota na Semana.
-  const nota = status === 'missed' ? (bloco.instead_note || '').trim() : '';
+  // "O que aconteceu?" (não feito): texto abaixo do título no Hoje, só um ícone de nota na Semana.
+  const nota = status === 'missed' ? oQueAconteceu(bloco) : '';
   if (nota) {
-    if (compacto) el.append(criar('span', { class: 'bloco-nota', title: nota, 'aria-label': 'Tem anotação do que fiz no lugar', texto: '✎' }));
-    else el.append(criar('span', { class: 'bloco-no-lugar', texto: nota }), criar('span', { class: 'bloco-nota', title: nota, 'aria-label': 'Tem anotação do que fiz no lugar', texto: '✎' }));
+    if (compacto) el.append(criar('span', { class: 'bloco-nota', title: nota, 'aria-label': 'Tem anotação do que aconteceu', texto: '✎' }));
+    else el.append(criar('span', { class: 'bloco-no-lugar', texto: nota }), criar('span', { class: 'bloco-nota', title: nota, 'aria-label': 'Tem anotação do que aconteceu', texto: '✎' }));
   }
   return el;
 }
@@ -107,11 +107,11 @@ export async function gravarBloco(est, bloco, patch) {
 }
 
 // Muda o estado do bloco. Só o próprio bloco muda: card, itens e baralho vinculados nunca são tocados.
-export async function mudarEstado(est, bloco, novo, { instead_note = '', motivo } = {}) {
+export async function mudarEstado(est, bloco, novo, { instead_note = '' } = {}) {
   if (bloco.virtual && novo === 'planned') return { bloco };
-  const comMotivo = typeof motivo === 'string' ? { motivo: motivo.trim() } : {};
-  // O texto de "o que fiz no lugar" nunca é apagado por mudança de estado: só é regravado em "não feito".
-  const gravado = await gravarBloco(est, bloco, novo === 'missed' ? { status: novo, instead_note: instead_note.trim(), ...comMotivo } : { status: novo });
+  // O texto de "o que aconteceu" nunca é apagado por mudança de estado: só é regravado em "não feito"
+  // (num campo só: o antigo "por que não fez" passa a fazer parte dele).
+  const gravado = await gravarBloco(est, bloco, novo === 'missed' ? { status: novo, instead_note: instead_note.trim(), motivo: '' } : { status: novo });
   return { bloco: gravado };
 }
 
@@ -344,30 +344,32 @@ export function abrirBloco(arg) {
   }
   if (regra) repetir.checked = true;
 
-  // Cumprido / não feito: só em bloco que já existe. É uma escolha da folha: só vale ao tocar em Salvar.
+  // Cumprido / não feito / compensado: só em bloco que já existe. É uma escolha da folha: só vale ao tocar em Salvar.
   const estadoAntes = arg.status || 'planned';
   let estadoEscolhido = estadoAntes;
   const botaoEstado = (id, texto, valor) => criar('button', { type: 'button', class: `btn estado-btn estado-${valor}`, id, 'aria-pressed': String(estadoAntes === valor), texto });
   const btnCumprido = botaoEstado('bloco-cumprido', 'Cumprido', 'done');
   const btnNaoFeito = botaoEstado('bloco-nao-feito', 'Não feito', 'missed');
-  // Não feito: o porquê e o que fez no lugar (opcionais).
-  const motivo = criar('textarea', { id: 'bloco-motivo', rows: '2', placeholder: 'Opcional' });
-  motivo.value = arg.motivo || '';
-  const noLugar = criar('textarea', { id: 'bloco-no-lugar', rows: '3', placeholder: 'Opcional' });
-  noLugar.value = arg.instead_note || '';
+  // Compensado: vai ser feito em outro momento. Só marca (amarelo), sem texto.
+  const btnCompensado = botaoEstado('bloco-compensado', 'Compensado', 'compensated');
+  // Não feito: um campo só, opcional.
+  const textoAntes = oQueAconteceu(arg);
+  const noLugar = criar('textarea', { id: 'bloco-no-lugar', rows: '3', placeholder: 'Opcional. Ex.: cansado, li um capítulo no lugar' });
+  noLugar.value = textoAntes;
   const caixaNoLugar = criar('div', { class: 'bloco-no-lugar-caixa', id: 'bloco-no-lugar-caixa' },
-    campo('Por que não fez?', motivo), campo('O que fez no lugar?', noLugar));
+    campo('O que aconteceu?', noLugar));
   caixaNoLugar.hidden = estadoAntes !== 'missed';
   const areaEstado = criar('div', { class: 'bloco-area-estado' },
-    criar('div', { class: 'bloco-estado', role: 'group', 'aria-label': 'Estado do bloco' }, btnCumprido, btnNaoFeito), caixaNoLugar);
+    criar('div', { class: 'bloco-estado', role: 'group', 'aria-label': 'Estado do bloco' }, btnCumprido, btnNaoFeito, btnCompensado), caixaNoLugar);
   areaEstado.hidden = novo;
   function mostrarEstado() {
-    for (const [b, v] of [[btnCumprido, 'done'], [btnNaoFeito, 'missed']]) b.setAttribute('aria-pressed', String(estadoEscolhido === v));
+    for (const [b, v] of [[btnCumprido, 'done'], [btnNaoFeito, 'missed'], [btnCompensado, 'compensated']]) b.setAttribute('aria-pressed', String(estadoEscolhido === v));
     caixaNoLugar.hidden = estadoEscolhido !== 'missed';
   }
   // Tocar no estado que já está escolhido desfaz: volta a planejado.
   btnCumprido.addEventListener('click', () => { estadoEscolhido = estadoEscolhido === 'done' ? 'planned' : 'done'; mostrarEstado(); });
   btnNaoFeito.addEventListener('click', () => { estadoEscolhido = estadoEscolhido === 'missed' ? 'planned' : 'missed'; mostrarEstado(); });
+  btnCompensado.addEventListener('click', () => { estadoEscolhido = estadoEscolhido === 'compensated' ? 'planned' : 'compensated'; mostrarEstado(); });
 
   const campoData = campo('Data', data);
   const erro = criar('div', { id: 'bloco-erro', class: 'erro', role: 'alert' });
@@ -446,14 +448,13 @@ export function abrirBloco(arg) {
   }
 
   // O que mudou no estado (e nos textos do "não feito") desde que a folha abriu. Só isso vai no Salvar do estado.
-  const notaMudou = () => estadoEscolhido === 'missed' && noLugar.value.trim() !== (arg.instead_note || '').trim();
-  const motivoMudou = () => estadoEscolhido === 'missed' && motivo.value.trim() !== (arg.motivo || '').trim();
-  const estadoMudou = () => estadoEscolhido !== estadoAntes || notaMudou() || motivoMudou();
+  const notaMudou = () => estadoEscolhido === 'missed' && noLugar.value.trim() !== textoAntes;
+  const estadoMudou = () => estadoEscolhido !== estadoAntes || notaMudou();
   const patchEstado = () => {
     if (!estadoMudou()) return {};
     return {
       ...(estadoEscolhido !== estadoAntes ? { status: estadoEscolhido } : {}),
-      ...(estadoEscolhido === 'missed' ? { instead_note: noLugar.value.trim(), motivo: motivo.value.trim() } : {}),
+      ...(estadoEscolhido === 'missed' ? { instead_note: noLugar.value.trim(), motivo: '' } : {}),
     };
   };
   // Pergunta antes de descartar o que não foi salvo: o título digitado (o sugerido pelo card não conta) e o estado.

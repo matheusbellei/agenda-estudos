@@ -9,6 +9,7 @@
   --barra: #3B2416; --barra-texto: #FBF6EF; --barra-suave: #E8D3B9; --barra-realce: #6F4E37; --borda-campo: #D9BFA0;
   --verde-claro: #E6EDDC; --cumprido-texto: #2F4520; --rosa-claro: #F6E3DC; --nao-feito-texto: #6E2B18;
   --listra-a: #EEDDC6; --listra-b: #F5EBDD; --listra-verde: #D5E0C6; --listra-rosa: #EDCFC4;
+  --compensado: #B8901C; --amarelo-claro: #F8EDC9; --compensado-texto: #5A4308; --listra-amarela: #EFDDA0;
   --sombra-rgb: 59, 36, 22; --latte-rgb: 232, 211, 185; --caramelo-rgb: 198, 139, 89;
 }
 :root[data-tema="escuro"] {
@@ -19,6 +20,7 @@
   --barra: #2A1C13; --barra-texto: #F3E6D6; --barra-suave: #CDB497; --barra-realce: #4A3426; --borda-campo: #5A4331;
   --verde-claro: #23301A; --cumprido-texto: #C9E2AA; --rosa-claro: #3D2119; --nao-feito-texto: #F4BBA6;
   --listra-a: #2E2117; --listra-b: #241912; --listra-verde: #2C3B20; --listra-rosa: #4A281D;
+  --compensado: #E3C25A; --amarelo-claro: #3A3016; --compensado-texto: #F3DE9C; --listra-amarela: #4A3C17;
   --sombra-rgb: 0, 0, 0; --latte-rgb: 62, 44, 31; --caramelo-rgb: 198, 139, 89;
 }
 :root[data-tema="escuro"] .toastui-editor-defaultUI, :root[data-tema="escuro"] .toastui-editor-contents { background: var(--espuma); color: var(--espresso); }
@@ -372,10 +374,12 @@ span.anexo-nome { color: var(--espresso); text-decoration: none; }
 .bloco-sem-categoria { background: var(--latte); color: var(--mocha); box-shadow: inset 0 0 0 1px var(--linha); }
 .bloco-cumprido { background: var(--cumprido); color: var(--espuma); }
 .bloco-nao-feito { background: var(--nao-feito); color: var(--espuma); }
+.bloco-compensado { background: var(--compensado); color: var(--espuma); }
 .bloco-fundo, .bloco-fundo.bloco-planejado { background: repeating-linear-gradient(135deg, var(--listra-a) 0 6px, var(--listra-b) 6px 12px) !important; color: var(--mocha) !important; box-shadow: inset 0 0 0 1px var(--borda-campo); cursor: copy; }
 .bloco-fundo .bloco-cabeca { cursor: pointer; }
 .bloco-fundo.bloco-cumprido { background: repeating-linear-gradient(135deg, var(--listra-verde) 0 6px, var(--verde-claro) 6px 12px) !important; color: var(--cumprido-texto) !important; }
 .bloco-fundo.bloco-nao-feito { background: repeating-linear-gradient(135deg, var(--listra-rosa) 0 6px, var(--rosa-claro) 6px 12px) !important; color: var(--nao-feito-texto) !important; }
+.bloco-fundo.bloco-compensado { background: repeating-linear-gradient(135deg, var(--listra-amarela) 0 6px, var(--amarelo-claro) 6px 12px) !important; color: var(--compensado-texto) !important; }
 .bloco:focus-visible { outline: 2px solid var(--espresso); outline-offset: 1px; }
 .bloco-cabeca { display: flex; align-items: baseline; gap: 5px; min-width: 0; max-width: 100%; }
 .bloco-compacto .bloco-cabeca, .linha-do-tempo .bloco:not(.bloco-curto) .bloco-cabeca { flex-direction: column; align-items: flex-start; gap: 0; }
@@ -461,6 +465,8 @@ span.anexo-nome { color: var(--espresso); text-decoration: none; }
 .estado-missed { color: var(--nao-feito); border-color: var(--nao-feito); }
 .estado-done[aria-pressed="true"] { background: var(--cumprido); color: var(--espuma); }
 .estado-missed[aria-pressed="true"] { background: var(--nao-feito); color: var(--espuma); }
+.estado-compensated { color: var(--compensado-texto); border-color: var(--compensado); }
+.estado-compensated[aria-pressed="true"] { background: var(--compensado); color: var(--espuma); }
 .estado-planned { grid-column: 1 / -1; }
 .bloco-no-lugar-caixa { display: grid; gap: 8px; background: var(--creme); border-radius: 10px; padding: 10px; }
 .bloco-no-lugar-caixa .campo { margin-top: 0; }
@@ -693,11 +699,13 @@ input[type="checkbox"] { accent-color: var(--mocha); }
 .bloco-cat { background: var(--cor); color: var(--texto-cat, var(--espresso)); border-color: var(--cor) !important; }
 .bloco-cumprido { background: var(--verde-claro); color: var(--cumprido-texto); border: 1px dashed var(--cumprido) !important; }
 .bloco-nao-feito { background: var(--rosa-claro); color: var(--nao-feito-texto); border: 1px dashed var(--nao-feito) !important; }
+.bloco-compensado { background: var(--amarelo-claro); color: var(--compensado-texto); border: 1px dashed var(--compensado) !important; }
 .dia-blocos .bloco-sobre { box-shadow: none; }
 .dia-blocos .bloco-sobre.bloco-cat { border: 1px dashed color-mix(in srgb, var(--texto-cat, var(--espresso)) 55%, var(--cor)) !important; }
 .dia-blocos .bloco-sobre.bloco-sem-categoria { border: 1px dashed color-mix(in srgb, var(--mocha) 45%, var(--latte)) !important; }
 .bloco-cumprido .bloco-marca { color: var(--cumprido); }
 .bloco-nao-feito .bloco-marca { color: var(--nao-feito); }
+.bloco-compensado .bloco-marca { color: var(--compensado); }
 .dia-blocos .bloco-curto { flex-direction: row; align-items: center; gap: 4px; padding: 0 8px; min-height: 0; }
 .dia-blocos .bloco-curto .bloco-cabeca { flex-direction: row; align-items: center; gap: 4px; flex: 1; min-width: 0; }
 .dia-blocos .bloco-curto .bloco-titulo { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; -webkit-line-clamp: unset; }
@@ -909,6 +917,7 @@ body:has(#tela-quadro:not([hidden])) .quadro-principal .quadro-colunas { margin-
 .bloco-fundo.bloco-cat { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--cor) var(--tinta-a), var(--creme)) 0 6px, color-mix(in srgb, var(--cor) var(--tinta-b), var(--creme)) 6px 12px) !important; color: var(--espresso) !important; box-shadow: none; border: 1px dashed color-mix(in srgb, var(--cor) var(--tinta-borda), var(--creme)) !important; }
 .dia-blocos .bloco-fundo.bloco-cumprido { border: 1px dashed color-mix(in srgb, var(--cumprido) var(--tinta-borda), var(--creme)) !important; }
 .dia-blocos .bloco-fundo.bloco-nao-feito { border: 1px dashed color-mix(in srgb, var(--nao-feito) var(--tinta-borda), var(--creme)) !important; }
+.dia-blocos .bloco-fundo.bloco-compensado { border: 1px dashed color-mix(in srgb, var(--compensado) var(--tinta-borda), var(--creme)) !important; }
 
 /* Datas bonitas (card e itens): selo arredondado com ícone e data por extenso curto ("Hoje", "3 de dez."), no lugar do campo
    cinza do sistema. O campo de data de verdade fica invisível embaixo do selo e só serve para abrir o calendário do aparelho.

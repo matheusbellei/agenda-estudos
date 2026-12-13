@@ -32,9 +32,11 @@ export function planoDeAplicacao({ itens, dados, segunda, hoje, manterCumpridos,
   for (const b of dados.blocks) {
     if (b.cancelled || b.date < segunda || b.date > domingo || b.date < hoje) continue;
     if (b.status === 'done' && manterCumpridos) continue;
-    if (b.status === 'missed' && manterNaoFeitos) continue;
+    // Compensado anda junto com o não feito: é um bloco marcado que não foi cumprido ali.
+    const naoFeito = b.status === 'missed' || b.status === 'compensated';
+    if (naoFeito && manterNaoFeitos) continue;
     remover.push(b.id);
-    contagem[b.status === 'done' ? 'cumpridos' : b.status === 'missed' ? 'nao_feitos' : 'planejados'] += 1;
+    contagem[b.status === 'done' ? 'cumpridos' : naoFeito ? 'nao_feitos' : 'planejados'] += 1;
   }
   const existe = (tabela, id) => id && dados[tabela].some((x) => x.id === id);
   const criar = [];

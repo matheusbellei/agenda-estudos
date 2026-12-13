@@ -252,3 +252,20 @@ test('blocosParaMarcar: voltar a planejado ignora o que já é planejado e as oc
   const blocos = [{ id: 'a', status: 'planned' }, { id: 'b', status: 'done' }, { id: 'c', status: 'missed' }, { id: 'd', virtual: true }];
   assert.deepEqual(blocosParaMarcar(blocos, 'planned').map((b) => b.id), ['b', 'c']);
 });
+
+// ---- "O que aconteceu?": um campo só no não feito (junta o antigo "por que não fez" com o "o que fez no lugar")
+import { oQueAconteceu } from '../../js/regras/calendario.js';
+
+test('oQueAconteceu: junta motivo e o que fez no lugar, sem linhas vazias', () => {
+  assert.equal(oQueAconteceu({ motivo: 'Cansado', instead_note: 'Li um capítulo' }), 'Cansado\nLi um capítulo');
+  assert.equal(oQueAconteceu({ motivo: '  ', instead_note: 'Li um capítulo' }), 'Li um capítulo');
+  assert.equal(oQueAconteceu({ motivo: 'Cansado', instead_note: '' }), 'Cansado');
+  assert.equal(oQueAconteceu({}), '');
+  assert.equal(oQueAconteceu({ motivo: 'Igual', instead_note: 'Igual' }), 'Igual');
+});
+
+test('blocosParaMarcar: compensado é um estado como os outros', () => {
+  const bs = [{ id: 1, status: 'compensated' }, { id: 2, status: 'missed' }, { id: 3, status: 'planned' }];
+  assert.deepEqual(blocosParaMarcar(bs, 'compensated').map((b) => b.id), [2, 3]);
+  assert.deepEqual(blocosParaMarcar(bs, 'planned').map((b) => b.id), [1, 2]);
+});

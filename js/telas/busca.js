@@ -35,8 +35,8 @@ export function iniciarBusca({ estado, abrirCard, mostrarDia }) {
   function origem(r) {
     if (r.campo === 'titulo') return 'Título';
     if (r.campo === 'notas') return 'Anotações';
-    if (r.campo === 'no_lugar') return `No lugar · ${dataCurta(r.ocorrencia_data ?? blocoPorId(r.bloco_id).date)}`;
-    if (r.campo === 'motivo') return `Por que não fez · ${dataCurta(blocoPorId(r.bloco_id).date)}`;
+    if (r.campo === 'no_lugar') return `O que aconteceu · ${dataCurta(r.ocorrencia_data ?? blocoPorId(r.bloco_id).date)}`;
+    if (r.campo === 'motivo') return `O que aconteceu · ${dataCurta(blocoPorId(r.bloco_id).date)}`;
     return `Item: ${itemPorId(r.item_id)?.title ?? ''}`;
   }
 

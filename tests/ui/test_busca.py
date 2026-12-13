@@ -77,7 +77,7 @@ class TestBusca(UITest):
         self.preparar(); p = self.page
         self.buscar('parque')
         p.wait_for_selector(f'.resultado[data-bloco="{self.bloco}"]')
-        self.assertIn('No lugar · 17/11', p.inner_text('.resultado'))
+        self.assertIn('O que aconteceu · 17/11', p.inner_text('.resultado'))
         p.click('.resultado')
         p.wait_for_selector('#tela-semana', state='visible')
         self.assertIn('16 a 22 de novembro', p.inner_text('#sem-titulo'))

@@ -542,18 +542,32 @@ class TestMarcarODiaInteiro(CalendarioBase):
         self.assertEqual(self.blocos_do_dia(QUA), [('C', 'planned')])
         self.assertEqual(p.inner_text(f'.dia[data-data="{TER}"] .dia-resumo'), '3 de 3 cumpridos')
 
-    def test_nao_cumprido_abre_o_porque_e_o_que_fez_no_lugar_e_vale_para_todos(self):
+    def test_compensado_marca_o_dia_todo_de_amarelo(self):
+        self.semear(); p = self.page
+        self.abrir(TER)
+        p.click('#marcar-dia-compensado')
+        self.assertTrue(p.is_hidden('#marcar-dia-motivos'))
+        p.click('#marcar-dia-salvar')
+        p.wait_for_selector('#marcar-dia-janela', state='detached')
+        self.assertEqual(self.blocos_do_dia(TER), [('A', 'compensated'), ('B', 'compensated'), ('Fixo', 'compensated')])
+        self.assertEqual(p.locator(f'.dia[data-data="{TER}"] .bloco-compensado').count(), 3)
+        self.abrir(TER)
+        self.assertEqual(p.get_attribute('#marcar-dia-compensado', 'aria-pressed'), 'true')
+
+    def test_nao_cumprido_abre_o_que_aconteceu_e_vale_para_todos(self):
         self.semear(); p = self.page
         self.abrir(TER)
         self.assertTrue(p.is_hidden('#marcar-dia-motivos'))
         p.click('#marcar-dia-nao-cumprido')
         self.assertTrue(p.is_visible('#marcar-dia-motivos'))
         self.assertEqual(p.locator('#marcar-dia-confirmar-nao').count(), 0)  # sem botão extra de confirmar
-        p.fill('#marcar-dia-motivo', 'Dia de folga'); p.fill('#marcar-dia-no-lugar', 'Descansei')
+        self.assertEqual(p.locator('#marcar-dia-motivos textarea').count(), 1)
+        self.assertIn('O que aconteceu?', p.inner_text('#marcar-dia-motivos'))
+        p.fill('#marcar-dia-no-lugar', 'Dia de folga, descansei')
         p.click('#marcar-dia-salvar')
         p.wait_for_selector('#marcar-dia-janela', state='detached')
         notas = {(b['title'], b['status'], b.get('instead_note'), b.get('motivo')) for b in self.db()['blocks'] if b['date'] == TER and not b.get('cancelled')}
-        self.assertEqual(notas, {(t, 'missed', 'Descansei', 'Dia de folga') for t in ('A', 'B', 'Fixo')})
+        self.assertEqual(notas, {(t, 'missed', 'Dia de folga, descansei', '') for t in ('A', 'B', 'Fixo')})
         self.assertEqual(p.locator(f'.dia[data-data="{TER}"] .bloco-nao-feito').count(), 3)
 
     def test_dia_todo_cumprido_abre_com_a_opcao_preenchida_e_tocar_desfaz(self):

@@ -116,3 +116,12 @@ test('planoDeAplicacao: modelo com fixa numa semana que foi limpa remove o bloco
   assert.deepEqual(p.remover, [cancelado.id]);
   assert.deepEqual(p.criar.map((c) => c.title), ['Leitura']);
 });
+
+test('planoDeAplicacao: compensado fica junto com os não feitos (mantido com eles, contado com eles)', () => {
+  const blocks = [{ ...b(PROX, 480), status: 'compensated' }];
+  const itens = [];
+  const fica = planoDeAplicacao({ itens, dados: dados(blocks), segunda: PROX, hoje: '2026-11-18', manterCumpridos: false, manterNaoFeitos: true });
+  assert.deepEqual(fica.remover, []);
+  const sai = planoDeAplicacao({ itens, dados: dados(blocks), segunda: PROX, hoje: '2026-11-18', manterCumpridos: true, manterNaoFeitos: false });
+  assert.deepEqual(sai.contagem, { planejados: 0, cumpridos: 0, nao_feitos: 1, fixas: 0 });
+});
