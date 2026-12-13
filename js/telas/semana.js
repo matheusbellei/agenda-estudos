@@ -9,6 +9,7 @@ import { blocosDoPeriodo, faixasDaSemana, limitesDoDia, posicionar, arrumarVerti
 // Altura de cada faixa da grade: os blocos são desenhados numa camada por cima, proporcionais à duração.
 const ALTURA_FAIXA = 132; // computador: sete colunas, cada hora com 66px
 const ALTURA_FAIXA_CELULAR = 144; // no celular cada faixa é mais alta: blocos e lembretes respiram
+const ALTURA_TITULO_RISCADO = 22; // espaço do título riscado do não feito que tem estudo dentro
 const MINIMO_CURTO_PX = 20; // blocos de 16 a 30 min: uma linha legível
 // Recuo, por nível, de um bloco em cascata (começa depois de outro com que se cruza).
 const RECUO_PX = 14;
@@ -236,6 +237,17 @@ export function iniciarSemana({ estado }) {
       // Cada bloco é um cartão, da hora de início à de fim. Sobrepostos: fundo embaixo, lado a lado ou cascata.
       const camada = criar('div', { class: 'dia-blocos', style: `grid-column:${c};grid-row:${r0} / span ${linhas}` });
       infoDoDia.set(camada, { date: iso, inicio, fim, pxPorMin, fatia: a.day_slot_min, doDia });
+      // Estudo no lugar dentro do não feito: começa abaixo do título riscado do não feito (a casca continua à mostra em cima).
+      dispostos.forEach((b, n) => {
+        if (!b.no_lugar_de) return;
+        const k = dispostos.findIndex((x) => x.id === b.no_lugar_de && x.status === 'missed');
+        if (k < 0) return;
+        const pai = vertical[k]; const v = vertical[n];
+        const piso = pai.topo + ALTURA_TITULO_RISCADO;
+        if (v.topo >= piso) return;
+        const fimV = v.topo + v.altura;
+        v.topo = piso; v.altura = Math.max(MINIMO_CURTO_PX, Math.min(fimV, pai.topo + pai.altura - 4) - piso);
+      });
       dispostos.forEach((b, n) => {
         const el = elementoBloco(b, { compacto: true });
         if (b.fundo) el.classList.add('bloco-fundo');

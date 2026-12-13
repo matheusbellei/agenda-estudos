@@ -125,3 +125,48 @@ test('planoDeAplicacao: compensado fica junto com os não feitos (mantido com el
   const sai = planoDeAplicacao({ itens, dados: dados(blocks), segunda: PROX, hoje: '2026-11-18', manterCumpridos: true, manterNaoFeitos: false });
   assert.deepEqual(sai.contagem, { planejados: 0, cumpridos: 0, nao_feitos: 1, fixas: 0 });
 });
+
+// ---- Limpar daqui para frente: dias da semana escolhidos, a partir de uma data ----
+import { planoDaquiParaFrente } from '../../js/regras/modelos.js';
+
+const DE = '2026-11-24'; // terça
+const fx = (id, extra = {}) => ({ id, title: id, days: [1, 2, 3, 4, 5], start_min: 540, end_min: 600, valid_from: '2026-11-01', valid_to: null, category_id: 'W', card_id: null, baralho_id: null, lembrete_min: null, ...extra });
+
+test('planoDaquiParaFrente: tira os blocos planejados dos dias escolhidos a partir da data; antes e outros dias ficam', () => {
+  const blocks = [b('2026-11-23', 480), b(DE, 480), b('2026-11-25', 480), b('2026-12-01', 480), b('2026-12-03', 480, { status: 'done' }), b('2026-12-03', 600, { cancelled: true })];
+  const p = planoDaquiParaFrente({ dados: { blocks, commitments: [] }, de: DE, dias: [2, 4], manterMarcados: true });
+  assert.deepEqual(p.removerBlocos.sort(), [blocks[1].id, blocks[3].id, blocks[5].id].sort());
+  assert.equal(p.contagem.planejados, 2);
+  assert.deepEqual(p.soltar, []);
+  const sem = planoDaquiParaFrente({ dados: { blocks, commitments: [] }, de: DE, dias: [2, 4], manterMarcados: false });
+  assert.ok(sem.removerBlocos.includes(blocks[4].id));
+  assert.equal(sem.contagem.marcados, 1);
+});
+
+test('planoDaquiParaFrente: fixa que já começou se divide; os outros dias continuam numa regra nova', () => {
+  const c = fx('Trabalho');
+  const futuro = b('2026-11-25', 540, { commitment_id: 'Trabalho', status: 'done' }); // quarta, outro dia: vai para a regra nova
+  const p = planoDaquiParaFrente({ dados: { blocks: [futuro], commitments: [c] }, de: DE, dias: [2, 4], manterMarcados: true });
+  assert.deepEqual(p.compromissos, [{ tipo: 'dividir', id: 'Trabalho', valid_to: '2026-11-23',
+    nova: { ...c, id: undefined, days: [1, 3, 5], valid_from: DE, valid_to: null }, repontar: [futuro.id] }]);
+  assert.deepEqual(p.contagem.compromissos, ['Trabalho']);
+});
+
+test('planoDaquiParaFrente: todos os dias da fixa escolhidos → termina na véspera; começa depois → sai ou perde os dias', () => {
+  const termina = fx('A', { days: [2] });
+  const futuraToda = fx('B', { days: [2, 4], valid_from: '2026-12-01' });
+  const futuraParte = fx('C', { days: [2, 5], valid_from: '2026-12-01' });
+  const outra = fx('D', { days: [1] });
+  const acabou = fx('E', { days: [2], valid_to: '2026-11-20' });
+  const marcado = b('2026-12-01', 540, { commitment_id: 'B', status: 'missed' });
+  const p = planoDaquiParaFrente({ dados: { blocks: [marcado], commitments: [termina, futuraToda, futuraParte, outra, acabou] }, de: DE, dias: [2, 4], manterMarcados: true });
+  assert.deepEqual(p.compromissos, [
+    { tipo: 'encerrar', id: 'A', valid_to: '2026-11-23' },
+    { tipo: 'excluir', id: 'B' },
+    { tipo: 'dias', id: 'C', days: [5] },
+  ]);
+  // O dia já marcado da fixa que sai fica, solto da regra.
+  assert.deepEqual(p.soltar, [marcado.id]);
+  assert.ok(!p.removerBlocos.includes(marcado.id));
+  assert.deepEqual(p.contagem.compromissos, ['A', 'B', 'C']);
+});

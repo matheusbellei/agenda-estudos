@@ -28,7 +28,7 @@ class ModelosBase(UITest):
 class TestSalvarModelo(ModelosBase):
     def test_salva_a_semana_como_modelo(self):
         self.entrar(blocks=[B('2026-11-16', 480, titulo='Gramática'), B('2026-11-18', 600, 'done', titulo='Leitura')]); p = self.page
-        self.abrir()
+        self.abrir(); self.page.click('#org-aba-salvar')
         p.fill('#modelo-nome', 'Semana de prova'); p.click('#modelo-salvar')
         p.wait_for_function("window.__memdb.modelos.length === 1")
         m = self.db()['modelos'][0]
@@ -39,7 +39,7 @@ class TestSalvarModelo(ModelosBase):
 
     def test_nome_vazio_repetido_e_semana_vazia(self):
         self.entrar(blocks=[B('2026-11-16', 480)], modelos=[{'id': 'M1', 'nome': 'Rotina', 'blocos': []}]); p = self.page
-        self.abrir()
+        self.abrir(); self.page.click('#org-aba-salvar')
         p.click('#modelo-salvar')
         self.assertEqual(p.inner_text('#modelo-erro'), 'Dê um nome ao modelo.')
         p.evaluate("() => { window.__confirmOriginal = window.confirm; window.confirm = () => false; }")  # o harness aceita tudo
@@ -50,7 +50,7 @@ class TestSalvarModelo(ModelosBase):
         p.wait_for_function("window.__memdb.modelos[0].blocos.length === 1")
         self.assertEqual(len(self.db()['modelos']), 1)
         p.keyboard.press('Escape')
-        p.click('#sem-prox'); self.abrir()
+        p.click('#sem-prox'); self.abrir(); p.click('#org-aba-salvar')
         p.fill('#modelo-nome', 'Vazia'); p.click('#modelo-salvar')
         self.assertEqual(p.inner_text('#modelo-erro'), 'Esta semana não tem blocos para salvar.')
 
@@ -117,14 +117,14 @@ class TestLimparEOrganizar(ModelosBase):
     def test_botao_chama_organizar_e_dias_passados_ficam_desativados(self):
         self.preparar(); p = self.page
         self.assertIn('Organizar', p.inner_text('#semana-modelos'))
-        self.abrir()
+        self.abrir(); self.page.click('#org-aba-limpar')
         self.assertEqual(p.inner_text('#modelos-janela .menu-folha > h3'), 'Organizar')
         self.assertTrue(p.locator('#limpar-dia-escolha option[value="2026-11-17"]').is_disabled())
         self.assertEqual(p.input_value('#limpar-dia-escolha'), QUA)
 
     def test_limpar_dia_remove_so_o_planejado_do_dia(self):
         self.preparar(); p = self.page
-        self.abrir()
+        self.abrir(); self.page.click('#org-aba-limpar')
         p.select_option('#limpar-dia-escolha', '2026-11-19'); p.click('#limpar-dia')
         p.wait_for_selector('#modelo-aviso')
         self.assertEqual(p.inner_text('#modelo-contagem'), 'Sai 1 planejado.')
@@ -135,7 +135,7 @@ class TestLimparEOrganizar(ModelosBase):
 
     def test_limpar_semana_nao_mexe_no_passado(self):
         self.preparar(); p = self.page
-        self.abrir(); p.click('#limpar-semana')
+        self.abrir(); self.page.click('#org-aba-limpar'); self.page.click('#org-limpar-semana'); p.click('#limpar-semana')
         p.wait_for_selector('#modelo-aviso')
         p.uncheck('#modelo-manter-cumpridos')
         self.assertEqual(p.inner_text('#modelo-contagem'), 'Saem 2 planejados e 1 cumprido.')
@@ -147,7 +147,7 @@ class TestLimparEOrganizar(ModelosBase):
         self.entrar(modelos=[{'id': 'D1', 'nome': 'Dia de prova', 'tipo': 'dia', 'blocos': [dict(ITENS[0], dia=1)]}],
                     blocks=[B('2026-11-20', 480, titulo='Sex planejado')]); p = self.page
         self.abrir()
-        self.assertEqual(p.inner_text('.modelo-item[data-modelo="D1"] .modelo-aplicar'), 'Substituir o dia')
+        self.assertEqual(p.inner_text('.modelo-item[data-modelo="D1"] .modelo-aplicar'), 'Aplicar')
         p.select_option('.modelo-item[data-modelo="D1"] .modelo-data', '2026-11-20')
         p.click('.modelo-item[data-modelo="D1"] .modelo-aplicar'); p.wait_for_selector('#modelo-aviso')
         p.click('#modelo-confirmar')
@@ -157,7 +157,7 @@ class TestLimparEOrganizar(ModelosBase):
     def test_limpar_dia_tira_tambem_as_fixas_do_dia(self):
         self.entrar(commitments=[{'id': 'F1', 'title': 'Trabalho', 'days': [3, 4], 'start_min': 540, 'end_min': 1080, 'valid_from': '2026-11-01', 'valid_to': None}],
                     blocks=[B('2026-11-19', 480, titulo='Qui planejado')]); p = self.page
-        self.abrir()
+        self.abrir(); self.page.click('#org-aba-limpar')
         p.select_option('#limpar-dia-escolha', '2026-11-19'); p.click('#limpar-dia')
         p.wait_for_selector('#modelo-aviso')
         self.assertEqual(p.inner_text('#modelo-contagem'), 'Saem 1 planejado e 1 fixa.')
@@ -169,7 +169,7 @@ class TestLimparEOrganizar(ModelosBase):
 
     def test_seletor_de_semana_troca_os_dias_e_a_semana_limpa(self):
         self.entrar(blocks=[B('2026-11-24', 480, titulo='Prox planejado'), B('2026-11-19', 480, titulo='Qui planejado')]); p = self.page
-        self.abrir()
+        self.abrir(); self.page.click('#org-aba-limpar'); self.page.click('#org-limpar-semana')
         self.assertEqual(p.input_value('#limpar-semana-escolha'), '2026-11-16')
         p.select_option('#limpar-semana-escolha', '2026-11-23')
         self.assertEqual(p.input_value('#limpar-dia-escolha'), '2026-11-23')
@@ -183,8 +183,8 @@ class TestLimparEOrganizar(ModelosBase):
     def test_titulos_e_abas_de_modelos(self):
         self.entrar(modelos=[{'id': 'M1', 'nome': 'Rotina', 'blocos': []}, {'id': 'D1', 'nome': 'Dia de prova', 'tipo': 'dia', 'blocos': []}]); p = self.page
         self.abrir()
-        titulos = p.locator('#modelos-janela .org-secao h3').all_inner_texts()
-        self.assertIn('Salvar esta semana como modelo', titulos); self.assertIn('Salvar um dia como modelo', titulos)
+        self.assertEqual([t.strip() for t in p.locator('#modelos-janela .org-aba').all_inner_texts()], ['Modelos', 'Salvar', 'Limpar'])
+        self.assertTrue(p.is_visible('#org-painel-modelos')); self.assertTrue(p.is_hidden('#org-painel-limpar'))
         self.assertEqual(p.locator('.modelo-item').count(), 1)
         self.assertEqual(p.get_attribute('.modelo-item', 'data-modelo'), 'D1')
         p.click('#modelos-aba-semana')
@@ -195,14 +195,72 @@ class TestLimparEOrganizar(ModelosBase):
 class TestModeloSempreComFixas(ModelosBase):
     def test_dia_so_com_fixa_salva_sem_perguntar_e_erro_some_ao_digitar(self):
         self.entrar(commitments=[{'id': 'F1', 'title': 'Trabalho', 'days': [3, 4], 'start_min': 540, 'end_min': 1080, 'valid_from': '2026-11-01', 'valid_to': None}]); p = self.page
-        self.abrir()
+        self.abrir(); self.page.click('#org-aba-salvar'); self.page.click('#org-salvar-dia')
         p.evaluate("() => { window.__perguntas = 0; window.confirm = () => { window.__perguntas += 1; return true; }; }")
         p.select_option('#modelo-dia-escolha', '2026-11-19')
         p.click('#modelo-dia-salvar')
-        self.assertEqual(p.inner_text('#modelos-janela .erro'), 'Dê um nome ao modelo de dia.')
+        self.assertEqual(p.inner_text('#modelo-erro'), 'Dê um nome ao modelo de dia.')
         p.fill('#modelo-dia-nome', 'Terça habitual')
-        self.assertEqual(p.inner_text('#modelos-janela .erro'), '')
+        self.assertEqual(p.inner_text('#modelo-erro'), '')
         p.click('#modelo-dia-salvar')
         p.wait_for_function("window.__memdb.modelos.length === 1")
         self.assertEqual(p.evaluate("window.__perguntas"), 0)
         self.assertEqual(self.db()['modelos'][0]['blocos'][0]['title'], 'Trabalho')
+
+
+class TestLimparDaquiParaFrente(ModelosBase):
+    FIXA = {'id': 'F1', 'title': 'Inglês', 'days': [2, 4, 6], 'start_min': 1200, 'end_min': 1260, 'valid_from': '2026-11-01', 'valid_to': None}
+
+    def abrir_frente(self):
+        p = self.page
+        self.abrir(); p.click('#org-aba-limpar'); p.click('#org-limpar-frente')
+        p.wait_for_selector('#org-limpar-frente-caixa', state='visible')
+        return p
+
+    def dias(self, *ligados):
+        p = self.page
+        for i in range(1, 8):
+            b = p.locator(f'#org-limpar-frente-caixa .org-dia[data-dia="{i}"]')
+            if (b.get_attribute('aria-pressed') == 'true') != (i in ligados): b.click()
+
+    def test_comeca_em_hoje_com_todos_os_dias_e_mostra_o_resumo(self):
+        self.entrar(commitments=[self.FIXA], blocks=[B('2026-11-20', 480, titulo='Avulso')]); p = self.abrir_frente()
+        self.assertIn('Hoje', p.inner_text('#org-limpar-frente-caixa .chip-data'))
+        self.assertEqual(p.locator('#org-limpar-frente-caixa .org-dia[aria-pressed="true"]').count(), 7)
+        self.assertEqual(p.inner_text('#frente-limpar'), 'Limpar daqui para frente')
+        self.assertIn('1 bloco planejado sai', p.inner_text('#frente-resumo'))
+        self.assertIn('1 compromisso para de repetir nesses dias (Inglês)', p.inner_text('#frente-resumo'))
+        self.dias()
+        self.assertTrue(p.locator('#frente-limpar').is_disabled())
+
+    def test_limpar_tercas_e_quintas_divide_a_fixa_e_tira_os_planejados(self):
+        self.entrar(commitments=[self.FIXA], blocks=[
+            B('2026-11-19', 480, titulo='Qui avulso'), B('2026-11-26', 480, titulo='Qui marcado', status='done'),
+            B('2026-11-21', 480, titulo='Sab avulso'), B('2026-11-17', 480, titulo='Ter passado')]); p = self.abrir_frente()
+        self.dias(2, 4)
+        self.assertEqual(p.inner_text('#frente-limpar'), 'Limpar terças e quintas')
+        p.click('#frente-limpar')
+        p.wait_for_function("window.__memdb.commitments.length === 2")
+        cs = sorted(self.db()['commitments'], key=lambda c: c['valid_from'])
+        self.assertEqual((cs[0]['days'], cs[0]['valid_to']), ([2, 4, 6], '2026-11-17'))
+        self.assertEqual((cs[1]['days'], cs[1]['valid_from'], cs[1]['valid_to'], cs[1]['title']), ([6], QUA, None, 'Inglês'))
+        titulos = sorted(b['title'] for b in self.db()['blocks'] if not b.get('cancelled'))
+        self.assertEqual(titulos, ['Qui marcado', 'Sab avulso', 'Ter passado'])
+        p.wait_for_selector('#modelos-janela', state='detached')
+        # Na semana na tela: Inglês some na quinta e continua no sábado.
+        self.assertEqual(p.locator('.dia[data-data="2026-11-19"] .bloco', has_text='Inglês').count(), 0)
+        self.assertEqual(p.locator('.dia[data-data="2026-11-21"] .bloco', has_text='Inglês').count(), 1)
+
+    def test_sem_manter_marcados_tira_tambem_os_marcados(self):
+        self.entrar(blocks=[B('2026-11-26', 480, titulo='Qui marcado', status='done')]); p = self.abrir_frente()
+        self.dias(4)
+        p.uncheck('#frente-manter')
+        self.assertIn('1 bloco marcado sai', p.inner_text('#frente-resumo'))
+        p.click('#frente-limpar')
+        p.wait_for_function("window.__memdb.blocks.length === 0")
+
+    def test_data_de_inicio_pode_ser_trocada(self):
+        self.entrar(commitments=[self.FIXA]); p = self.abrir_frente()
+        p.fill('#frente-de', '2026-12-01')
+        p.wait_for_function("document.querySelector('#org-limpar-frente-caixa .chip-data').innerText.includes('1 de dez.')")
+        self.assertIn('a partir de terça-feira, 1 de dezembro', p.inner_text('#frente-resumo'))

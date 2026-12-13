@@ -76,12 +76,18 @@ export function elementoBloco(bloco, { compacto = false } = {}) {
   if (compacto && ehCurto(bloco)) el.classList.add('bloco-curto');
   else if (compacto && duracao <= 60) el.classList.add('bloco-uma-hora');
   if (compacto) el.title = nome;
+  // Estudo no lugar de um não feito: etiqueta própria. O não feito que tem estudo dentro vira só a casca, com o título riscado.
+  const pai = bloco.no_lugar_de ? estado?.dados.blocks.find((x) => x.id === bloco.no_lugar_de && !x.cancelled) : null;
+  const ehEstudoNoLugar = Boolean(pai && pai.status === 'missed' && pai.date === bloco.date);
+  if (ehEstudoNoLugar) el.classList.add('bloco-estudo-no-lugar');
+  if (status === 'missed' && !bloco.virtual && estado?.dados.blocks.some((x) => x.no_lugar_de === bloco.id && !x.cancelled && x.date === bloco.date)) el.classList.add('bloco-substituido');
   el.append(
     ...(MARCAS[status] ? [criar('span', { class: 'bloco-marca', 'aria-hidden': 'true', texto: MARCAS[status] })] : []),
     criar('span', { class: 'bloco-cabeca' },
       criar('span', { class: 'bloco-hora', texto: hora }),
       criar('span', { class: 'bloco-titulo', texto: nome })),
   );
+  if (ehEstudoNoLugar) el.append(criar('span', { class: 'bloco-etiqueta-no-lugar', texto: 'Estudo no lugar' }));
   // "O que aconteceu?" (não feito): texto abaixo do título no Hoje, só um ícone de nota na Semana.
   const nota = status === 'missed' ? oQueAconteceu(bloco) : '';
   if (nota) {
@@ -141,6 +147,8 @@ export function abrirBloco(arg) {
   let ocupado = false;
   let tituloAuto = '';
   const dias = new Set(regra ? regra.days : [diaDaSemana(arg.date)]);
+  // "Estudei no lugar?": bloco novo, já cumprido, ligado ao bloco não feito.
+  const noLugarDe = novo && arg.no_lugar_de ? estado.dados.blocks.find((b) => b.id === arg.no_lugar_de) || null : null;
 
   const titulo = criar('input', { id: 'bloco-titulo', type: 'text', autocomplete: 'off', maxlength: String(LIMITE_TITULO) });
   titulo.value = arg.title || '';
@@ -356,8 +364,19 @@ export function abrirBloco(arg) {
   const textoAntes = oQueAconteceu(arg);
   const noLugar = criar('textarea', { id: 'bloco-no-lugar', rows: '3', placeholder: 'Opcional. Ex.: cansado, li um capítulo no lugar' });
   noLugar.value = textoAntes;
+  // Estudo feito no lugar: abre um bloco novo no mesmo horário (com card e flashcards, como qualquer bloco).
+  const estudosNoLugar = novo || arg.virtual ? [] : estado.dados.blocks.filter((b) => b.no_lugar_de === arg.id && !b.cancelled);
+  const btnEstudoNoLugar = criar('button', { type: 'button', class: 'btn bloco-estudo-no-lugar-btn', id: 'bloco-estudei-no-lugar' },
+    criar('i', { class: 'ti ti-book', 'aria-hidden': 'true' }), estudosNoLugar.length ? ' Estudei mais alguma coisa no lugar?' : ' Estudei no lugar?');
+  const listaEstudos = criar('div', { class: 'bloco-estudos-no-lugar' }, ...estudosNoLugar.map((b) => {
+    const item = criar('button', { type: 'button', class: 'bloco-estudo-no-lugar-item', 'data-bloco': b.id },
+      criar('span', { class: 'bloco-estudo-check', 'aria-hidden': 'true', texto: '✓' }),
+      criar('span', { texto: `${b.title || 'Estudo'} · ${horaTexto(b.start_min)}–${horaTexto(b.end_min)}` }));
+    item.addEventListener('click', () => { fecharBloco(); abrirBloco(b); });
+    return item;
+  }));
   const caixaNoLugar = criar('div', { class: 'bloco-no-lugar-caixa', id: 'bloco-no-lugar-caixa' },
-    campo('O que aconteceu?', noLugar));
+    campo('O que aconteceu?', noLugar), listaEstudos, btnEstudoNoLugar);
   caixaNoLugar.hidden = estadoAntes !== 'missed';
   const areaEstado = criar('div', { class: 'bloco-area-estado' },
     criar('div', { class: 'bloco-estado', role: 'group', 'aria-label': 'Estado do bloco' }, btnCumprido, btnNaoFeito, btnCompensado), caixaNoLugar);
@@ -382,7 +401,7 @@ export function abrirBloco(arg) {
 
   function atualizarTipo() {
     // Também o compromisso já salvo (sem regra) pode passar a repetir toda semana.
-    const podeRepetir = novo || Boolean(regra) || !arg.commitment_id;
+    const podeRepetir = !noLugarDe && (novo || Boolean(regra) || !arg.commitment_id);
     rotuloRepetir.hidden = !podeRepetir;
     atualizarRepeticao();
   }
@@ -505,7 +524,8 @@ export function abrirBloco(arg) {
       executar(async () => {
         await garantirCard();
         const { kind, ...vinculos } = doCard();
-        return estado.criar('blocks', { ...v, date: data.value, kind, ...vinculos, fixed_date: arg.fixed_date || null });
+        return estado.criar('blocks', { ...v, date: data.value, kind, ...vinculos, fixed_date: arg.fixed_date || null,
+          ...(noLugarDe ? { status: 'done', no_lugar_de: noLugarDe.id } : {}) });
       });
       return;
     }
@@ -598,14 +618,23 @@ export function abrirBloco(arg) {
   });
   cancelar.addEventListener('click', () => fecharBloco());
 
+  btnEstudoNoLugar.addEventListener('click', () => executar(async () => {
+    // Grava o "não feito" (e o texto) antes; a ocorrência de fixa vira linha aqui e ganha o id para o vínculo.
+    const gravado = await gravarBloco(estado, arg, { status: 'missed', instead_note: noLugar.value.trim(), motivo: '' });
+    const base = gravado || arg;
+    setTimeout(() => abrirBloco({ novo: true, no_lugar_de: base.id, date: base.date, start_min: base.start_min, end_min: base.end_min }), 0);
+  }));
+
   const fundo = criar('div', { class: 'menu-fundo' });
   fecharPeloFundo = () => { if (temTextoAberto()) pedirDescarte(painel, () => fecharBloco()); else fecharBloco(); };
   fundo.addEventListener('click', () => fecharPeloFundo());
   const painel = criar('form', { class: 'menu-folha bloco-painel', novalidate: '' },
-    criar('h3', { texto: novo ? 'Novo bloco' : 'Editar bloco' }), areaEstado,
+    criar('h3', { texto: noLugarDe ? 'Estudo no lugar' : novo ? 'Novo bloco' : 'Editar bloco' }),
+    ...(noLugarDe ? [criar('p', { class: 'suave bloco-no-lugar-de-aviso', id: 'bloco-no-lugar-de', texto: `No lugar de ${noLugarDe.title || 'bloco'} · ${horaTexto(noLugarDe.start_min)}–${horaTexto(noLugarDe.end_min)} (fica como cumprido)` })] : []),
+    areaEstado,
     campoTitulo, caixaEstudo, caixaBaralho, campoTag, campoSub, campoData,
     criar('div', { class: 'linha-campos' }, campo('Início', inicio), campo('Fim', fim)),
-    campo('Lembrete', lembrete),
+    ...(noLugarDe ? [] : [campo('Lembrete', lembrete)]), // estudo no lugar já foi feito: sem lembrete
     rotuloRepetir, painelRepeticao, erro, botoes, escopo);
   painel.addEventListener('submit', (e) => e.preventDefault());
   camada.replaceChildren(fundo, painel);

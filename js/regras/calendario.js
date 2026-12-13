@@ -80,7 +80,9 @@ export function limitesDoDia(blocosDoDia, inicio, fim) {
 const MESMO_INICIO_MIN = 30;
 
 // `a` contém `b` quando `b` começa pelo menos 30 min depois de `a` e termina até o fim de `a`.
-const contem = (a, b) => a !== b && b.start_min - a.start_min >= MESMO_INICIO_MIN && b.end_min <= a.end_min;
+// O estudo feito no lugar de um não feito fica dentro dele mesmo começando junto (o não feito vira a casca).
+const noLugarDe = (a, b) => b.no_lugar_de === a.id && a.status === 'missed' && b.start_min >= a.start_min && b.end_min <= a.end_min;
+const contem = (a, b) => a !== b && (noLugarDe(a, b) || (b.start_min - a.start_min >= MESMO_INICIO_MIN && b.end_min <= a.end_min));
 
 // Geometria dos blocos de um dia, no estilo das agendas de e-mail:
 // - quem contém outro é `fundo` e fica embaixo; o contido fica por cima com a largura inteira;

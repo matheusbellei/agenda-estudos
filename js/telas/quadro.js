@@ -5,7 +5,6 @@ import { alternarSelecao, estadoDaCaixa, unidadesDoFiltro, cardPassa, contagemPo
 import { normalizar } from '../regras/busca.js';
 import { chipCategoria } from './ajustes.js';
 import { progresso } from '../regras/fila.js';
-import { horasDosCards, formatarHoras } from '../regras/acompanhamento.js';
 import { agoraNoFuso } from '../regras/lembretes.js';
 import { registrarTextoNaoSalvo, pedirDescarte } from './folhas.js';
 import { isoDe, MESES } from '../regras/datas.js';

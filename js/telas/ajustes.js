@@ -250,21 +250,6 @@ export function iniciarAjustes({ estado, store }) {
     restaurarIr, resumoBackup);
 
 
-  const sequenciaMin = criar('input', { id: 'aj-sequencia', type: 'number', min: '5', max: '600', step: '5', inputmode: 'numeric' });
-  const erroAcomp = criar('div', { class: 'erro', id: 'aj-acomp-erro', role: 'alert' });
-  const salvarAcomp = criar('button', { class: 'btn btn-principal', id: 'aj-acomp-salvar', type: 'button', texto: 'Salvar' });
-  const cartaoAcomp = criar('div', { class: 'cartao', id: 'aj-acompanhamento' },
-    criar('h2', { texto: 'Acompanhamento' }),
-    criar('label', { class: 'campo' }, criar('span', { texto: 'Sequência: mínimo de estudo por dia (minutos)' }), sequenciaMin),
-    criar('p', { class: 'suave', texto: 'Um dia entra na sequência quando o estudo cumprido chega a esse mínimo.' }),
-    erroAcomp, salvarAcomp);
-  salvarAcomp.addEventListener('click', async () => {
-    const v = Number(sequenciaMin.value);
-    if (!Number.isInteger(v) || v < 5 || v > 600) { erroAcomp.textContent = 'Use de 5 a 600 minutos.'; return; }
-    erroAcomp.textContent = '';
-    try { await estado.alterar('settings', null, { sequencia_min: v }); } catch (err) { erroAcomp.textContent = err.message || 'Não foi possível salvar.'; }
-  });
-
   // Aparência: Automático (segue o aparelho), Claro ou Escuro, em botões como no controle financeiro.
   const tema = criar('div', { id: 'aj-tema', class: 'chips-escolha', role: 'group', 'aria-label': 'Tema' },
     ...[['auto', 'Automático', 'ti-device-mobile'], ['claro', 'Claro', 'ti-sun'], ['escuro', 'Escuro', 'ti-moon']].map(([v, t, i]) => {
@@ -300,7 +285,6 @@ export function iniciarAjustes({ estado, store }) {
   const painelNotif = montarPainelNotificacoes({ estado, store });
   const geral = criar('div', { id: 'aj-geral', class: 'aj-painel' },
     cartaoTema,
-    cartaoAcomp,
     cartaoFlash,
     cartaoImportar,
     cartaoBackup,
@@ -322,7 +306,6 @@ export function iniciarAjustes({ estado, store }) {
   // ---- horários
   function desenharAjustes() {
     const a = estado.ajustes();
-    if (document.activeElement !== sequenciaMin) sequenciaMin.value = String(a.sequencia_min);
     if (!cartaoFlash.contains(document.activeElement)) {
       fcNovos.value = String(a.flash_card_novos_dia); fcRevisoes.value = String(a.flash_card_revisoes_dia); fcFator.value = String(Number(a.flash_card_fator));
     }

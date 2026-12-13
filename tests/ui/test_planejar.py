@@ -200,3 +200,64 @@ class TestVinculos(PlanejarBase):
         b = self.db()['blocks'][0]
         self.assertEqual((b['baralho_id'], b['status']), ('bX', 'done'))
         self.assertEqual(self.db()['baralhos'][0]['id'], 'bX')
+
+
+class TestEstudoNoLugar(PlanejarBase):
+    def jogar(self, **kw):
+        return dict(kind='commitment', title='Jogar', date=TER, start_min=1020, end_min=1200, **kw)
+
+    def test_botao_so_aparece_no_nao_feito(self):
+        self.semear(blocos=[self.jogar()]); p = self.page
+        self.abrir_bloco_de_terca()
+        self.assertTrue(p.is_hidden('#bloco-estudei-no-lugar'))
+        p.click('#bloco-nao-feito')
+        self.assertTrue(p.is_visible('#bloco-estudei-no-lugar'))
+        self.assertEqual(p.inner_text('#bloco-estudei-no-lugar').strip(), 'Estudei no lugar?')
+
+    def test_estudei_no_lugar_grava_o_nao_feito_e_cria_o_estudo_cumprido_com_card(self):
+        self.semear(blocos=[self.jogar()]); p = self.page
+        self.abrir_bloco_de_terca()
+        p.click('#bloco-nao-feito'); p.fill('#bloco-no-lugar', 'Cansado')
+        p.click('#bloco-estudei-no-lugar')
+        p.wait_for_selector('#bloco-no-lugar-de')
+        self.assertIn('No lugar de Jogar · 17:00–20:00', p.inner_text('#bloco-no-lugar-de'))
+        self.assertEqual(p.inner_text('#folha-bloco h3'), 'Estudo no lugar')
+        self.assertTrue(p.is_hidden('#bloco-repetir'))
+        self.assertEqual((p.input_value('#bloco-inicio'), p.input_value('#bloco-fim')), ('17:00', '20:00'))
+        jogar = next(b for b in self.db()['blocks'] if b['title'] == 'Jogar')
+        self.assertEqual((jogar['status'], jogar['instead_note']), ('missed', 'Cansado'))
+        # Liga o card como em qualquer bloco, e muda o fim.
+        p.fill('#bloco-card-busca', 'T'); p.click('.card-opcao[data-card="cT"]')
+        p.fill('#bloco-titulo', 'Inglês'); p.fill('#bloco-fim', '19:00')
+        self.salvar_folha()
+        estudo = next(b for b in self.db()['blocks'] if b['title'] == 'Inglês')
+        self.assertEqual((estudo['status'], estudo['no_lugar_de'], estudo['card_id'], estudo['start_min'], estudo['end_min']), ('done', jogar['id'], 'cT', 1020, 1140))
+        # Na agenda: o não feito vira casca com título riscado; o estudo fica dentro, abaixo do título, com etiqueta.
+        casca = p.locator(f'.dia[data-data="{TER}"] .bloco.bloco-substituido')
+        self.assertEqual(casca.count(), 1)
+        self.assertEqual(casca.locator('.bloco-titulo').evaluate("e => getComputedStyle(e).textDecorationLine"), 'line-through')
+        dentro = p.locator(f'.dia[data-data="{TER}"] .bloco.bloco-estudo-no-lugar')
+        self.assertIn('Estudo no lugar', dentro.inner_text())
+        cx, dx = casca.bounding_box(), dentro.bounding_box()
+        self.assertGreaterEqual(dx['y'], cx['y'] + 18)
+        self.assertLessEqual(dx['y'] + dx['height'], cx['y'] + cx['height'] + 1)
+
+    def test_ocorrencia_de_fixa_tambem_pode_ter_estudo_no_lugar(self):
+        self.semear(commitments=[dict(id='F', title='Jogar', days=[2], start_min=1020, end_min=1200, valid_from=SEG)]); p = self.page
+        self.abrir_bloco_de_terca()
+        p.click('#bloco-nao-feito'); p.click('#bloco-estudei-no-lugar')
+        p.wait_for_selector('#bloco-no-lugar-de')
+        p.fill('#bloco-titulo', 'Inglês'); self.salvar_folha()
+        p.wait_for_function("window.__memdb.blocks.length === 2")
+        jogar = next(b for b in self.db()['blocks'] if b['title'] == 'Jogar')
+        estudo = next(b for b in self.db()['blocks'] if b['title'] == 'Inglês')
+        self.assertEqual((jogar['status'], jogar['commitment_id'], estudo['no_lugar_de']), ('missed', 'F', jogar['id']))
+
+    def test_folha_do_nao_feito_lista_o_estudo_e_abre_ele(self):
+        self.semear(blocos=[self.jogar(id='bJ', status='missed'), dict(id='bE', kind='commitment', title='Inglês', date=TER, start_min=1020, end_min=1140, status='done', no_lugar_de='bJ')])
+        p = self.page
+        p.click(f'.dia[data-data="{TER}"] .bloco.bloco-substituido .bloco-cabeca'); self.folha_aberta()
+        self.assertIn('Inglês · 17:00–19:00', p.inner_text('#bloco-no-lugar-caixa'))
+        self.assertEqual(p.inner_text('#bloco-estudei-no-lugar').strip(), 'Estudei mais alguma coisa no lugar?')
+        p.click('.bloco-estudo-no-lugar-item[data-bloco="bE"]')
+        p.wait_for_function("document.querySelector('#bloco-titulo').value === 'Inglês'")

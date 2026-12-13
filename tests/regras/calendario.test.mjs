@@ -269,3 +269,16 @@ test('blocosParaMarcar: compensado é um estado como os outros', () => {
   assert.deepEqual(blocosParaMarcar(bs, 'compensated').map((b) => b.id), [2, 3]);
   assert.deepEqual(blocosParaMarcar(bs, 'planned').map((b) => b.id), [1, 2]);
 });
+
+test('posicionar: estudo no lugar de um não feito fica dentro dele, mesmo começando junto', () => {
+  const pai = { id: 'J', start_min: 1020, end_min: 1200, status: 'missed' };
+  const estudo = { id: 'E', start_min: 1020, end_min: 1140, status: 'done', no_lugar_de: 'J' };
+  const [p, e] = posicionar([pai, estudo]);
+  assert.equal(p.fundo, true);
+  assert.equal(e.fundo, false);
+  assert.equal(e.total, 1);
+  assert.ok(e.camada > p.camada);
+  // Sem o vínculo, dois blocos que começam juntos dividem a largura (como antes).
+  const [a, b2] = posicionar([pai, { ...estudo, no_lugar_de: null }]);
+  assert.equal(a.total, 2); assert.equal(b2.total, 2);
+});

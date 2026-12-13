@@ -88,3 +88,43 @@ export function textoDaContagem({ planejados, cumpridos, nao_feitos, fixas = 0 }
   if (!total) return 'Nenhum bloco sai.';
   return `${total === 1 ? 'Sai' : 'Saem'} ${juntar(partes)}.`;
 }
+
+// "Limpar daqui para frente": a partir de `de`, nos dias da semana `dias` (1 = segunda … 7 = domingo), saem os blocos planejados
+// (avulsos e de fixas) e as fixas param de repetir nesses dias. Uma fixa que já começou termina na véspera e, se ainda
+// tiver outros dias, continua numa regra nova a partir de `de` (os blocos gravados desses outros dias passam para ela).
+// Com `manterMarcados`, blocos cumpridos, não feitos e compensados ficam (soltos da fixa que deixa de valer neles).
+export function planoDaquiParaFrente({ dados, de, dias, manterMarcados }) {
+  const escolhido = (data) => data >= de && dias.includes(diaDaSemana(data));
+  const marcado = (b) => !b.cancelled && b.status !== 'planned';
+  const compromissos = [];
+  const nomes = [];
+  const afetadas = new Set();
+  for (const c of dados.commitments || []) {
+    if (c.valid_to && c.valid_to < de) continue;
+    const tirar = c.days.filter((d) => dias.includes(d));
+    if (!tirar.length) continue;
+    const restantes = c.days.filter((d) => !dias.includes(d));
+    afetadas.add(c.id); nomes.push(c.title);
+    if (c.valid_from >= de) {
+      compromissos.push(restantes.length ? { tipo: 'dias', id: c.id, days: restantes } : { tipo: 'excluir', id: c.id });
+      continue;
+    }
+    const vespera = somaDias(de, -1);
+    if (!restantes.length) { compromissos.push({ tipo: 'encerrar', id: c.id, valid_to: vespera }); continue; }
+    const repontar = dados.blocks.filter((b) => b.commitment_id === c.id && b.date >= de && !dias.includes(diaDaSemana(b.date))).map((b) => b.id);
+    compromissos.push({ tipo: 'dividir', id: c.id, valid_to: vespera, nova: { ...c, id: undefined, days: restantes, valid_from: de, valid_to: c.valid_to }, repontar });
+  }
+  const removerBlocos = [];
+  const soltar = [];
+  const contagem = { planejados: 0, marcados: 0, compromissos: nomes };
+  for (const b of dados.blocks) {
+    if (!escolhido(b.date)) continue;
+    if (marcado(b) && manterMarcados) {
+      if (b.commitment_id && afetadas.has(b.commitment_id)) soltar.push(b.id);
+      continue;
+    }
+    removerBlocos.push(b.id);
+    if (!b.cancelled) contagem[marcado(b) ? 'marcados' : 'planejados'] += 1;
+  }
+  return { removerBlocos, soltar, compromissos, contagem };
+}

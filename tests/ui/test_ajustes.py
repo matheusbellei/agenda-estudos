@@ -28,8 +28,7 @@ class TestAjustes(UITest):
         self.assertEqual(tam('#aj-geral .cartao > h2'), '18px')
         self.assertEqual(tam('#aj-geral .campo > span'), '13px')
         self.assertEqual(tam('#aj-geral .cartao > p.suave'), '13px')
-        self.assertEqual(tam('#aj-sequencia'), '15px')
-        self.assertEqual(tam('#aj-acomp-salvar'), '15px')
+        self.assertEqual(tam('#aj-geral .cartao button.btn'), '15px')
 
     def test_sair_volta_ao_login(self):
         self.abrir_ajustes(); p = self.page
@@ -65,18 +64,10 @@ class TestAjustes(UITest):
 
 
 class TestAcompanhamentoAjustes(UITest):
-    def test_minimo_da_sequencia_grava(self):
+    def test_sem_cartao_de_acompanhamento(self):
         self.login(); self.ir('ajustes'); p = self.page
-        self.assertEqual(p.input_value('#aj-sequencia'), '30')
-        p.fill('#aj-sequencia', '45'); p.click('#aj-acomp-salvar')
-        p.wait_for_function("window.__memdb.settings.length === 1 && window.__memdb.settings[0].sequencia_min === 45")
-
-    def test_minimo_fora_da_faixa_da_erro(self):
-        self.login(); self.ir('ajustes'); p = self.page
-        p.fill('#aj-sequencia', '0'); p.click('#aj-acomp-salvar')
-        self.assertEqual(p.inner_text('#aj-acomp-erro'), 'Use de 5 a 600 minutos.')
-        self.assertEqual(self.db()['settings'], [])
-
+        self.assertEqual(p.locator('#aj-acompanhamento').count(), 0)
+        self.assertEqual(p.locator('#aj-sequencia').count(), 0)
 
 class TestFlashAjustes(UITest):
     def test_padroes_dos_flashcards_dos_cards(self):

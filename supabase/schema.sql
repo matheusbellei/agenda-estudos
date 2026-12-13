@@ -349,6 +349,8 @@ alter table public.settings add constraint settings_acompanhamento_check check (
 -- Diário: o que estudou no bloco (texto simples, opcional).
 alter table public.blocks add column if not exists diario text not null default '';
 alter table public.blocks add column if not exists motivo text not null default '';  -- não feito: o porquê
+-- Estudo feito no lugar de um bloco não feito: aponta para o bloco não feito (some se ele for apagado).
+alter table public.blocks add column if not exists no_lugar_de uuid references public.blocks(id) on delete set null;
 
 -- Tempos do modo foco (minutos) e som/vibração com o app aberto.
 alter table public.settings add column if not exists foco_min int not null default 25;
