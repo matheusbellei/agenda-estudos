@@ -219,9 +219,32 @@ export function iniciarCard({ estado: real, store }) {
       });
       extras.push(criar('p', { class: 'anexo-aviso', texto: 'Arquivo do Trello: anexe de novo' }), anexar, entrada);
     }
-    return criar('div', { class: `anexo anexo-${a.kind}`, 'data-anexo': a.id },
-      criar('div', { class: 'anexo-linha' }, criar('span', { class: 'anexo-tipo', 'aria-hidden': 'true', texto: a.kind === 'link' ? '🔗' : '📎' }), nome, excluirBtn),
+    // Link: o lápis troca a linha por um formulário com nome e endereço.
+    const editarBtn = a.kind === 'link'
+      ? criar('button', { type: 'button', class: 'btn-icone', 'data-acao': 'editar', 'aria-label': 'Editar link', title: 'Editar link' }, criar('i', { class: 'ti ti-pencil', 'aria-hidden': 'true' }))
+      : null;
+    const el = criar('div', { class: `anexo anexo-${a.kind}`, 'data-anexo': a.id },
+      criar('div', { class: 'anexo-linha' }, criar('span', { class: 'anexo-tipo', 'aria-hidden': 'true', texto: a.kind === 'link' ? '🔗' : '📎' }), nome, ...(editarBtn ? [editarBtn] : []), excluirBtn),
       ...(extras.length ? [criar('div', { class: 'anexo-pendente' }, ...extras)] : []));
+    editarBtn?.addEventListener('click', () => {
+      const n = criar('input', { type: 'text', class: 'anexo-editar-nome', 'aria-label': 'Nome do link', placeholder: 'Nome (opcional)', autocomplete: 'off' });
+      const u = criar('input', { type: 'url', class: 'anexo-editar-url', 'aria-label': 'Endereço do link', placeholder: 'https://…', autocomplete: 'off', inputmode: 'url' });
+      n.value = a.name === a.url ? '' : a.name; u.value = a.url || '';
+      const salvarL = criar('button', { type: 'submit', class: 'btn btn-principal anexo-editar-salvar', texto: 'Salvar link' });
+      const cancelarL = criar('button', { type: 'button', class: 'btn anexo-editar-cancelar', texto: 'Cancelar' });
+      const form = criar('form', { class: 'anexo-editar', novalidate: '' }, n, u, criar('div', { class: 'linha-botoes' }, salvarL, cancelarL));
+      const original = [...el.childNodes];
+      el.replaceChildren(form);
+      n.focus();
+      cancelarL.addEventListener('click', () => el.replaceChildren(...original));
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const url = u.value.trim();
+        if (!enderecoValido(url)) { erro('Use um endereço que comece com http:// ou https://.'); return; }
+        await tentar(() => estado.alterar('attachments', a.id, { name: n.value.trim() || url, url }));
+      });
+    });
+    return el;
   }
 
   function desenharAnexos() {

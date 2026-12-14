@@ -748,7 +748,8 @@ input[type="checkbox"] { accent-color: var(--mocha); }
 /* Espaço e alinhamento dos blocos da Semana. */
 .semana-grade { --bloco-min: 40px; }
 .dia-blocos .bloco:not(.bloco-curto) { min-height: var(--bloco-min); padding: 7px 10px; gap: 2px; }
-.dia-blocos .bloco:not(.bloco-curto) .bloco-cabeca { gap: 2px; }
+/* Blocos de uma linha (curtos e de 1 h): o mesmo espaço entre horário e título; os de duas linhas usam 2px entre as linhas. */
+.dia-blocos .bloco:not(.bloco-curto):not(.bloco-uma-hora) .bloco-cabeca { gap: 2px; }
 .dia-blocos .bloco:not(.bloco-curto) .bloco-marca { position: absolute; right: 10px; top: 7px; width: 14px; text-align: center; line-height: 1.2; }
 .dia-blocos .bloco-hora { line-height: 1.2; }
 .dia-blocos .bloco-curto { padding: 0 10px; gap: 6px; }
@@ -871,8 +872,7 @@ body:has(#tela-quadro:not([hidden])) .quadro-principal .quadro-colunas { margin-
   .dia-blocos .bloco:not(.bloco-curto) { padding: 10px 14px; min-height: var(--bloco-min); gap: 4px; }
   .dia-blocos .bloco:not(.bloco-curto) .bloco-marca { right: 14px; top: 10px; }
   .dia-blocos .bloco-curto { padding: 0 14px; gap: 8px; }
-  .dia-blocos .bloco-curto .bloco-cabeca { gap: 8px; }
-  .dia-blocos .bloco-uma-hora .bloco-cabeca { gap: 10px; }
+  .dia-blocos .bloco-curto .bloco-cabeca, .dia-blocos .bloco-uma-hora .bloco-cabeca { gap: 8px; }
   .faixa .livre { left: 8px; right: 8px; font-size: 13px; }
   .fatia-hora, .semana-grade .hora { font-size: 12px; }
 }
@@ -1065,3 +1065,9 @@ body:has(#tela-quadro:not([hidden])) .quadro-principal .quadro-colunas { margin-
 .quadro-tags.recolhida { width: 44px; padding-left: 4px; padding-right: 4px; gap: 0; }
 .quadro-tags.recolhida .tags-cabeca { justify-content: center; }
 @media (max-width: 900px) { .quadro-tags.recolhida { display: none; } }
+
+/* Editar link do card: nome e endereço no lugar da linha do anexo. */
+.anexo-editar { display: grid; gap: 8px; width: 100%; }
+.anexo-editar input { min-height: 44px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--borda-campo); background: var(--espuma); color: var(--espresso); font: inherit; }
+.anexo .anexo-linha .btn-icone[data-acao="editar"] { margin-left: auto; }
+.anexo .anexo-linha .btn-icone[data-acao="editar"] + .btn-icone { margin-left: 0; }

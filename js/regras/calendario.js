@@ -229,8 +229,8 @@ export function temBlocoAte(blocos, limite) {
   return blocos.some((b) => b.start_min < limite);
 }
 
-// Título de bloco: até 24 caracteres ao criar (os blocos curtos mostram o texto numa linha só).
-export const LIMITE_TITULO = 24;
+// Título de bloco: sem limite prático ao escrever (só um teto técnico); na agenda o que não couber é cortado com "…".
+export const LIMITE_TITULO = 120;
 
 // Bloco curto: 30 min ou menos. Desenhado numa linha, com horário e título cortado em "…" se não couber.
 export const ehCurto = (b) => b.end_min - b.start_min <= 30;

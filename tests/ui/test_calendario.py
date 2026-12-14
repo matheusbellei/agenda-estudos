@@ -462,6 +462,43 @@ class TestCartoesNovos(CalendarioBase):
         self.assertEqual(uma.locator('.bloco-hora').inner_text(), '12:00')
         self.assertIn('bloco-uma-hora', uma.get_attribute('class'))
 
+    def espacos_hora_titulo(self):
+        return self.page.evaluate("""() => [...document.querySelectorAll('.dia-blocos .bloco')].map(b => {
+          const h = b.querySelector('.bloco-hora').getBoundingClientRect(), t = b.querySelector('.bloco-titulo').getBoundingClientRect();
+          return [b.querySelector('.bloco-titulo').textContent, Math.round(t.x - h.right), Math.round(t.y - h.y)]; })""")
+
+    def test_espaco_entre_horario_e_texto_e_igual_nos_blocos_de_uma_linha(self):
+        self.preparar(blocks=[self.bloco(date=TER, start_min=a, end_min=b, title=t) for t, a, b in
+                              (('Cinco', 1020, 1025), ('Trinta', 1050, 1080), ('Uma hora', 1080, 1140))])
+        espacos = {t: d for t, d, _ in self.espacos_hora_titulo()}
+        self.assertEqual(len(set(espacos.values())), 1, espacos)
+        self.assertGreaterEqual(espacos['Uma hora'], 5)
+
+    def test_titulo_longo_corta_com_reticencias_sem_aumentar_o_bloco(self):
+        longo = 'Estudar o capítulo inteiro de Gênesis com anotações e flashcards'
+        tempos = ((480, 510), (540, 600), (660, 780))
+        self.preparar(blocks=[self.bloco(date=TER, start_min=a, end_min=b, title=longo) for a, b in tempos]
+                      + [self.bloco(date=SEG, start_min=a, end_min=b, title='Curto') for a, b in tempos])
+        p = self.page
+        for el in p.locator(f'.dia[data-data="{TER}"] .bloco').all():
+            t = el.locator('.bloco-titulo')
+            caixa, tb = el.bounding_box(), t.bounding_box()
+            self.assertLessEqual(tb['x'] + tb['width'], caixa['x'] + caixa['width'] + 0.5)
+            self.assertLessEqual(tb['y'] + tb['height'], caixa['y'] + caixa['height'] + 0.5)
+            self.assertTrue(t.evaluate('e => e.scrollWidth > e.clientWidth || e.scrollHeight > e.clientHeight'))
+            self.assertEqual(el.get_attribute('title'), longo)
+        alturas = lambda d: [el.bounding_box()['height'] for el in p.locator(f'.dia[data-data="{d}"] .bloco').all()]
+        self.assertEqual(alturas(TER), alturas(SEG))
+
+    def test_titulo_do_bloco_nao_tem_mais_limite_de_24(self):
+        self.preparar(blocks=[]); p = self.page
+        p.evaluate("import('/js/telas/bloco.js').then(m => m.abrirBloco({ novo: true, date: '%s', start_min: 600, end_min: 660 }))" % TER)
+        p.wait_for_selector('#bloco-titulo')
+        longo = 'Estudar o capítulo inteiro de Gênesis com anotações'
+        p.fill('#bloco-titulo', longo)
+        self.assertEqual(p.input_value('#bloco-titulo'), longo)
+        self.assertEqual(p.locator('#bloco-titulo-contador').count(), 0)
+
     def test_cabecalho_do_dia_tem_barra_e_resumo(self):
         self.preparar(blocks=[self.bloco(date=SEG, start_min=480, end_min=540, status='done'), self.bloco(date=SEG, start_min=600, end_min=660),
                               self.bloco(date=TER, start_min=480, end_min=540)])

@@ -228,7 +228,7 @@ test('ehCurto: até 30 min; o título de bloco tem limite de 24 caracteres', () 
   assert.equal(ehCurto(bl(450, 30)), true);
   assert.equal(ehCurto(bl(450, 15)), true);
   assert.equal(ehCurto(bl(450, 31)), false);
-  assert.equal(LIMITE_TITULO, 24);
+  assert.equal(LIMITE_TITULO, 120);
 });
 
 test('trechosLivres: só vão de 20 min ou mais entre os blocos', () => {

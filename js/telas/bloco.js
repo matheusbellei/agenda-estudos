@@ -152,14 +152,10 @@ export function abrirBloco(arg) {
   // "Estudei no lugar?": bloco novo, já cumprido, ligado ao bloco não feito.
   const noLugarDe = novo && arg.no_lugar_de ? estado.dados.blocks.find((b) => b.id === arg.no_lugar_de) || null : null;
 
+  // Sem limite de letras para escrever: na agenda, o que não couber é cortado com "…" e o título inteiro aparece ao tocar/passar o mouse.
   const titulo = criar('input', { id: 'bloco-titulo', type: 'text', autocomplete: 'off', maxlength: String(LIMITE_TITULO) });
   titulo.value = arg.title || '';
-  const contador = criar('small', { class: 'contador-titulo', id: 'bloco-titulo-contador', 'aria-live': 'polite' });
-  const atualizarContador = () => { contador.textContent = `${titulo.value.length}/${LIMITE_TITULO}`; contador.classList.toggle('no-limite', titulo.value.length >= LIMITE_TITULO); };
-  titulo.addEventListener('input', atualizarContador);
-  atualizarContador();
   const campoTitulo = campo('Título', titulo);
-  campoTitulo.append(contador);
   // Categoria em dois passos, como no controle financeiro: a tag e, se quiser, uma subtag dela.
   // As duas listas terminam com a opção de criar, que abre a janela da tela Tags por cima do bloco.
   const NOVA = '__nova__';
@@ -297,7 +293,7 @@ export function abrirBloco(arg) {
   }
   function sugerirTitulo() {
     const nova = sugestao();
-    if (nova && (!titulo.value.trim() || titulo.value === tituloAuto)) { titulo.value = nova.slice(0, LIMITE_TITULO); tituloAuto = titulo.value; atualizarContador(); }
+    if (nova && (!titulo.value.trim() || titulo.value === tituloAuto)) { titulo.value = nova.slice(0, LIMITE_TITULO); tituloAuto = titulo.value; }
   }
 
   function escolherCard(card) {

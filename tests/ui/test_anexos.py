@@ -36,6 +36,31 @@ class TestAnexos(QuadroBase):
         self.assertIn('Exemplo', p.inner_text('#card-anexos'))
         self.assertEqual(p.get_attribute('#card-anexos .anexo a', 'href'), 'https://exemplo.com')
 
+    def test_editar_link_salvo(self):
+        self.preparar_card(anexos=[{'kind': 'link', 'name': 'Resgate de Ló', 'url': 'https://exemplo.com/lo'}]); p = self.page
+        p.click('#card-anexos .anexo [data-acao="editar"]')
+        self.assertEqual(p.input_value('#card-anexos .anexo-editar-nome'), 'Resgate de Ló')
+        self.assertEqual(p.input_value('#card-anexos .anexo-editar-url'), 'https://exemplo.com/lo')
+        p.fill('#card-anexos .anexo-editar-url', 'ftp://errado')
+        p.click('#card-anexos .anexo-editar-salvar')
+        p.wait_for_selector('#card-erro:has-text("http")')
+        p.fill('#card-anexos .anexo-editar-nome', 'Resgate de Ló por Abrão')
+        p.fill('#card-anexos .anexo-editar-url', 'https://exemplo.com/sidim')
+        p.click('#card-anexos .anexo-editar-salvar')
+        p.wait_for_selector('#card-anexos .anexo a:has-text("Resgate de Ló por Abrão")')
+        p.click('#card-salvar'); p.wait_for_selector('#folha-card', state='hidden')
+        a = self.db()['attachments'][0]
+        self.assertEqual((a['name'], a['url']), ('Resgate de Ló por Abrão', 'https://exemplo.com/sidim'))
+
+    def test_editar_link_sem_nome_usa_o_endereco_e_cancelar_nao_muda(self):
+        self.preparar_card(anexos=[{'kind': 'link', 'name': 'Velho', 'url': 'https://exemplo.com'}]); p = self.page
+        p.click('#card-anexos .anexo [data-acao="editar"]')
+        p.fill('#card-anexos .anexo-editar-nome', 'Outro'); p.click('#card-anexos .anexo-editar-cancelar')
+        self.assertIn('Velho', p.inner_text('#card-anexos'))
+        p.click('#card-anexos .anexo [data-acao="editar"]')
+        p.fill('#card-anexos .anexo-editar-nome', '  '); p.click('#card-anexos .anexo-editar-salvar')
+        p.wait_for_selector('#card-anexos .anexo a:has-text("https://exemplo.com")')
+
     def test_card_nao_oferece_anexar_arquivo(self):
         self.preparar_card()
         self.assertEqual(self.page.locator('#anexo-arquivo, #anexo-arquivo-abrir').count(), 0)
