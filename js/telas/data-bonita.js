@@ -123,3 +123,56 @@ export function criarChipData({ id, rotulo, icone = 'ti-calendar', vazio = 'Defi
   }
   return { el, botao, campo, definir };
 }
+
+// Horário com o tema do app: botão "08:00" com relógio; abre duas colunas (horas e minutos de 5 em 5) logo abaixo.
+// Tocar na hora troca só a hora; tocar no minuto troca o minuto e fecha. Um minuto fora do passo (ex.: 07:42) aparece na lista.
+// O <input type=time> continua existindo, escondido, e guarda o valor. Devolve a caixa que substitui o input.
+export function melhorarHora(input, { passo = 5 } = {}) {
+  if (input.dataset.melhorado) return input.closest('.data-caixa') || input;
+  input.dataset.melhorado = '1';
+  input.classList.add('data-escondida');
+  input.tabIndex = -1;
+  const btn = criar('button', { type: 'button', class: 'data-btn hora-btn', 'aria-expanded': 'false' });
+  const painel = criar('div', { class: 'data-painel hora-painel', hidden: '' });
+  const caixa = criar('div', { class: 'data-caixa' });
+  if (input.parentNode) input.replaceWith(caixa);
+  caixa.append(input, btn, painel);
+  const dois = (n) => String(n).padStart(2, '0');
+  const atualizar = () => {
+    const v = input.value;
+    btn.replaceChildren(v ? criar('span', { texto: v }) : criar('span', { class: 'vazio', texto: '--:--' }), criar('i', { class: 'ti ti-clock', 'aria-hidden': 'true' }));
+    const rotulo = input.getAttribute('aria-label') || input.closest('label')?.querySelector('span')?.textContent || 'Horário';
+    btn.setAttribute('aria-label', `${rotulo}: ${v || 'sem horário'}`);
+  };
+  const nativo = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  Object.defineProperty(input, 'value', { configurable: true, get() { return nativo.get.call(this); }, set(v) { nativo.set.call(this, v); atualizar(); } });
+  input.addEventListener('input', atualizar);
+  input.addEventListener('change', atualizar);
+  const fechar = () => { painel.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
+  const gravar = (v) => {
+    nativo.set.call(input, v); atualizar();
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  function desenhar() {
+    const [h, m] = (input.value || '00:00').split(':').map(Number);
+    const minutos = [...new Set([...Array.from({ length: 60 / passo }, (_, i) => i * passo), m])].sort((a, b) => a - b);
+    const coluna = (rotulo, valores, atual, escolher) => criar('div', { class: 'hora-coluna', role: 'listbox', 'aria-label': rotulo },
+      ...valores.map((n) => {
+        const b = criar('button', { type: 'button', class: `hora-opcao${n === atual ? ' ativo' : ''}`, role: 'option', 'aria-selected': String(n === atual), 'data-v': dois(n), texto: dois(n) });
+        b.addEventListener('click', () => escolher(n));
+        return b;
+      }));
+    painel.replaceChildren(criar('div', { class: 'hora-colunas' },
+      coluna('Horas', Array.from({ length: 24 }, (_, i) => i), h, (n) => { gravar(`${dois(n)}:${dois(m)}`); desenhar(); }),
+      coluna('Minutos', minutos, m, (n) => { gravar(`${dois(h)}:${dois(n)}`); fechar(); btn.focus(); })));
+    painel.querySelectorAll('.hora-opcao.ativo').forEach((b) => { b.parentElement.scrollTop = b.offsetTop - b.parentElement.clientHeight / 2 + b.offsetHeight / 2; });
+  }
+  btn.addEventListener('click', () => {
+    if (!painel.hidden) { fechar(); return; }
+    painel.hidden = false; btn.setAttribute('aria-expanded', 'true'); desenhar();
+  });
+  fecharAoSair(caixa, painel, fechar);
+  atualizar();
+  return caixa;
+}

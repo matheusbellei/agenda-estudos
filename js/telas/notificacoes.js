@@ -2,6 +2,7 @@
 // e as preferências (lembrete padrão, resumo da manhã, pendências da noite, silêncio).
 import { horaTexto, minutosDe } from '../regras/datas.js';
 import * as aparelho from '../notificacoes.js';
+import { melhorarHora } from './data-bonita.js';
 
 export const OPCOES_LEMBRETE = [[-1, 'Nenhum'], [0, 'Na hora'], [5, '5 min antes'], [10, '10 min antes'], [15, '15 min antes'], [30, '30 min antes'], [60, '1 hora antes']];
 
@@ -58,10 +59,10 @@ export function montarPainelNotificacoes({ estado, store }) {
   const silencio = caixa('notif-silencio', 'Horário de silêncio');
   const silDe = hora('notif-silencio-de');
   const silAte = hora('notif-silencio-ate');
-  const camposSilencio = criar('div', { class: 'linha-campos' }, campo('De', silDe), campo('Até', silAte));
+  const camposSilencio = criar('div', { class: 'linha-campos' }, campo('De', melhorarHora(silDe)), campo('Até', melhorarHora(silAte)));
   const flash = caixa('notif-flash', 'Flashcards do dia');
   const flashHora = hora('notif-flash-hora');
-  const camposFlash = criar('div', { class: 'linha-campos' }, campo('Horário', flashHora));
+  const camposFlash = criar('div', { class: 'linha-campos' }, campo('Horário', melhorarHora(flashHora)));
   const salvar = criar('button', { type: 'button', class: 'btn btn-principal', id: 'notif-salvar', texto: 'Salvar' });
   const erroPrefs = criar('div', { class: 'erro', id: 'notif-prefs-erro', role: 'alert' });
   const msgPrefs = criar('div', { class: 'suave', id: 'notif-prefs-msg', role: 'status' });
@@ -84,9 +85,9 @@ export function montarPainelNotificacoes({ estado, store }) {
       criar('h2', { texto: 'O que avisar' }),
       campo('Lembrete antes do bloco (padrão)', antes),
       criar('p', { class: 'suave', texto: 'Cada bloco pode ter o seu, no campo Lembrete do formulário.' }),
-      resumo.el, criar('div', { class: 'notif-sub' }, campo('Horário do resumo', resumoHora),
+      resumo.el, criar('div', { class: 'notif-sub' }, campo('Horário do resumo', melhorarHora(resumoHora)),
         criar('p', { class: 'suave', texto: 'O que tem no dia, numa notificação.' })),
-      pend.el, criar('div', { class: 'notif-sub' }, campo('Horário das pendências', pendHora),
+      pend.el, criar('div', { class: 'notif-sub' }, campo('Horário das pendências', melhorarHora(pendHora)),
         criar('p', { class: 'suave', texto: 'Blocos do dia já terminados e ainda sem marcar como cumprido ou não feito.' })),
       flash.el, criar('div', { class: 'notif-sub' }, camposFlash,
         criar('p', { class: 'suave', texto: 'Quantos flashcards há para hoje (baralhos e cards), se houver algum.' })),

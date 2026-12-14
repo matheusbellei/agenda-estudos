@@ -9,7 +9,7 @@ import { horaTexto, minutosDe, somaDias, diaDaSemana, DIAS_CURTOS } from '../reg
 import { colunasComCards, arvoreParaEscolher } from '../regras/vinculos.js';
 import { abrirSeletor } from './vincular.js';
 import { registrarTextoNaoSalvo, pedirDescarte } from './folhas.js';
-import { melhorarData } from './data-bonita.js';
+import { melhorarData, melhorarHora } from './data-bonita.js';
 import { hojeDoApp } from './hoje-do-app.js';
 
 let estado = null;
@@ -631,7 +631,7 @@ export function abrirBloco(arg) {
     ...(noLugarDe ? [criar('p', { class: 'suave bloco-no-lugar-de-aviso', id: 'bloco-no-lugar-de', texto: `No lugar de ${noLugarDe.title || 'bloco'} · ${horaTexto(noLugarDe.start_min)}–${horaTexto(noLugarDe.end_min)} (fica como cumprido)` })] : []),
     areaEstado,
     campoTitulo, caixaEstudo, caixaBaralho, campoTag, campoSub, campoData,
-    criar('div', { class: 'linha-campos' }, campo('Início', inicio), campo('Fim', fim)),
+    criar('div', { class: 'linha-campos' }, campo('Início', melhorarHora(inicio)), campo('Fim', melhorarHora(fim))),
     ...(noLugarDe ? [] : [campo('Lembrete', lembrete)]), // estudo no lugar já foi feito: sem lembrete
     rotuloRepetir, painelRepeticao, erro, botoes, escopo);
   painel.addEventListener('submit', (e) => e.preventDefault());

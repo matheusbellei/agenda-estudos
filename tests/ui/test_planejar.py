@@ -285,3 +285,31 @@ class TestDatasBonitasNoBloco(PlanejarBase):
         self.assertEqual(p.input_value('#bloco-ate'), '2026-11-30')
         p.click(f'{caixa} .data-btn'); p.click(f'{caixa} .cal-limpar')
         self.assertEqual(p.input_value('#bloco-ate'), '')
+
+
+class TestHorarioComTema(PlanejarBase):
+    def test_horario_abre_colunas_do_app_e_troca_hora_e_minuto(self):
+        self.semear(blocos=[self.estudo()]); p = self.page
+        self.abrir_bloco_de_terca()
+        caixa = '#folha-bloco .data-caixa:has(#bloco-inicio)'
+        ini = p.input_value('#bloco-inicio')
+        self.assertEqual(p.inner_text(f'{caixa} .hora-btn').strip(), ini)
+        self.assertEqual(p.eval_on_selector('#bloco-inicio', 'e => getComputedStyle(e).opacity'), '0')
+        p.click(f'{caixa} .hora-btn')
+        self.assertEqual(p.locator(f'{caixa} .hora-coluna').count(), 2)
+        self.assertEqual(p.locator(f'{caixa} .hora-coluna >> nth=0 >> .hora-opcao').count(), 24)
+        self.assertEqual(p.get_attribute(f'{caixa} .hora-coluna >> nth=0 >> .hora-opcao.ativo', 'data-v'), ini[:2])
+        p.click(f'{caixa} .hora-coluna >> nth=0 >> .hora-opcao[data-v="10"]')
+        self.assertEqual(p.input_value('#bloco-inicio')[:2], '10')
+        self.assertTrue(p.is_visible(f'{caixa} .hora-painel'))   # hora não fecha; minuto fecha
+        p.click(f'{caixa} .hora-coluna >> nth=1 >> .hora-opcao[data-v="15"]')
+        self.assertEqual(p.input_value('#bloco-inicio'), '10:15')
+        self.assertTrue(p.is_hidden(f'{caixa} .hora-painel'))
+        self.assertEqual(p.inner_text(f'{caixa} .hora-btn').strip(), '10:15')
+
+    def test_minuto_fora_do_passo_aparece_na_lista(self):
+        self.semear(blocos=[dict(self.estudo(), start_min=462)]); p = self.page   # 07:42
+        self.abrir_bloco_de_terca()
+        caixa = '#folha-bloco .data-caixa:has(#bloco-inicio)'
+        p.click(f'{caixa} .hora-btn')
+        self.assertEqual(p.get_attribute(f'{caixa} .hora-coluna >> nth=1 >> .hora-opcao.ativo', 'data-v'), '42')

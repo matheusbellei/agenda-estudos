@@ -1071,3 +1071,14 @@ body:has(#tela-quadro:not([hidden])) .quadro-principal .quadro-colunas { margin-
 .anexo-editar input { min-height: 44px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--borda-campo); background: var(--espuma); color: var(--espresso); font: inherit; }
 .anexo .anexo-linha .btn-icone[data-acao="editar"] { margin-left: auto; }
 .anexo .anexo-linha .btn-icone[data-acao="editar"] + .btn-icone { margin-left: 0; }
+
+/* Horário com o tema do app: duas colunas (horas | minutos) logo abaixo do botão. */
+.hora-btn span { font-variant-numeric: tabular-nums; }
+.hora-painel { position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; min-width: 100%; }
+.hora-colunas { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; border: 1px solid var(--linha); background: var(--espuma); border-radius: 12px; padding: 8px;
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--espresso) 22%, transparent); }
+.hora-coluna { display: grid; gap: 2px; max-height: 216px; overflow-y: auto; scrollbar-width: thin; position: relative; }
+.hora-opcao { border: none; background: none; color: var(--espresso); border-radius: 8px; padding: 7px 0; font: inherit; font-size: 14px; font-variant-numeric: tabular-nums; cursor: pointer; }
+.hora-opcao:hover { background: var(--latte); }
+.hora-opcao.ativo { background: var(--mocha); color: var(--espuma); font-weight: 600; }
+.hora-opcao:focus-visible { outline: 2px solid var(--caramelo); outline-offset: -2px; }
