@@ -61,7 +61,16 @@ export function contagemDoGrupo(baralhos, porBaralho, grupoId) {
 export function filhosAoExcluirGrupo(baralhos, grupoId) {
   const grupo = baralhos.find((b) => b.id === grupoId);
   const cima = grupo ? paiValido(baralhos, grupo) : null;
-  return baralhos.filter((b) => paiValido(baralhos, b) === grupoId).sort(porNome).map((b) => ({ id: b.id, pai_id: cima }));
+  // Nome só não repete dentro do mesmo grupo: quem sobe e encontra o mesmo nome lá em cima ganha "(nome do grupo apagado)".
+  const chave = (n) => String(n).trim().toLowerCase();
+  const usados = new Set(baralhos.filter((b) => b.id !== grupoId && paiValido(baralhos, b) === cima).map((b) => chave(b.nome)));
+  return baralhos.filter((b) => paiValido(baralhos, b) === grupoId).sort(porNome).map((b) => {
+    if (!usados.has(chave(b.nome))) { usados.add(chave(b.nome)); return { id: b.id, pai_id: cima }; }
+    let nome = `${b.nome.trim()} (${grupo.nome.trim()})`;
+    for (let n = 2; usados.has(chave(nome)); n += 1) nome = `${b.nome.trim()} (${grupo.nome.trim()} ${n})`;
+    usados.add(chave(nome));
+    return { id: b.id, pai_id: cima, nome };
+  });
 }
 
 // Ordem de gravação na restauração do backup: o grupo antes do que está dentro dele (o banco exige o pai antes).

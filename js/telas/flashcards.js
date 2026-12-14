@@ -7,7 +7,7 @@ import { hojeDoApp } from './hoje-do-app.js';
 import { estudar } from './flash-sessao.js';
 import { marcacaoParaHtml, limparSaidaDoEditor } from '../regras/marcacao.js';
 import { criarEditor } from '../editor.js';
-import { paraHoje, validarFlashcard, pergunta, resposta, cardsComFlash } from '../regras/flash.js';
+import { paraHoje, validarFlashcard, pergunta, resposta, cardsComFlash, nomeRepetidoNoGrupo } from '../regras/flash.js';
 import { abrirCard } from './card.js';
 import { normalizar } from '../regras/busca.js';
 import { arvoreDeBaralhos, contagemDoGrupo, filhosAoExcluirGrupo, grupoQueDefineLimites } from '../regras/baralhos.js';
@@ -284,7 +284,7 @@ export function iniciarFlashcards({ estado }) {
     salvar.addEventListener('click', async () => {
       const texto = nome.value.trim();
       if (!texto) { erro.textContent = 'Dê um nome ao grupo.'; return; }
-      if (estado.dados.baralhos.some((b) => b.id !== grupo?.id && b.nome.trim().toLowerCase() === texto.toLowerCase())) { erro.textContent = 'Já existe um baralho ou grupo com esse nome.'; return; }
+      if (nomeRepetidoNoGrupo(estado.dados.baralhos, texto, pai.value, grupo?.id)) { erro.textContent = 'Já existe um baralho ou grupo com esse nome neste grupo.'; return; }
       try {
         // Campo vazio não vale como 0.
         const n = novosG.value.trim() === '' ? NaN : Number(novosG.value); const r = revisoesG.value.trim() === '' ? NaN : Number(revisoesG.value);
@@ -296,13 +296,13 @@ export function iniciarFlashcards({ estado }) {
         else await estado.criar('baralhos', { ...dados, e_grupo: true });
         fechar();
       } catch (err) {
-        erro.textContent = /registro igual/.test(err.message || '') ? 'Já existe um baralho ou grupo com esse nome.' : err.message || 'Não foi possível salvar.';
+        erro.textContent = /registro igual/.test(err.message || '') ? 'Já existe um baralho ou grupo com esse nome neste grupo.' : err.message || 'Não foi possível salvar.';
       }
     });
     excluir.addEventListener('click', async () => {
       if (!window.confirm(`Excluir o grupo "${grupo.nome}"? Os baralhos de dentro não são apagados: sobem um nível.`)) return;
       try {
-        for (const f of filhosAoExcluirGrupo(estado.dados.baralhos, grupo.id)) await estado.alterar('baralhos', f.id, { pai_id: f.pai_id });
+        for (const { id: fid, ...mudanca } of filhosAoExcluirGrupo(estado.dados.baralhos, grupo.id)) await estado.alterar('baralhos', fid, mudanca);
         await estado.excluir('baralhos', grupo.id);
         fechados.delete(grupo.id); guardarFechados();
         fechar();
@@ -321,12 +321,12 @@ export function iniciarFlashcards({ estado }) {
     criarBtn.addEventListener('click', async () => {
       const texto = nome.value.trim();
       if (!texto) { erro.textContent = 'Dê um nome ao baralho.'; return; }
-      if (estado.dados.baralhos.some((b) => b.nome.trim().toLowerCase() === texto.toLowerCase())) { erro.textContent = 'Já existe um baralho com esse nome.'; return; }
+      if (nomeRepetidoNoGrupo(estado.dados.baralhos, texto, pai.value)) { erro.textContent = 'Já existe um baralho ou grupo com esse nome neste grupo.'; return; }
       try {
         const b = await estado.criar('baralhos', { nome: texto, pai_id: pai.value || null });
         aberto = b.id; fechar(); desenhar();
       } catch (err) {
-        erro.textContent = /registro igual/.test(err.message || '') ? 'Já existe um baralho com esse nome.' : err.message || 'Não foi possível criar.';
+        erro.textContent = /registro igual/.test(err.message || '') ? 'Já existe um baralho ou grupo com esse nome neste grupo.' : err.message || 'Não foi possível criar.';
       }
     });
   }
@@ -374,6 +374,7 @@ export function iniciarFlashcards({ estado }) {
       const vazioNaN = (i) => (i.value.trim() === '' ? NaN : Number(i.value));
       const f = vazioNaN(fator); const n = vazioNaN(novos); const r = vazioNaN(revisoes); const t = nome.value.trim();
       if (!t) { erro.textContent = 'Dê um nome ao baralho.'; return; }
+      if (nomeRepetidoNoGrupo(estado.dados.baralhos, t, pai.value, b.id)) { erro.textContent = 'Já existe um baralho ou grupo com esse nome neste grupo.'; return; }
       if (!(f >= 1.3 && f <= 5)) { erro.textContent = 'Use um fator de 1,3 a 5.'; return; }
       if (!Number.isInteger(n) || n < 0 || n > 999 || !Number.isInteger(r) || r < 0 || r > 9999) { erro.textContent = 'Use de 0 a 999 novos e de 0 a 9999 revisões por dia.'; return; }
       erro.textContent = ''; salvo.textContent = '';
@@ -382,7 +383,7 @@ export function iniciarFlashcards({ estado }) {
         ajustesAbertos = true; avisoSalvo = 'Ajustes salvos.';
         const novo = estado.dados.baralhos.find((x) => x.id === b.id);
         if (novo && aberto === b.id) { baralho(novo); document.querySelector('#baralho-salvar')?.focus(); }
-      } catch (err) { erro.textContent = /registro igual/.test(err.message || '') ? 'Já existe um baralho com esse nome.' : err.message || 'Não foi possível salvar.'; }
+      } catch (err) { erro.textContent = /registro igual/.test(err.message || '') ? 'Já existe um baralho ou grupo com esse nome neste grupo.' : err.message || 'Não foi possível salvar.'; }
     });
     excluir.addEventListener('click', async () => {
       const n = estado.dados.flashcards.filter((f) => f.baralho_id === b.id).length;

@@ -849,10 +849,10 @@ body:has(#tela-quadro:not([hidden])) .quadro-colunas { margin-inline: -12px; pad
 .btn-texto { border-color: transparent; background: none; color: var(--mocha); font-weight: 600; padding-inline: 8px; }
 #quadro-busca-cards { width: 220px; background: var(--espuma); border: 1px solid var(--borda-campo); border-radius: 10px; padding: 9px 12px; }
 .coluna-contagem { font-size: 12px; color: var(--texto-suave); font-variant-numeric: tabular-nums; padding: 0 4px; }
-#quadro-tags-abrir, #quadro-tags-reabrir { display: none; }
+#quadro-tags-abrir { display: none; }
 body:has(#tela-quadro:not([hidden])) .quadro-principal .quadro-colunas { margin-inline: 0; padding-inline: 0; scroll-padding-inline: 0; }
 .quadro-tags-fundo { display: none; }
-@media (min-width: 901px) { .quadro-tags.aberta { position: sticky; } #quadro-tags-reabrir { display: inline-flex; } }
+@media (min-width: 901px) { .quadro-tags.aberta { position: sticky; } }
 @media (max-width: 900px) {
   .quadro-layout { display: block; }
   #quadro-tags-abrir { display: inline-flex; }
@@ -1058,3 +1058,10 @@ body:has(#tela-quadro:not([hidden])) .quadro-principal .quadro-colunas { margin-
 .cal-dia.hoje { box-shadow: inset 0 0 0 1px var(--caramelo); }
 .cal-dia.ativo { background: var(--mocha); color: var(--espuma); font-weight: 600; }
 .cal-dia:focus-visible, .cal-nav:focus-visible { outline: 2px solid var(--caramelo); outline-offset: 1px; }
+
+/* Barra de tags do Quadro: botões só com ícone no topo; fechada, vira uma faixa estreita com o » no mesmo canto do «. */
+.tags-cabeca-acoes { display: flex; align-items: center; gap: 2px; }
+.tags-cabeca .btn-icone:disabled { opacity: .35; }
+.quadro-tags.recolhida { width: 44px; padding-left: 4px; padding-right: 4px; gap: 0; }
+.quadro-tags.recolhida .tags-cabeca { justify-content: center; }
+@media (max-width: 900px) { .quadro-tags.recolhida { display: none; } }

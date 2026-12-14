@@ -397,6 +397,13 @@ test('flashcards: padrões e validações', () => {
   const bar = id(as(A, `insert into baralhos(nome) values ('Vocabulário') returning id`));
   assert.equal(psql(DB, `select fator||':'||novos_dia||':'||revisoes_dia from baralhos where id='${bar}'`), '2.5:20:200');
   fails(() => as(A, `insert into baralhos(nome) values ('vocabulário ')`), /duplicate key/);
+  // Mesmo nome pode em grupos diferentes; no mesmo grupo, não.
+  const gEsp = id(as(A, `insert into baralhos(nome, e_grupo) values ('Espanhol', true) returning id`));
+  const gIng = id(as(A, `insert into baralhos(nome, e_grupo) values ('Inglês', true) returning id`));
+  as(A, `insert into baralhos(nome, pai_id) values ('Conjugação', '${gEsp}')`);
+  as(A, `insert into baralhos(nome, pai_id) values ('Conjugação', '${gIng}')`);
+  as(A, `insert into baralhos(nome) values ('Conjugação')`);
+  fails(() => as(A, `insert into baralhos(nome, pai_id) values (' conjugação', '${gEsp}')`), /duplicate key/);
   fails(() => as(A, `insert into baralhos(nome, fator) values ('X', 1.2)`), /check constraint/);
   fails(() => as(A, `insert into baralhos(nome, novos_dia) values ('Y', -1)`), /check constraint/);
   fails(() => as(A, `insert into flashcards(tipo, frente) values ('basico', 'sem dono')`), /check constraint/);

@@ -365,6 +365,14 @@ def BG(id, nome, pai=None, grupo=False):
 
 
 class TestGrupos(FlashBase):
+    def test_mesmo_nome_em_grupos_diferentes_pode_no_mesmo_grupo_nao(self):
+        self.entrar(baralhos=[BG('esp', 'Espanhol', grupo=True), BG('ing', 'Inglês', grupo=True), BG('v1', 'Verbos', pai='esp')]); p = self.page
+        self.ir('flashcards')
+        p.click('#flash-novo-grupo'); p.fill('#grupo-nome', 'Verbos'); self.escolher_grupo('#grupo-pai', 'ing'); p.click('#grupo-salvar')
+        p.wait_for_function("window.__memdb.baralhos.filter(b => b.nome === 'Verbos').length === 2")
+        p.click('#flash-novo-baralho'); p.fill('#baralho-novo-nome', 'verbos '); self.escolher_grupo('#baralho-novo-pai', 'esp'); p.click('#baralho-criar')
+        self.assertEqual(p.inner_text('#baralho-janela .erro'), 'Já existe um baralho ou grupo com esse nome neste grupo.')
+
     def test_criar_grupo_e_colocar_baralho_dentro(self):
         self.entrar(baralhos=[BAR]); p = self.page
         self.ir('flashcards')

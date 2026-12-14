@@ -208,3 +208,16 @@ test('opcoesDeAlternativas: ignora alternativas vazias; resposta é a certa', ()
   assert.equal(o.length, 2);
   assert.deepEqual(resposta(ALT, 'frente'), { texto: 'Leste' });
 });
+
+// ---- Nomes de baralho e grupo: só não podem repetir dentro do mesmo grupo ----
+import { nomeRepetidoNoGrupo } from '../../js/regras/flash.js';
+
+test('nomeRepetidoNoGrupo: mesmo nome em grupos diferentes pode; no mesmo grupo (ou ambos soltos) não', () => {
+  const bs = [{ id: 'esp', nome: 'Espanhol', pai_id: null }, { id: 'ing', nome: 'Inglês', pai_id: null },
+    { id: 'v1', nome: 'Verbos', pai_id: 'esp' }];
+  assert.equal(nomeRepetidoNoGrupo(bs, 'Verbos', 'ing'), false);
+  assert.equal(nomeRepetidoNoGrupo(bs, ' verbos ', 'esp'), true);
+  assert.equal(nomeRepetidoNoGrupo(bs, 'Verbos', null), false);
+  assert.equal(nomeRepetidoNoGrupo(bs, 'espanhol', null), true);
+  assert.equal(nomeRepetidoNoGrupo(bs, 'Verbos', 'esp', 'v1'), false); // ele mesmo
+});

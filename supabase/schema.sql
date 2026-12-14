@@ -465,7 +465,7 @@ create table if not exists public.baralhos (
   revisoes_dia int not null default 200 check (revisoes_dia between 0 and 9999),
   criado_em    timestamptz not null default now()
 );
-create unique index if not exists baralhos_nome_unico on public.baralhos (owner_id, lower(trim(nome)));
+-- (o índice de nome único por pessoa foi trocado por um por grupo, mais abaixo: ver migracao-2026-12-nome-por-grupo.sql)
 
 -- Flashcard: de um baralho OU de um card (nunca os dois). Tipos: básico, invertido (frente e verso), lacuna, digitar.
 create table if not exists public.flashcards (
@@ -564,6 +564,10 @@ alter table public.baralhos add column if not exists e_grupo boolean not null de
 alter table public.baralhos add column if not exists pai_id uuid references public.baralhos(id) on delete set null;
 alter table public.baralhos drop constraint if exists baralhos_pai_check;
 alter table public.baralhos add constraint baralhos_pai_check check (pai_id is null or pai_id <> id);
+-- Nome só não repete dentro do mesmo grupo (Espanhol › Verbos e Inglês › Verbos podem existir).
+drop index if exists public.baralhos_nome_unico;
+create unique index if not exists baralhos_nome_no_grupo on public.baralhos
+  (owner_id, coalesce(pai_id, '00000000-0000-0000-0000-000000000000'::uuid), lower(trim(nome)));
 create index if not exists baralhos_pai_idx on public.baralhos (pai_id);
 
 -- A regra de acesso de baralhos não pode consultar baralhos (recursão): esta função confere por fora

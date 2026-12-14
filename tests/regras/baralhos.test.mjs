@@ -63,3 +63,9 @@ test('grupoQueDefineLimites: o grupo mais de cima com limites manda; sem nenhum,
   assert.equal(grupoQueDefineLimites(soEs, 've').id, 'es');
   assert.equal(grupoQueDefineLimites(soEs, 'in'), null);
 });
+
+test('filhosAoExcluirGrupo: se o nome já existe no grupo de cima, ganha o nome do grupo apagado entre parênteses', () => {
+  const bs = [{ id: 'g', nome: 'Inglês', e_grupo: true, pai_id: null }, { id: 'v', nome: 'Verbos', e_grupo: false, pai_id: 'g' },
+    { id: 'x', nome: 'Gramática', e_grupo: false, pai_id: 'g' }, { id: 'r', nome: 'verbos', e_grupo: false, pai_id: null }];
+  assert.deepEqual(filhosAoExcluirGrupo(bs, 'g'), [{ id: 'x', pai_id: null }, { id: 'v', pai_id: null, nome: 'Verbos (Inglês)' }]);
+});

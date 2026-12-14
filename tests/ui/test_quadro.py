@@ -328,6 +328,26 @@ class TestBarraDeTags(QuadroBase):
                                  {'id': 'g', 'name': 'Gramática', 'parent_id': 'm', 'color': '#2471A3'}, {'id': 'e', 'name': 'Exatas', 'color': '#1E8449'}])
         self.seed('card_categories', [{'card_id': self.card_id('Verbos'), 'category_id': 'f'}, {'card_id': self.card_id('Funções'), 'category_id': 'e'}])
         self.page.reload(); self.page.wait_for_selector('#app', state='visible'); self.ir('quadro')
+        self.page.click('#quadro-tags-tudo')  # os grupos começam recolhidos
+
+    def test_grupos_comecam_recolhidos_e_o_botao_abre_e_recolhe_todos(self):
+        self.preparar(cards=[])
+        self.seed('categories', [{'id': 'm', 'name': 'Idiomas', 'color': '#2471A3'}, {'id': 'f', 'name': 'Vocabulário', 'parent_id': 'm', 'color': '#2471A3'},
+                                 {'id': 'x', 'name': 'Exatas', 'color': '#1E8449'}, {'id': 'y', 'name': 'Física', 'parent_id': 'x', 'color': '#1E8449'}])
+        p = self.page; p.reload(); p.wait_for_selector('#app', state='visible'); self.ir('quadro')
+        self.assertEqual(p.locator('#quadro-tags .fq-linha.nivel-1').count(), 0)
+        tudo = '#quadro-tags-tudo'
+        self.assertEqual(p.inner_text(tudo).strip(), '')  # só ícone
+        self.assertEqual(p.get_attribute(tudo, 'aria-label'), 'Abrir todos os grupos')
+        p.click(tudo)
+        self.assertEqual(p.locator('#quadro-tags .fq-linha.nivel-1').count(), 2)
+        self.assertEqual(p.get_attribute(tudo, 'aria-label'), 'Recolher todos os grupos')
+        p.click(tudo)
+        self.assertEqual(p.locator('#quadro-tags .fq-linha.nivel-1').count(), 0)
+        # Abrir um grupo só pela seta; com um aberto, o botão recolhe.
+        p.click('#quadro-tags [data-tag-linha="m"] .fq-seta')
+        self.assertEqual(p.locator('#quadro-tags .fq-linha.nivel-1').count(), 1)
+        self.assertEqual(p.get_attribute(tudo, 'aria-label'), 'Recolher todos os grupos')
 
     def test_marcar_a_tag_marca_as_subtags_e_o_chip_aparece_com_x(self):
         self.preparar_tags(); p = self.page
@@ -352,9 +372,17 @@ class TestBarraDeTags(QuadroBase):
         self.assertEqual(self.titulos('Backlog'), ['Verbos', 'Funções'])
         self.assertEqual(p.locator('#quadro-tags [data-modo]').count(), 0)
 
-    def test_recolher_e_reabrir_a_barra(self):
+    def test_recolher_e_reabrir_a_barra_pelo_mesmo_canto(self):
         self.preparar_tags(); p = self.page
+        antes = p.locator('#quadro-tags-recolher').bounding_box()
         p.click('#quadro-tags-recolher')
-        self.assertFalse(p.is_visible('#quadro-tags'))
+        self.assertIn('recolhida', p.get_attribute('#quadro-tags', 'class'))
+        self.assertEqual(p.locator('#quadro-tags h2').count(), 0)
+        self.assertEqual(p.locator('#quadro-topo #quadro-tags-reabrir, .quadro-topo #quadro-tags-reabrir').count(), 0)
+        depois = p.locator('#quadro-tags #quadro-tags-reabrir').bounding_box()
+        self.assertLess(abs(depois['y'] - antes['y']), 4)  # mesma altura, no topo da faixa da barra
+        self.assertLess(depois['x'], 80)
+        self.assertEqual(p.inner_text('#quadro-tags-reabrir').strip(), '»')
         p.click('#quadro-tags-reabrir')
-        self.assertTrue(p.is_visible('#quadro-tags'))
+        self.assertTrue(p.is_visible('#quadro-tags h2'))
+        self.assertLess(abs(p.locator('#quadro-tags-recolher').bounding_box()['y'] - antes['y']), 1)

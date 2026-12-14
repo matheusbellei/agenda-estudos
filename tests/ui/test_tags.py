@@ -127,6 +127,8 @@ class TestSubtagsNasTelas(TagsBase):
     def test_filtro_da_mae_mostra_cards_das_subtags(self):
         self.abrir_tags(**self.SEED); p = self.page
         self.ir('quadro')
+        self.assertEqual(p.locator('#quadro-tags .nivel-1[data-tag-linha="f"]').count(), 0)  # grupos começam recolhidos
+        p.click('#quadro-tags-tudo')
         self.assertEqual(p.locator('#quadro-tags .nivel-1[data-tag-linha="f"]').count(), 1)
         p.click('#quadro-tags [data-tag="m"]')
         self.assertEqual(p.locator('.cartao-card').count(), 1)

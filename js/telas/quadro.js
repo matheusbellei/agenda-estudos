@@ -105,7 +105,8 @@ export function iniciarQuadro({ estado, abrirCard }) {
   let buscaCard = '';
   let barraRecolhida = false;
   let painelAberto = false; // no celular a barra vira um painel que sobe de baixo
-  const gruposFechados = new Set();
+  // Grupos de tags começam recolhidos; só os que a pessoa abre ficam abertos (enquanto a tela estiver aberta).
+  const gruposAbertos = new Set();
   let arquivoAberto = false;
   let aviso = '';
   let novoCardEm = null;
@@ -516,8 +517,18 @@ export function iniciarQuadro({ estado, abrirCard }) {
     const busca = criar('input', { id: 'quadro-tags-busca', type: 'search', placeholder: 'Buscar tag', 'aria-label': 'Buscar tag', autocomplete: 'off' });
     busca.value = buscaTag;
     busca.addEventListener('input', () => { buscaTag = busca.value; desenharBarra(); });
-    const recolher = criar('button', { type: 'button', class: 'btn-icone', id: 'quadro-tags-recolher', 'aria-label': 'Recolher barra de tags', texto: '«' });
+    const recolher = criar('button', { type: 'button', class: 'btn-icone tags-alternar', id: 'quadro-tags-recolher', 'aria-label': 'Fechar barra de tags', title: 'Fechar barra de tags', texto: '«' });
     recolher.addEventListener('click', () => { barraRecolhida = true; painelAberto = false; desenhar(); });
+    // Recolher tudo / abrir tudo: só ícone.
+    const comFilhas = emOrdem(cats).filter((c) => !c.parent_id && filhasDe(cats, c.id).length).map((c) => c.id);
+    const algumAberto = comFilhas.some((id) => gruposAbertos.has(id));
+    const tudo = criar('button', { type: 'button', class: 'btn-icone', id: 'quadro-tags-tudo', 'aria-label': algumAberto ? 'Recolher todos os grupos' : 'Abrir todos os grupos',
+      title: algumAberto ? 'Recolher todos os grupos' : 'Abrir todos os grupos' }, criar('i', { class: `ti ${algumAberto ? 'ti-chevrons-up' : 'ti-chevrons-down'}`, 'aria-hidden': 'true' }));
+    tudo.disabled = !comFilhas.length;
+    tudo.addEventListener('click', () => {
+      if (algumAberto) gruposAbertos.clear(); else comFilhas.forEach((id) => gruposAbertos.add(id));
+      desenharBarra();
+    });
     const q = normalizar(buscaTag.trim());
     const casa = (c) => !q || normalizar(c.name).includes(q);
     const linhas = [];
@@ -534,9 +545,9 @@ export function iniciarQuadro({ estado, abrirCard }) {
       const filhas = filhasDe(cats, m.id);
       const filhasVisiveis = filhas.filter(casa);
       if (q && !casa(m) && !filhasVisiveis.length) continue;
-      const fechado = !q && gruposFechados.has(m.id);
+      const fechado = !q && !gruposAbertos.has(m.id);
       const seta = criar('button', { type: 'button', class: 'fq-seta', 'aria-label': `${fechado ? 'Abrir' : 'Recolher'} ${m.name}`, 'aria-expanded': String(!fechado), texto: filhas.length ? (fechado ? '›' : '⌄') : '' });
-      if (filhas.length) seta.addEventListener('click', () => { if (fechado) gruposFechados.delete(m.id); else gruposFechados.add(m.id); desenharBarra(); });
+      if (filhas.length) seta.addEventListener('click', () => { if (fechado) gruposAbertos.add(m.id); else gruposAbertos.delete(m.id); desenharBarra(); });
       else seta.disabled = true;
       const linha = (c, nivel, nome) => criar('div', { class: `fq-linha nivel-${nivel}${selecionados.has(c.id) ? ' marcada' : ''}`, 'data-tag-linha': c.id },
         nivel === 0 ? seta : criar('span', { class: 'fq-seta' }), caixa(c, nivel),
@@ -545,11 +556,19 @@ export function iniciarQuadro({ estado, abrirCard }) {
       linhas.push(linha(m, 0, m.name));
       if (!fechado) for (const f of (q && !casa(m) ? filhasVisiveis : filhas)) linhas.push(linha(f, 1, f.name));
     }
-    barra.hidden = barraRecolhida && !painelAberto;
+    // Fechada (computador): a barra vira uma faixa estreita com o botão de abrir no mesmo canto onde estava o de fechar.
+    const fechada = barraRecolhida && !painelAberto;
+    barra.classList.toggle('recolhida', fechada);
     barra.classList.toggle('aberta', painelAberto);
     fundoPainel.hidden = !painelAberto;
+    if (fechada) {
+      const reabrir = criar('button', { type: 'button', class: 'btn-icone tags-alternar', id: 'quadro-tags-reabrir', 'aria-label': 'Abrir barra de tags', title: 'Abrir barra de tags', texto: '»' });
+      reabrir.addEventListener('click', () => { barraRecolhida = false; desenhar(); });
+      barra.replaceChildren(criar('div', { class: 'tags-cabeca' }, reabrir));
+      return;
+    }
     barra.replaceChildren(
-      criar('div', { class: 'tags-cabeca' }, criar('h2', { texto: 'Tags' }), recolher),
+      criar('div', { class: 'tags-cabeca' }, criar('h2', { texto: 'Tags' }), criar('div', { class: 'tags-cabeca-acoes' }, tudo, recolher)),
       busca,
       criar('div', { class: 'fq-linha fq-todos' }, criar('span', { class: 'fq-nome', texto: 'Todos os cards' }), criar('span', { class: 'fq-contagem', texto: String(total) })),
       criar('div', { class: 'tags-arvore' }, ...(linhas.length ? linhas : [criar('p', { class: 'suave', texto: 'Nenhuma tag encontrada.' })])));
@@ -572,8 +591,6 @@ export function iniciarQuadro({ estado, abrirCard }) {
     limpar.addEventListener('click', () => { selecionados = new Set(); desenhar(); });
     const abrirTags = criar('button', { type: 'button', class: 'btn', id: 'quadro-tags-abrir', 'aria-label': 'Filtrar por tags', texto: un.length ? `Tags (${un.length})` : 'Tags' });
     abrirTags.addEventListener('click', () => { barraRecolhida = false; painelAberto = true; desenhar(); });
-    const reabrir = criar('button', { type: 'button', class: 'btn', id: 'quadro-tags-reabrir', 'aria-label': 'Mostrar barra de tags', texto: '» Tags' });
-    reabrir.addEventListener('click', () => { barraRecolhida = false; desenhar(); });
     const arquivados = estado.dados.cards.filter((c) => c.archived && !c.is_fixed).length;
     const busca = criar('input', { id: 'quadro-busca-cards', type: 'search', placeholder: 'Buscar cards', 'aria-label': 'Buscar cards', autocomplete: 'off' });
     busca.value = buscaCard;
@@ -587,7 +604,7 @@ export function iniciarQuadro({ estado, abrirCard }) {
     });
     topo.replaceChildren(
       criar('div', { class: 'filtro-ativos' }, ...(un.length ? [criar('span', { class: 'suave', texto: 'Filtrando por' }), ...chips, limpar] : [])),
-      ...(barraRecolhida ? [reabrir] : []), abrirTags, busca, btn);
+      abrirTags, busca, btn);
     if (foco) { const b = topo.querySelector('#quadro-busca-cards'); b.focus(); b.setSelectionRange(b.value.length, b.value.length); }
   }
 

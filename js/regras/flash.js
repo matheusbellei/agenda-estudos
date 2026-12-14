@@ -209,3 +209,10 @@ export function opcoesDeAlternativas(flashcard, aleatorio = Math.random) {
   }
   return opcoes;
 }
+
+// Baralhos e grupos podem ter o mesmo nome em grupos diferentes (Espanhol › Verbos e Inglês › Verbos);
+// só não pode repetir dentro do mesmo grupo (ou entre os soltos), sem diferença de maiúscula e espaço.
+export function nomeRepetidoNoGrupo(baralhos, nome, paiId, ignorarId = null) {
+  const chave = String(nome).trim().toLowerCase();
+  return baralhos.some((b) => b.id !== ignorarId && (b.pai_id || null) === (paiId || null) && b.nome.trim().toLowerCase() === chave);
+}

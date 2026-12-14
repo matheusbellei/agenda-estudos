@@ -74,8 +74,8 @@
     if (t === 'lists' && linha.is_done && outras.some((x) => x.owner_id === linha.owner_id && x.is_done)) throw duplicada('lists_uma_concluida');
     if (t === 'blocks' && linha.commitment_id != null && igual(['commitment_id', 'date'])) throw duplicada('blocks_commitment_id_date_key');
     if (t === 'occurrences' && igual(['card_id', 'date'])) throw duplicada('occurrences_card_id_date_key');
-    if (t === 'baralhos' && outras.some((l) => l.owner_id === linha.owner_id
-      && String(l.nome).trim().toLowerCase() === String(linha.nome).trim().toLowerCase())) throw duplicada('baralhos_nome_unico');
+    if (t === 'baralhos' && outras.some((l) => l.owner_id === linha.owner_id && (l.pai_id || null) === (linha.pai_id || null)
+      && String(l.nome).trim().toLowerCase() === String(linha.nome).trim().toLowerCase())) throw duplicada('baralhos_nome_no_grupo');
     if (t === 'flash_lados' && igual(['flashcard_id', 'lado'])) throw duplicada('flash_lados_flashcard_id_lado_key');
     if (t === 'flash_dias' && igual(['owner_id', 'data'])) throw duplicada('flash_dias_owner_id_data_key');
     if (t === 'modelos' && outras.some((l) => l.owner_id === linha.owner_id
