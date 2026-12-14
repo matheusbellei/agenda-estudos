@@ -9,6 +9,8 @@ import { horaTexto, minutosDe, somaDias, diaDaSemana, DIAS_CURTOS } from '../reg
 import { colunasComCards, arvoreParaEscolher } from '../regras/vinculos.js';
 import { abrirSeletor } from './vincular.js';
 import { registrarTextoNaoSalvo, pedirDescarte } from './folhas.js';
+import { melhorarData } from './data-bonita.js';
+import { hojeDoApp } from './hoje-do-app.js';
 
 let estado = null;
 let abrirCardFn = () => {};
@@ -346,7 +348,7 @@ export function abrirBloco(arg) {
   const ate = criar('input', { id: 'bloco-ate', type: 'date', value: regra?.valid_to || '' });
   const painelRepeticao = criar('div', { class: 'bloco-repeticao', id: 'bloco-repeticao' },
     criar('div', { class: 'chips' }, ...chipsDias),
-    criar('div', { class: 'linha-campos' }, campo('A partir de', de), campo('Até (opcional)', ate)));
+    criar('div', { class: 'linha-campos' }, campo('A partir de', melhorarData(de, { hoje: () => hojeDoApp(estado) })), campo('Até (opcional)', melhorarData(ate, { hoje: () => hojeDoApp(estado), opcional: true }))));
   function marcarDias() {
     chipsDias.forEach((b) => { const on = dias.has(Number(b.dataset.dia)); b.classList.toggle('ativo', on); b.setAttribute('aria-pressed', String(on)); });
   }
@@ -390,7 +392,7 @@ export function abrirBloco(arg) {
   btnNaoFeito.addEventListener('click', () => { estadoEscolhido = estadoEscolhido === 'missed' ? 'planned' : 'missed'; mostrarEstado(); });
   btnCompensado.addEventListener('click', () => { estadoEscolhido = estadoEscolhido === 'compensated' ? 'planned' : 'compensated'; mostrarEstado(); });
 
-  const campoData = campo('Data', data);
+  const campoData = campo('Data', melhorarData(data, { hoje: () => hojeDoApp(estado) }));
   const erro = criar('div', { id: 'bloco-erro', class: 'erro', role: 'alert' });
   const salvar = criar('button', { type: 'button', class: 'btn btn-principal', id: 'bloco-salvar', texto: 'Salvar' });
   const cancelar = criar('button', { type: 'button', class: 'btn', id: 'bloco-cancelar', texto: 'Cancelar' });

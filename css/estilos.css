@@ -1028,3 +1028,33 @@ body:has(#tela-quadro:not([hidden])) .quadro-principal .quadro-colunas { margin-
 /* A casca do não feito com estudo dentro: o título fica colado no topo (o estudo começa logo abaixo dele). */
 .dia-blocos .bloco-substituido.bloco-fundo:not(.bloco-curto) { padding-top: 3px; }
 .dia-blocos .bloco-substituido:not(.bloco-curto) .bloco-marca { top: 2px; }
+
+/* Calendário bonito (igual ao do controle financeiro): botão "dom, 20 de dez. de 2026" e calendário do mês logo abaixo.
+   O campo de data do sistema fica escondido embaixo (é ele que guarda o valor). */
+.data-caixa, .chip-data-caixa { position: relative; }
+.data-escondida { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; margin: 0; pointer-events: none; }
+.data-btn { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 44px; padding: 8px 12px; border-radius: 10px;
+  border: 1px solid var(--borda-campo); background: var(--espuma); color: var(--espresso); font: inherit; text-align: left; cursor: pointer; }
+.data-btn i { color: var(--caramelo); font-size: 18px; }
+.data-btn .vazio { color: var(--texto-suave); }
+.data-btn:focus-visible { outline: 2px solid var(--caramelo); outline-offset: 2px; }
+.data-painel[hidden] { display: none; }
+.chip-data-painel { position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; width: 300px; max-width: 86vw; box-shadow: 0 10px 28px color-mix(in srgb, var(--espresso) 22%, transparent); border-radius: 12px; }
+.chip-data-painel .cal { margin-top: 0; }
+.cal { border: 1px solid var(--linha); background: var(--espuma); border-radius: 12px; padding: 10px; margin-top: 6px; }
+.cal-topo { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; font-weight: 600; }
+.cal-mes::first-letter { text-transform: uppercase; }
+.cal-nav, .cal-rodape button { border: none; background: none; color: var(--espresso); padding: 6px 10px; border-radius: 8px; font: inherit; font-size: 15px; cursor: pointer; }
+.cal-nav:hover, .cal-rodape button:hover:not(:disabled) { background: var(--latte); }
+.cal-rodape { display: flex; justify-content: space-between; margin-top: 6px; }
+.cal-rodape button { color: var(--mocha); font-weight: 600; font-size: 14px; }
+.cal-rodape button[hidden] { visibility: hidden; display: inline-block; }
+.cal-rodape button:disabled { opacity: .4; cursor: default; }
+.cal-grade { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; text-align: center; }
+.cal-sem { font-size: 11px; color: var(--texto-suave); padding: 4px 0; }
+.cal-dia { border: none; background: none; color: var(--espresso); border-radius: 999px; padding: 8px 0; font: inherit; font-size: 14px; cursor: pointer; }
+.cal-dia:hover:not(:disabled) { background: var(--latte); }
+.cal-dia:disabled { opacity: .3; cursor: default; }
+.cal-dia.hoje { box-shadow: inset 0 0 0 1px var(--caramelo); }
+.cal-dia.ativo { background: var(--mocha); color: var(--espuma); font-weight: 600; }
+.cal-dia:focus-visible, .cal-nav:focus-visible { outline: 2px solid var(--caramelo); outline-offset: 1px; }

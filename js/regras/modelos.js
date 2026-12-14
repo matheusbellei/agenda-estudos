@@ -90,8 +90,7 @@ export function textoDaContagem({ planejados, cumpridos, nao_feitos, fixas = 0 }
 }
 
 // "Limpar daqui para frente": a partir de `de`, nos dias da semana `dias` (1 = segunda … 7 = domingo), saem os blocos planejados
-// (avulsos e de fixas) e as fixas param de repetir nesses dias. Uma fixa que já começou termina na véspera e, se ainda
-// tiver outros dias, continua numa regra nova a partir de `de` (os blocos gravados desses outros dias passam para ela).
+// (avulsos e de fixas) e as fixas param de repetir nesses dias (ver "desfazer" abaixo).
 // Com `manterMarcados`, blocos cumpridos, não feitos e compensados ficam (soltos da fixa que deixa de valer neles).
 export function planoDaquiParaFrente({ dados, de, dias, manterMarcados }) {
   const escolhido = (data) => data >= de && dias.includes(diaDaSemana(data));
@@ -109,10 +108,18 @@ export function planoDaquiParaFrente({ dados, de, dias, manterMarcados }) {
       compromissos.push(restantes.length ? { tipo: 'dias', id: c.id, days: restantes } : { tipo: 'excluir', id: c.id });
       continue;
     }
+    // Já começou: a regra deixa de existir. Os dias anteriores a `de` viram blocos comuns (sem "Repetir toda semana"):
+    // os gravados são soltos da regra e os que só existiam pela regra são criados. Os outros dias, se houver, seguem numa regra nova.
     const vespera = somaDias(de, -1);
-    if (!restantes.length) { compromissos.push({ tipo: 'encerrar', id: c.id, valid_to: vespera }); continue; }
-    const repontar = dados.blocks.filter((b) => b.commitment_id === c.id && b.date >= de && !dias.includes(diaDaSemana(b.date))).map((b) => b.id);
-    compromissos.push({ tipo: 'dividir', id: c.id, valid_to: vespera, nova: { ...c, id: undefined, days: restantes, valid_from: de, valid_to: c.valid_to }, repontar });
+    const daRegra = dados.blocks.filter((b) => b.commitment_id === c.id);
+    const comLinha = new Set(daRegra.filter((b) => b.date < de).map((b) => b.date));
+    const materializar = ocorrenciasDeCompromissos([c], c.valid_from, c.valid_to && c.valid_to < vespera ? c.valid_to : vespera)
+      .filter((o) => !comLinha.has(o.date))
+      .map(({ virtual: _v, ...o }) => ({ ...o, commitment_id: null }));
+    const soltarPassado = daRegra.filter((b) => b.date < de && !b.cancelled).map((b) => b.id);
+    const repontar = restantes.length ? daRegra.filter((b) => b.date >= de && !dias.includes(diaDaSemana(b.date))).map((b) => b.id) : [];
+    compromissos.push({ tipo: 'desfazer', id: c.id, nova: restantes.length ? { ...c, id: undefined, days: restantes, valid_from: de, valid_to: c.valid_to } : null,
+      repontar, soltarPassado, materializar });
   }
   const removerBlocos = [];
   const soltar = [];

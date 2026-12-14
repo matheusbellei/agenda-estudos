@@ -1,25 +1,113 @@
-// Chip de data (vencimento e conclusão do card, conclusão dos itens): mostra a data por extenso curto ("Hoje", "3 de dez.")
-// num selo colorido, em vez do campo cinza do sistema. Tocar no selo abre o calendário do aparelho para trocar a data.
+// Datas bonitas, iguais às do controle financeiro: nada do campo cinza do sistema.
+// - criarCalendario: o calendário do mês (domingo primeiro, hoje com contorno, escolhido cheio, "Hoje" e "Limpar").
+// - melhorarData: troca um <input type=date> por um botão "dom, 20 de dez. de 2026" que abre o calendário logo abaixo.
+//   O input continua existindo (escondido) e é a fonte da verdade, então quem já lia/escrevia nele continua igual.
+// - criarChipData: selo arredondado ("Hoje", "3 de dez.") que abre o calendário por cima (card e itens do card).
 import { criar } from './quadro.js';
-import { dataBonita } from '../regras/datas.js';
+import { dataBonita, dataExtensa, gradeDoMes, DIAS_DO_CALENDARIO, MESES } from '../regras/datas.js';
+
+export function criarCalendario({ valor, hoje, min = null, opcional = false, aoEscolher }) {
+  const el = criar('div', { class: 'cal', role: 'dialog', 'aria-label': 'Escolher data' });
+  let [ano, mes] = (valor || hoje).split('-').map(Number);
+  function desenhar() {
+    const { vazios, dias } = gradeDoMes(ano, mes);
+    const anterior = criar('button', { type: 'button', class: 'cal-nav', 'aria-label': 'Mês anterior', texto: '‹' });
+    const proximo = criar('button', { type: 'button', class: 'cal-nav', 'aria-label': 'Próximo mês', texto: '›' });
+    anterior.addEventListener('click', () => { mes -= 1; if (mes < 1) { mes = 12; ano -= 1; } desenhar(); });
+    proximo.addEventListener('click', () => { mes += 1; if (mes > 12) { mes = 1; ano += 1; } desenhar(); });
+    const botoes = dias.map((iso) => {
+      const b = criar('button', { type: 'button', class: `cal-dia${iso === valor ? ' ativo' : ''}${iso === hoje ? ' hoje' : ''}`, 'data-v': iso, texto: String(Number(iso.slice(8))) });
+      if (min && iso < min) b.disabled = true;
+      b.addEventListener('click', () => aoEscolher(iso));
+      return b;
+    });
+    const btnHoje = criar('button', { type: 'button', class: 'cal-hoje', texto: 'Hoje' });
+    btnHoje.disabled = Boolean(min && hoje < min);
+    btnHoje.addEventListener('click', () => aoEscolher(hoje));
+    const limpar = criar('button', { type: 'button', class: 'cal-limpar', texto: 'Limpar' });
+    limpar.hidden = !opcional;
+    limpar.addEventListener('click', () => aoEscolher(''));
+    el.replaceChildren(
+      criar('div', { class: 'cal-topo' }, anterior, criar('span', { class: 'cal-mes', texto: `${MESES[mes - 1]} de ${ano}` }), proximo),
+      criar('div', { class: 'cal-grade' },
+        ...DIAS_DO_CALENDARIO.map((d) => criar('span', { class: 'cal-sem', texto: d })),
+        ...Array.from({ length: vazios }, () => criar('span')), ...botoes),
+      criar('div', { class: 'cal-rodape' }, limpar, btnHoje));
+  }
+  desenhar();
+  return el;
+}
+
+// Fecha o painel ao tocar fora dele ou com Esc.
+function fecharAoSair(caixa, painel, fechar) {
+  document.addEventListener('pointerdown', (e) => { if (!painel.hidden && !caixa.contains(e.target)) fechar(); }, true);
+  caixa.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !painel.hidden) { e.stopPropagation(); fechar(); } });
+}
+
+// opcoes: hoje() → 'YYYY-MM-DD'; opcional (mostra "Limpar"); min ('YYYY-MM-DD' ou função). Devolve a caixa que substitui o input.
+export function melhorarData(input, { hoje, opcional = false, min = null } = {}) {
+  if (input.dataset.melhorado) return input.closest('.data-caixa') || input;
+  input.dataset.melhorado = '1';
+  input.classList.add('data-escondida');
+  input.tabIndex = -1;
+  const btn = criar('button', { type: 'button', class: 'data-btn' });
+  const painel = criar('div', { class: 'data-painel', hidden: '' });
+  const caixa = criar('div', { class: 'data-caixa' });
+  if (input.parentNode) input.replaceWith(caixa);
+  caixa.append(input, btn, painel);
+  const atualizar = () => {
+    const v = input.value;
+    btn.replaceChildren(v ? criar('span', { texto: dataExtensa(v) }) : criar('span', { class: 'vazio', texto: 'Escolher…' }),
+      criar('i', { class: 'ti ti-calendar', 'aria-hidden': 'true' }));
+    const rotulo = input.getAttribute('aria-label') || input.closest('label')?.querySelector('span')?.textContent || 'Data';
+    btn.setAttribute('aria-label', `${rotulo}: ${v ? dataExtensa(v) : 'sem data'}`);
+  };
+  // Quem escreve direto no input (código ou teste) também atualiza o botão.
+  const nativo = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  Object.defineProperty(input, 'value', { configurable: true, get() { return nativo.get.call(this); }, set(v) { nativo.set.call(this, v); atualizar(); } });
+  input.addEventListener('input', atualizar);
+  input.addEventListener('change', atualizar);
+  const fechar = () => { painel.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
+  btn.addEventListener('click', () => {
+    if (!painel.hidden) { fechar(); return; }
+    const limite = typeof min === 'function' ? min() : min;
+    painel.replaceChildren(criarCalendario({ valor: input.value || null, hoje: hoje(), min: limite, opcional, aoEscolher: (v) => {
+      nativo.set.call(input, v); atualizar(); fechar();
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      btn.focus();
+    } }));
+    painel.hidden = false; btn.setAttribute('aria-expanded', 'true');
+  });
+  fecharAoSair(caixa, painel, fechar);
+  atualizar();
+  return caixa; // pôr no lugar do input (quando ele ainda não estava na página)
+}
 
 // opcoes: id (do campo de data, para testes), rotulo, icone (Tabler), vazio (texto sem data), limpar (botão ×), classe,
-// hoje() → 'YYYY-MM-DD', aoMudar(iso | null).
-export function criarChipData({ id, rotulo, icone = 'ti-calendar', vazio = 'Definir data', limpar = false, idLimpar, classe = '', hoje, aoMudar }) {
+// hoje() → 'YYYY-MM-DD', aoMudar(iso | null), min.
+export function criarChipData({ id, rotulo, icone = 'ti-calendar', vazio = 'Definir data', limpar = false, idLimpar, classe = '', hoje, aoMudar, min = null }) {
   const campo = criar('input', { type: 'date', class: 'chip-data-campo', tabindex: '-1', 'aria-label': rotulo, ...(id ? { id } : {}) });
   const texto = criar('span', { class: 'chip-data-texto' });
-  const botao = criar('button', { type: 'button', class: `chip-data ${classe}`.trim(), title: `${rotulo}: trocar a data` },
+  const botao = criar('button', { type: 'button', class: `chip-data ${classe}`.trim(), title: `${rotulo}: trocar a data`, 'aria-expanded': 'false' },
     criar('i', { class: `ti ${icone}`, 'aria-hidden': 'true' }), texto);
   const tirar = limpar
     ? criar('button', { type: 'button', class: 'chip-data-limpar', title: 'Tirar a data', 'aria-label': `Tirar ${rotulo.toLowerCase()}`, texto: '×', ...(idLimpar ? { id: idLimpar } : {}) })
     : null;
-  const el = criar('span', { class: 'chip-data-caixa' }, botao, campo, ...(tirar ? [tirar] : []));
+  const painel = criar('div', { class: 'data-painel chip-data-painel', hidden: '' });
+  const el = criar('span', { class: 'chip-data-caixa' }, botao, campo, ...(tirar ? [tirar] : []), painel);
   let valor = null;
+  const fechar = () => { painel.hidden = true; botao.setAttribute('aria-expanded', 'false'); };
 
   botao.addEventListener('click', () => {
-    campo.value = valor || hoje();
-    try { campo.showPicker(); } catch { campo.focus(); campo.click(); }
+    if (!painel.hidden) { fechar(); return; }
+    painel.replaceChildren(criarCalendario({ valor, hoje: hoje(), min, aoEscolher: (v) => {
+      fechar(); botao.focus();
+      if (v && v !== valor) aoMudar(v);
+    } }));
+    painel.hidden = false; botao.setAttribute('aria-expanded', 'true');
   });
+  fecharAoSair(el, painel, fechar);
   campo.addEventListener('change', () => { if (campo.value && campo.value !== valor) aoMudar(campo.value); });
   tirar?.addEventListener('click', () => aoMudar(null));
 

@@ -79,3 +79,19 @@ export function diaDoInstante(instante) {
 export function instanteDoDia(iso) {
   return dataDe(iso).toISOString();
 }
+
+// Calendário bonito (o mesmo do controle financeiro): "dom, 20 de dez. de 2026" e a grade do mês, domingo primeiro.
+const DIAS_EXT = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+export function dataExtensa(iso) {
+  const [a, m, d] = partes(iso);
+  return `${DIAS_EXT[dataDe(iso).getDay()]}, ${String(d).padStart(2, '0')} de ${MESES[m - 1].slice(0, 3)}. de ${a}`;
+}
+export function gradeDoMes(ano, mes) {
+  const dois = (n) => String(n).padStart(2, '0');
+  const total = new Date(ano, mes, 0).getDate();
+  return {
+    vazios: new Date(ano, mes - 1, 1).getDay(),
+    dias: Array.from({ length: total }, (_, i) => `${ano}-${dois(mes)}-${dois(i + 1)}`),
+  };
+}
+export const DIAS_DO_CALENDARIO = DIAS_EXT;

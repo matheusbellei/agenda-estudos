@@ -240,16 +240,22 @@ class TestLimparDaquiParaFrente(ModelosBase):
         self.dias(2, 4)
         self.assertEqual(p.inner_text('#frente-limpar'), 'Limpar terças e quintas')
         p.click('#frente-limpar')
-        p.wait_for_function("window.__memdb.commitments.length === 2")
-        cs = sorted(self.db()['commitments'], key=lambda c: c['valid_from'])
-        self.assertEqual((cs[0]['days'], cs[0]['valid_to']), ([2, 4, 6], '2026-11-17'))
-        self.assertEqual((cs[1]['days'], cs[1]['valid_from'], cs[1]['valid_to'], cs[1]['title']), ([6], QUA, None, 'Inglês'))
-        titulos = sorted(b['title'] for b in self.db()['blocks'] if not b.get('cancelled'))
-        self.assertEqual(titulos, ['Qui marcado', 'Sab avulso', 'Ter passado'])
         p.wait_for_selector('#modelos-janela', state='detached')
+        # A regra antiga sai; sábado segue numa regra nova a partir de hoje.
+        cs = self.db()['commitments']
+        self.assertEqual([(c['days'], c['valid_from'], c['valid_to'], c['title']) for c in cs], [([6], QUA, None, 'Inglês')])
+        # Os dias que já passaram viram blocos comuns, sem regra (ter/qui/sáb de 01/11 a 17/11).
+        ingles = sorted(b['date'] for b in self.db()['blocks'] if b['title'] == 'Inglês')
+        self.assertEqual(ingles, ['2026-11-03', '2026-11-05', '2026-11-07', '2026-11-10', '2026-11-12', '2026-11-14', '2026-11-17'])
+        self.assertTrue(all(b['commitment_id'] is None for b in self.db()['blocks'] if b['title'] == 'Inglês'))
+        titulos = sorted({b['title'] for b in self.db()['blocks'] if not b.get('cancelled')} - {'Inglês'})
+        self.assertEqual(titulos, ['Qui marcado', 'Sab avulso', 'Ter passado'])
         # Na semana na tela: Inglês some na quinta e continua no sábado.
         self.assertEqual(p.locator('.dia[data-data="2026-11-19"] .bloco', has_text='Inglês').count(), 0)
         self.assertEqual(p.locator('.dia[data-data="2026-11-21"] .bloco', has_text='Inglês').count(), 1)
+        # A terça passada ficou como bloco comum: ao abrir, "Repetir toda semana" vem desmarcado.
+        p.click('.dia[data-data="2026-11-17"] .bloco:has-text("Inglês") .bloco-cabeca'); p.wait_for_selector('#folha-bloco')
+        self.assertFalse(p.is_checked('#bloco-repetir'))
 
     def test_sem_manter_marcados_tira_tambem_os_marcados(self):
         self.entrar(blocks=[B('2026-11-26', 480, titulo='Qui marcado', status='done')]); p = self.abrir_frente()

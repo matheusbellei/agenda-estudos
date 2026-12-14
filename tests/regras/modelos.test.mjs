@@ -143,28 +143,36 @@ test('planoDaquiParaFrente: tira os blocos planejados dos dias escolhidos a part
   assert.equal(sem.contagem.marcados, 1);
 });
 
-test('planoDaquiParaFrente: fixa que já começou se divide; os outros dias continuam numa regra nova', () => {
-  const c = fx('Trabalho');
+test('planoDaquiParaFrente: fixa que já começou deixa de repetir; o passado vira blocos comuns e os outros dias seguem numa regra nova', () => {
+  const c = fx('Trabalho', { days: [2, 3], valid_from: '2026-11-10' }); // terças e quartas desde 10/11
+  const feitoPassado = b('2026-11-11', 540, { commitment_id: 'Trabalho', status: 'done' });
+  const puladoPassado = b('2026-11-17', 540, { commitment_id: 'Trabalho', cancelled: true });
   const futuro = b('2026-11-25', 540, { commitment_id: 'Trabalho', status: 'done' }); // quarta, outro dia: vai para a regra nova
-  const p = planoDaquiParaFrente({ dados: { blocks: [futuro], commitments: [c] }, de: DE, dias: [2, 4], manterMarcados: true });
-  assert.deepEqual(p.compromissos, [{ tipo: 'dividir', id: 'Trabalho', valid_to: '2026-11-23',
-    nova: { ...c, id: undefined, days: [1, 3, 5], valid_from: DE, valid_to: null }, repontar: [futuro.id] }]);
+  const p = planoDaquiParaFrente({ dados: { blocks: [feitoPassado, puladoPassado, futuro], commitments: [c] }, de: DE, dias: [2], manterMarcados: true });
+  assert.equal(p.compromissos.length, 1);
+  const d = p.compromissos[0];
+  assert.equal(d.tipo, 'desfazer'); assert.equal(d.id, 'Trabalho');
+  assert.deepEqual(d.nova, { ...c, id: undefined, days: [3], valid_from: DE, valid_to: null });
+  assert.deepEqual(d.repontar, [futuro.id]);
+  assert.deepEqual(d.soltarPassado, [feitoPassado.id]);
+  // Dias passados sem linha gravada (10/11 e 18/11 não; 10/11 terça, 18/11 quarta... ) viram blocos comuns, sem regra.
+  assert.deepEqual(d.materializar.map((x) => x.date), ['2026-11-10', '2026-11-18']);
+  assert.ok(d.materializar.every((x) => x.commitment_id === null && !x.virtual && x.title === 'Trabalho' && x.status === 'planned'));
   assert.deepEqual(p.contagem.compromissos, ['Trabalho']);
 });
 
-test('planoDaquiParaFrente: todos os dias da fixa escolhidos → termina na véspera; começa depois → sai ou perde os dias', () => {
-  const termina = fx('A', { days: [2] });
+test('planoDaquiParaFrente: todos os dias da fixa escolhidos → desfaz sem regra nova; começa depois → sai ou perde os dias', () => {
+  const termina = fx('A', { days: [2], valid_from: '2026-11-17' });
   const futuraToda = fx('B', { days: [2, 4], valid_from: '2026-12-01' });
   const futuraParte = fx('C', { days: [2, 5], valid_from: '2026-12-01' });
   const outra = fx('D', { days: [1] });
   const acabou = fx('E', { days: [2], valid_to: '2026-11-20' });
   const marcado = b('2026-12-01', 540, { commitment_id: 'B', status: 'missed' });
   const p = planoDaquiParaFrente({ dados: { blocks: [marcado], commitments: [termina, futuraToda, futuraParte, outra, acabou] }, de: DE, dias: [2, 4], manterMarcados: true });
-  assert.deepEqual(p.compromissos, [
-    { tipo: 'encerrar', id: 'A', valid_to: '2026-11-23' },
-    { tipo: 'excluir', id: 'B' },
-    { tipo: 'dias', id: 'C', days: [5] },
+  assert.deepEqual(p.compromissos.map((c) => [c.tipo, c.id, c.days, c.nova]), [
+    ['desfazer', 'A', undefined, null], ['excluir', 'B', undefined, undefined], ['dias', 'C', [5], undefined],
   ]);
+  assert.deepEqual(p.compromissos[0].materializar.map((x) => x.date), ['2026-11-17']);
   // O dia já marcado da fixa que sai fica, solto da regra.
   assert.deepEqual(p.soltar, [marcado.id]);
   assert.ok(!p.removerBlocos.includes(marcado.id));

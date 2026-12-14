@@ -261,3 +261,27 @@ class TestEstudoNoLugar(PlanejarBase):
         self.assertEqual(p.inner_text('#bloco-estudei-no-lugar').strip(), 'Estudei mais alguma coisa no lugar?')
         p.click('.bloco-estudo-no-lugar-item[data-bloco="bE"]')
         p.wait_for_function("document.querySelector('#bloco-titulo').value === 'Inglês'")
+
+
+class TestDatasBonitasNoBloco(PlanejarBase):
+    def test_data_do_bloco_aparece_por_extenso_e_troca_pelo_calendario(self):
+        self.semear(blocos=[self.estudo()]); p = self.page
+        self.abrir_bloco_de_terca()
+        self.assertEqual(p.inner_text('#folha-bloco .data-caixa:has(#bloco-data) .data-btn').strip(), 'ter, 17 de nov. de 2026')
+        self.assertEqual(p.eval_on_selector('#bloco-data', 'e => getComputedStyle(e).opacity'), '0')
+        p.click('#folha-bloco .data-caixa:has(#bloco-data) .data-btn')
+        p.click('#folha-bloco .data-caixa:has(#bloco-data) .cal-dia[data-v="2026-11-19"]')
+        self.assertEqual(p.input_value('#bloco-data'), '2026-11-19')
+        self.assertEqual(p.inner_text('#folha-bloco .data-caixa:has(#bloco-data) .data-btn').strip(), 'qui, 19 de nov. de 2026')
+        self.salvar_folha()
+        p.wait_for_function("window.__memdb.blocks[0].date === '2026-11-19'")
+
+    def test_ate_da_repeticao_tem_limpar(self):
+        self.semear(blocos=[self.estudo()]); p = self.page
+        self.abrir_bloco_de_terca(); p.check('#bloco-repetir')
+        caixa = '#folha-bloco .data-caixa:has(#bloco-ate)'
+        self.assertEqual(p.inner_text(f'{caixa} .data-btn').strip(), 'Escolher…')
+        p.click(f'{caixa} .data-btn'); p.click(f'{caixa} .cal-dia[data-v="2026-11-30"]')
+        self.assertEqual(p.input_value('#bloco-ate'), '2026-11-30')
+        p.click(f'{caixa} .data-btn'); p.click(f'{caixa} .cal-limpar')
+        self.assertEqual(p.input_value('#bloco-ate'), '')

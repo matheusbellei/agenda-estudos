@@ -81,3 +81,21 @@ test('instanteDoDia: volta para o mesmo dia e cai no meio do dia', () => {
   assert.equal(diaDoInstante(ins), '2026-12-03');
   assert.equal(new Date(ins).getHours(), 12);
 });
+
+// ---- Calendário bonito (igual ao do controle financeiro) ----
+import { dataExtensa, gradeDoMes } from '../../js/regras/datas.js';
+
+test('dataExtensa: "dom, 20 de dez. de 2026"', () => {
+  assert.equal(dataExtensa('2026-12-20'), 'dom, 20 de dez. de 2026');
+  assert.equal(dataExtensa('2026-12-03'), 'qui, 03 de dez. de 2026');
+  assert.equal(dataExtensa('2027-05-01'), 'sáb, 01 de mai. de 2027');
+});
+
+test('gradeDoMes: domingo primeiro, com espaços antes do dia 1', () => {
+  const g = gradeDoMes(2026, 12);
+  assert.equal(g.vazios, 2); // 1/12/2026 é terça
+  assert.equal(g.dias.length, 31);
+  assert.equal(g.dias[0], '2026-12-01'); assert.equal(g.dias[30], '2026-12-31');
+  assert.equal(gradeDoMes(2026, 11).vazios, 0); // 1/11/2026 é domingo
+  assert.equal(gradeDoMes(2028, 2).dias.length, 29);
+});

@@ -100,6 +100,30 @@ class TestCard(QuadroBase):
         p.fill('#card-vencimento', '2026-11-17')
         p.wait_for_function("document.querySelector('.card-datas .chip-data').innerText.includes('Amanhã')")
 
+    def test_vencimento_pelo_calendario_bonito_inclusive_hoje(self):
+        self.preparar_card(); p = self.page; self.abrir()
+        p.click('.card-datas .chip-data')
+        cal = '.card-datas .chip-data-painel .cal'
+        p.wait_for_selector(cal)
+        self.assertEqual(p.inner_text(f'{cal} .cal-mes'), 'Novembro de 2026')
+        self.assertEqual(p.locator(f'{cal} .cal-sem').all_inner_texts(), ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'])
+        self.assertIn('hoje', p.get_attribute(f'{cal} .cal-dia[data-v="2026-11-16"]', 'class'))
+        p.click(f'{cal} .cal-hoje')   # escolher hoje funciona (antes não mudava nada)
+        p.wait_for_function("document.querySelector('.card-datas .chip-data').innerText.includes('Hoje')")
+        self.assertTrue(p.is_hidden(cal))
+        p.click('.card-datas .chip-data'); p.click(f'{cal} .cal-nav[aria-label="Próximo mês"]')
+        self.assertEqual(p.inner_text(f'{cal} .cal-mes'), 'Dezembro de 2026')
+        p.click(f'{cal} .cal-dia[data-v="2026-12-20"]')
+        p.wait_for_function("document.querySelector('.card-datas .chip-data').innerText.includes('20 de dez.')")
+        self.salvar()
+        self.assertEqual(self.db()['cards'][0]['due_date'], '2026-12-20')
+
+    def test_calendario_fecha_ao_tocar_fora(self):
+        self.preparar_card(); p = self.page; self.abrir()
+        p.click('.card-datas .chip-data'); p.wait_for_selector('.chip-data-painel .cal')
+        p.click('#card-titulo')
+        self.assertTrue(p.is_hidden('.chip-data-painel'))
+
     def test_vencimento_passado_fica_rosa_e_concluido_nao(self):
         self.preparar_card(); p = self.page; self.abrir()
         p.fill('#card-vencimento', '2026-11-10')

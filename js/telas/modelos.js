@@ -229,11 +229,10 @@ export function abrirModelos({ estado, segunda }) {
 function montarDaquiParaFrente({ estado, segunda, hoje, fechar }) {
   let de = segunda > hoje ? segunda : hoje;
   const dias = new Set([1, 2, 3, 4, 5, 6, 7]);
-  const inicio = criarChipData({ id: 'frente-de', rotulo: 'A partir de', icone: 'ti-calendar-event', hoje: () => hoje, aoMudar: (d) => {
+  const inicio = criarChipData({ id: 'frente-de', rotulo: 'A partir de', icone: 'ti-calendar-event', hoje: () => hoje, min: hoje, aoMudar: (d) => {
     if (!d) return;
     de = d < hoje ? hoje : d; inicio.definir(de); atualizar();
   } });
-  inicio.campo.min = hoje;
   const botoesDias = DIAS_CURTOS.map((t, i) => {
     const b = criar('button', { type: 'button', class: 'org-dia', 'data-dia': String(i + 1), 'aria-pressed': 'true', texto: t });
     b.addEventListener('click', () => { const n = i + 1; if (dias.has(n)) dias.delete(n); else dias.add(n); atualizar(); });
@@ -273,7 +272,7 @@ function montarDaquiParaFrente({ estado, segunda, hoje, fechar }) {
   let ocupado = false;
   confirmar.addEventListener('click', async () => {
     if (ocupado || !dias.size) return;
-    if (!window.confirm(`${confirmar.textContent}? Os compromissos fixos param de repetir nesses dias e isso não se desfaz sozinho.`)) return;
+    if (!window.confirm(`${confirmar.textContent}? Os compromissos fixos param de repetir nesses dias (os dias que já passaram ficam como blocos comuns) e isso não se desfaz sozinho.`)) return;
     ocupado = true; confirmar.disabled = true; erro.textContent = '';
     const p = plano();
     try {
@@ -283,12 +282,17 @@ function montarDaquiParaFrente({ estado, segunda, hoje, fechar }) {
       for (const c of p.compromissos) {
         if (c.tipo === 'excluir') await estado.excluir('commitments', c.id);
         else if (c.tipo === 'dias') await estado.alterar('commitments', c.id, { days: c.days });
-        else if (c.tipo === 'encerrar') await estado.alterar('commitments', c.id, { valid_to: c.valid_to });
         else {
-          const { id: _sem, owner_id: _dono, created_at: _criado, ...campos } = c.nova;
-          const nova = await estado.criar('commitments', campos);
-          for (const id of c.repontar) await estado.alterar('blocks', id, { commitment_id: nova.id });
-          await estado.alterar('commitments', c.id, { valid_to: c.valid_to });
+          // Desfazer a regra: o passado vira blocos comuns (sem "Repetir toda semana"), os outros dias seguem numa regra
+          // nova, e só então a regra antiga sai (levando junto apenas as marcas de "pulado" dela).
+          if (c.materializar.length) await estado.trocarBlocos([], c.materializar);
+          for (const id of c.soltarPassado) await estado.alterar('blocks', id, { commitment_id: null });
+          if (c.nova) {
+            const { id: _sem, owner_id: _dono, created_at: _criado, ...campos } = c.nova;
+            const nova = await estado.criar('commitments', campos);
+            for (const id of c.repontar) await estado.alterar('blocks', id, { commitment_id: nova.id });
+          }
+          await estado.excluir('commitments', c.id);
         }
       }
       fechar();
