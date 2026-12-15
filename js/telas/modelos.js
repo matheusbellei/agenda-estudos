@@ -3,7 +3,7 @@ import { criar } from './bloco.js';
 import { abrirJanela } from './janela.js';
 import { hojeDoApp } from './hoje-do-app.js';
 import { itensDoModelo, itensDoDia, planoDeAplicacao, textoDaContagem, planoDaquiParaFrente } from '../regras/modelos.js';
-import { criarChipData } from './data-bonita.js';
+import { criarChipData, temaNasEscolhas } from './data-bonita.js';
 import { somaDias, rotuloSemana, DIAS_CURTOS, diaDaSemana } from '../regras/datas.js';
 
 const mesmoNome = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -145,6 +145,7 @@ export function abrirModelos({ estado, segunda }) {
   const { janela, fechar } = abrirJanela('modelos-janela', 'Organizar',
     criar('div', { class: 'org-abas', role: 'tablist', 'aria-label': 'Organizar' }, ...botoesAba),
     paineis.modelos, paineis.salvar, paineis.limpar, erro);
+  temaNasEscolhas(janela); // listas de dia e de semana com o tema do app
 
   limparDia.addEventListener('click', () => { fechar(); abrirAviso({ estado, segunda: limparDiaSel.value, fim: limparDiaSel.value, dia: true }); });
   limparSemana.addEventListener('click', () => { const seg = limparSemanaSel.value; fechar(); abrirAviso({ estado, segunda: seg, fim: somaDias(seg, 6) }); });

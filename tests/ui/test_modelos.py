@@ -270,3 +270,25 @@ class TestLimparDaquiParaFrente(ModelosBase):
         p.fill('#frente-de', '2026-12-01')
         p.wait_for_function("document.querySelector('#org-limpar-frente-caixa .chip-data').innerText.includes('1 de dez.')")
         self.assertIn('a partir de terça-feira, 1 de dezembro', p.inner_text('#frente-resumo'))
+
+
+class TestEscolhasComTema(ModelosBase):
+    def test_lista_de_dia_abre_no_tema_e_escolhe(self):
+        self.entrar(); p = self.page
+        self.abrir(); p.click('#org-aba-salvar'); p.click('#org-salvar-dia')
+        self.assertEqual(p.eval_on_selector('#modelo-dia-escolha', 'e => getComputedStyle(e).opacity'), '0')
+        btn = '#org-salvar-dia-caixa .sel-btn'
+        p.click(btn)
+        self.assertEqual(p.locator('#org-salvar-dia-caixa .sel-opcao').count(), 7)
+        p.click('#org-salvar-dia-caixa .sel-opcao >> nth=3')
+        self.assertTrue(p.is_hidden('#org-salvar-dia-caixa .sel-painel'))
+        self.assertEqual(p.input_value('#modelo-dia-escolha'), '2026-11-19')
+        self.assertEqual(p.inner_text(btn).strip(), 'Quinta-feira, 19 de novembro')
+
+    def test_semana_passada_aparece_desativada_e_trocar_semana_atualiza_os_dias(self):
+        self.entrar(); p = self.page
+        self.abrir(); p.click('#org-aba-limpar')
+        p.click('#org-painel-limpar .sel-caixa:has(#limpar-semana-escolha) .sel-btn')
+        self.assertTrue(p.locator('#org-painel-limpar .sel-caixa:has(#limpar-semana-escolha) .sel-opcao >> nth=0').is_disabled())
+        p.click('#org-painel-limpar .sel-caixa:has(#limpar-semana-escolha) .sel-opcao:has-text("23 a 29")')
+        self.assertIn('23 de novembro', p.inner_text('#org-painel-limpar .sel-caixa:has(#limpar-dia-escolha) .sel-btn'))

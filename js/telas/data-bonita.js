@@ -57,7 +57,10 @@ export function melhorarData(input, { hoje, opcional = false, min = null } = {})
   caixa.append(input, btn, painel);
   const atualizar = () => {
     const v = input.value;
-    btn.replaceChildren(v ? criar('span', { texto: dataExtensa(v) }) : criar('span', { class: 'vazio', texto: 'Escolher…' }),
+    // Duas formas do texto: a longa ("seg, 14 de dez. de 2026") e, em campo estreito, a curta ("seg, 14/12/2026").
+    const curta = v ? `${dataExtensa(v).slice(0, 5)}${v.slice(8)}/${v.slice(5, 7)}/${v.slice(0, 4)}` : '';
+    btn.replaceChildren(v ? criar('span', { class: 'data-texto' }, criar('span', { class: 'data-longa', texto: dataExtensa(v) }), criar('span', { class: 'data-curta', texto: curta }))
+      : criar('span', { class: 'vazio', texto: 'Escolher…' }),
       criar('i', { class: 'ti ti-calendar', 'aria-hidden': 'true' }));
     const rotulo = input.getAttribute('aria-label') || input.closest('label')?.querySelector('span')?.textContent || 'Data';
     btn.setAttribute('aria-label', `${rotulo}: ${v ? dataExtensa(v) : 'sem data'}`);
@@ -175,4 +178,59 @@ export function melhorarHora(input, { passo = 5 } = {}) {
   fecharAoSair(caixa, painel, fechar);
   atualizar();
   return caixa;
+}
+
+// Lista de escolha (<select>) com o tema do app: botão com o texto escolhido e uma seta; abre a lista logo abaixo.
+// O <select> continua existindo, escondido, e guarda o valor (quem lê .value ou ouve "change" não muda nada).
+export function melhorarSelect(sel) {
+  if (sel.dataset.melhorado) return sel.closest('.data-caixa') || sel;
+  sel.dataset.melhorado = '1';
+  sel.classList.add('data-escondida');
+  sel.tabIndex = -1;
+  const btn = criar('button', { type: 'button', class: 'data-btn sel-btn', 'aria-haspopup': 'listbox', 'aria-expanded': 'false' });
+  const painel = criar('div', { class: 'data-painel sel-painel', hidden: '' });
+  const caixa = criar('div', { class: 'data-caixa sel-caixa' });
+  if (sel.parentNode) sel.replaceWith(caixa);
+  caixa.append(sel, btn, painel);
+  const atualizar = () => {
+    const op = sel.selectedOptions[0];
+    btn.replaceChildren(criar('span', { texto: op?.textContent || 'Escolher…' }), criar('i', { class: 'ti ti-chevron-down', 'aria-hidden': 'true' }));
+    btn.setAttribute('aria-label', `${sel.getAttribute('aria-label') || 'Escolha'}: ${op?.textContent || 'nada escolhido'}`);
+    btn.disabled = sel.disabled;
+  };
+  const nativo = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+  Object.defineProperty(sel, 'value', { configurable: true, get() { return nativo.get.call(this); }, set(v) { nativo.set.call(this, v); atualizar(); } });
+  sel.addEventListener('change', atualizar);
+  new MutationObserver(atualizar).observe(sel, { childList: true, subtree: true, attributes: true });
+  const fechar = () => { painel.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
+  btn.addEventListener('click', () => {
+    if (!painel.hidden) { fechar(); return; }
+    const lista = criar('div', { class: 'sel-lista', role: 'listbox', 'aria-label': sel.getAttribute('aria-label') || 'Opções' },
+      ...[...sel.options].map((o) => {
+        const b = criar('button', { type: 'button', class: `sel-opcao${o.selected ? ' ativo' : ''}`, role: 'option', 'aria-selected': String(o.selected), 'data-v': o.value, texto: o.textContent });
+        b.disabled = o.disabled;
+        b.addEventListener('click', () => {
+          fechar(); btn.focus();
+          if (sel.value === o.value) return;
+          nativo.set.call(sel, o.value); atualizar();
+          sel.dispatchEvent(new Event('input', { bubbles: true }));
+          sel.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+        return b;
+      }));
+    painel.replaceChildren(lista);
+    painel.hidden = false; btn.setAttribute('aria-expanded', 'true');
+    const ativo = lista.querySelector('.ativo');
+    if (ativo) lista.scrollTop = ativo.offsetTop - lista.clientHeight / 2 + ativo.offsetHeight / 2;
+  });
+  fecharAoSair(caixa, painel, fechar);
+  atualizar();
+  return caixa;
+}
+
+// Aplica o tema a todas as listas de escolha dentro de `raiz`, inclusive às que aparecerem depois (listas redesenhadas).
+export function temaNasEscolhas(raiz) {
+  const aplicar = () => raiz.querySelectorAll('select:not([data-melhorado])').forEach(melhorarSelect);
+  aplicar();
+  new MutationObserver(aplicar).observe(raiz, { childList: true, subtree: true });
 }

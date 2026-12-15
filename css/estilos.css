@@ -1036,7 +1036,7 @@ body:has(#tela-quadro:not([hidden])) .quadro-principal .quadro-colunas { margin-
 .data-btn { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 44px; padding: 8px 12px; border-radius: 10px;
   border: 1px solid var(--borda-campo); background: var(--espuma); color: var(--espresso); font: inherit; text-align: left; cursor: pointer; }
 .data-btn i { color: var(--caramelo); font-size: 18px; }
-.data-btn .vazio { color: var(--texto-suave); }
+.data-btn .vazio { color: var(--texto-suave); padding: 0; text-align: left; }
 .data-btn:focus-visible { outline: 2px solid var(--caramelo); outline-offset: 2px; }
 .data-painel[hidden] { display: none; }
 .chip-data-painel { position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; width: 300px; max-width: 86vw; box-shadow: 0 10px 28px color-mix(in srgb, var(--espresso) 22%, transparent); border-radius: 12px; }
@@ -1082,3 +1082,27 @@ body:has(#tela-quadro:not([hidden])) .quadro-principal .quadro-colunas { margin-
 .hora-opcao:hover { background: var(--latte); }
 .hora-opcao.ativo { background: var(--mocha); color: var(--espuma); font-weight: 600; }
 .hora-opcao:focus-visible { outline: 2px solid var(--caramelo); outline-offset: -2px; }
+
+/* Listas de escolha com o tema do app (Organizar): botão com seta e lista logo abaixo. */
+.sel-caixa { min-width: 0; flex: 1; }
+.sel-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sel-btn i { color: var(--texto-suave); font-size: 16px; }
+.sel-btn:disabled { opacity: .5; cursor: default; }
+.sel-painel { position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 40; }
+.sel-lista { display: grid; gap: 2px; max-height: 260px; overflow-y: auto; border: 1px solid var(--linha); background: var(--espuma); border-radius: 12px; padding: 6px;
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--espresso) 22%, transparent); scrollbar-width: thin; position: relative; }
+.sel-opcao { border: none; background: none; color: var(--espresso); text-align: left; border-radius: 8px; padding: 9px 10px; font: inherit; font-size: 14px; cursor: pointer; }
+.sel-opcao:hover:not(:disabled) { background: var(--latte); }
+.sel-opcao.ativo { background: var(--mocha); color: var(--espuma); font-weight: 600; }
+.sel-opcao:disabled { opacity: .4; cursor: default; }
+.sel-opcao:focus-visible { outline: 2px solid var(--caramelo); outline-offset: -2px; }
+
+/* Campos de data e horário com a mesma altura sempre (uma linha só); em campo estreito a data usa a forma curta. */
+.data-caixa { container-type: inline-size; align-self: start; }
+.data-btn { height: 44px; min-height: 44px; white-space: nowrap; }
+.data-btn > span { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.data-curta { display: none; }
+@container (max-width: 230px) {
+  .data-longa { display: none; }
+  .data-curta { display: inline; }
+}
