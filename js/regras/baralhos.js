@@ -50,11 +50,38 @@ export function destinosPossiveis(baralhos, id) {
   return baralhos.filter((b) => b.e_grupo && !proibidos.has(b.id)).sort(porNome);
 }
 
-export function contagemDoGrupo(baralhos, porBaralho, grupoId) {
-  return baralhosDentro(baralhos, grupoId).reduce((soma, id) => {
-    const c = porBaralho.get(id);
-    return c ? { novos: soma.novos + c.novos, revisar: soma.revisar + c.revisar } : soma;
-  }, { novos: 0, revisar: 0 });
+export function contagemDoGrupo(baralhos, porBaralho, grupoId, { cards = [], porCard = new Map() } = {}) {
+  const somar = (soma, c) => (c ? { novos: soma.novos + c.novos, revisar: soma.revisar + c.revisar } : soma);
+  const daqui = baralhosDentro(baralhos, grupoId).reduce((soma, id) => somar(soma, porBaralho.get(id)), { novos: 0, revisar: 0 });
+  return cardsDentro(baralhos, cards, grupoId).reduce((soma, c) => somar(soma, porCard.get(c.id)), daqui);
+}
+
+// ---- Card com flashcards dentro de um grupo (cards.flash_grupo_id) ----
+// Grupo do card que vale: só um grupo que existe (apagado ou que não é grupo = solto).
+export function grupoDoCard(baralhos, card) {
+  const g = card?.flash_grupo_id && baralhos.find((b) => b.id === card.flash_grupo_id);
+  return g && g.e_grupo ? g.id : null;
+}
+
+// Cards no grupo ou em qualquer grupo de dentro dele.
+export function cardsDentro(baralhos, cards, grupoId) {
+  const grupos = dentro(baralhos, grupoId).add(grupoId);
+  return cards.filter((c) => { const g = grupoDoCard(baralhos, c); return g && grupos.has(g); });
+}
+
+// Limites do card de dentro de um grupo: o grupo mais de cima com limites, contando o próprio grupo do card.
+export function grupoQueDefineLimitesDoCard(baralhos, card) {
+  const gid = grupoDoCard(baralhos, card);
+  if (!gid) return null;
+  const g = baralhos.find((b) => b.id === gid);
+  return grupoQueDefineLimites(baralhos, gid) || (g.limites_do_grupo ? g : null);
+}
+
+// Ao excluir um grupo, os cards dele sobem para o grupo de cima (ou ficam soltos).
+export function cardsAoExcluirGrupo(baralhos, cards, grupoId) {
+  const grupo = baralhos.find((b) => b.id === grupoId);
+  const cima = grupo ? paiValido(baralhos, grupo) : null;
+  return cards.filter((c) => c.flash_grupo_id === grupoId).map((c) => ({ id: c.id, flash_grupo_id: cima }));
 }
 
 // Ao excluir um grupo, os filhos diretos sobem para o grupo de cima dele (nada é apagado).

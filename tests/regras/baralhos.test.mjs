@@ -69,3 +69,19 @@ test('filhosAoExcluirGrupo: se o nome já existe no grupo de cima, ganha o nome 
     { id: 'x', nome: 'Gramática', e_grupo: false, pai_id: 'g' }, { id: 'r', nome: 'verbos', e_grupo: false, pai_id: null }];
   assert.deepEqual(filhosAoExcluirGrupo(bs, 'g'), [{ id: 'x', pai_id: null }, { id: 'v', pai_id: null, nome: 'Verbos (Inglês)' }]);
 });
+
+import { cardsAoExcluirGrupo } from '../../js/regras/baralhos.js';
+
+test('contagemDoGrupo soma os cards de dentro (em qualquer nível)', () => {
+  const porBaralho = new Map([['ve', { novos: 1, revisar: 2 }]]);
+  const porCard = new Map([['c1', { novos: 3, revisar: 0 }], ['c2', { novos: 5, revisar: 5 }]]);
+  const cards = [{ id: 'c1', flash_grupo_id: 'es' }, { id: 'c2' }];
+  assert.deepEqual(contagemDoGrupo(B, porBaralho, 'id', { cards, porCard }), { novos: 4, revisar: 2 });
+  assert.deepEqual(contagemDoGrupo(B, porBaralho, 'es', { cards, porCard }), { novos: 4, revisar: 2 });
+});
+
+test('cardsAoExcluirGrupo: os cards do grupo sobem para o grupo de cima', () => {
+  const cards = [{ id: 'c1', flash_grupo_id: 'es' }, { id: 'c2', flash_grupo_id: 'id' }, { id: 'c3' }];
+  assert.deepEqual(cardsAoExcluirGrupo(B, cards, 'es'), [{ id: 'c1', flash_grupo_id: 'id' }]);
+  assert.deepEqual(cardsAoExcluirGrupo(B, cards, 'id'), [{ id: 'c2', flash_grupo_id: null }]);
+});

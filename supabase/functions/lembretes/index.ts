@@ -157,6 +157,16 @@ function paiValido(baralhos, b) {
   const pai = b.pai_id && baralhos.find((x) => x.id === b.pai_id);
   return pai && pai.e_grupo && pai.id !== b.id ? pai.id : null;
 }
+function grupoDoCard(baralhos, card) {
+  const g = card?.flash_grupo_id && baralhos.find((b) => b.id === card.flash_grupo_id);
+  return g && g.e_grupo ? g.id : null;
+}
+function grupoQueDefineLimitesDoCard(baralhos, card) {
+  const gid = grupoDoCard(baralhos, card);
+  if (!gid) return null;
+  const g = baralhos.find((b) => b.id === gid);
+  return grupoQueDefineLimites(baralhos, gid) || (g.limites_do_grupo ? g : null);
+}
 function grupoQueDefineLimites(baralhos, baralhoId) {
   let atual = baralhos.find((b) => b.id === baralhoId);
   let achado = null;
@@ -174,13 +184,14 @@ function grupoQueDefineLimites(baralhos, baralhoId) {
 function ladosDoTipo(tipo) {
   return tipo === "invertido" ? ["frente", "verso"] : ["frente"];
 }
-function limitesDe(flashcard, { baralhos, ajustes }) {
+function limitesDe(flashcard, { baralhos, ajustes, cards = [] }) {
   if (flashcard.baralho_id) {
     const b = baralhos.find((x) => x.id === flashcard.baralho_id) || {};
-    const g = grupoQueDefineLimites(baralhos, flashcard.baralho_id) || b;
-    return { novos: g.novos_dia ?? 20, revisoes: g.revisoes_dia ?? 200, fator: Number(b.fator ?? 2.5) };
+    const g2 = grupoQueDefineLimites(baralhos, flashcard.baralho_id) || b;
+    return { novos: g2.novos_dia ?? 20, revisoes: g2.revisoes_dia ?? 200, fator: Number(b.fator ?? 2.5) };
   }
-  return { novos: ajustes.flash_card_novos_dia, revisoes: ajustes.flash_card_revisoes_dia, fator: Number(ajustes.flash_card_fator) };
+  const g = grupoQueDefineLimitesDoCard(baralhos, cards.find((c) => c.id === flashcard.card_id));
+  return { novos: g ? g.novos_dia ?? 20 : ajustes.flash_card_novos_dia, revisoes: g ? g.revisoes_dia ?? 200 : ajustes.flash_card_revisoes_dia, fator: Number(ajustes.flash_card_fator) };
 }
 var porCriacao = (a, b) => String(a.flashcard.criado_em || "").localeCompare(String(b.flashcard.criado_em || ""));
 function filaDaSessao({ flashcards, lados, hoje, limites }) {
@@ -220,7 +231,7 @@ function paraHoje({ baralhos = [], cards = [], flashcards = [], flash_lados: lad
   const porCard = /* @__PURE__ */ new Map();
   let total = 0;
   for (const [chave, lista] of grupos) {
-    const fila = filaDaSessao({ flashcards: lista, lados, hoje, limites: limitesDe(lista[0], { baralhos, ajustes }) });
+    const fila = filaDaSessao({ flashcards: lista, lados, hoje, limites: limitesDe(lista[0], { baralhos, ajustes, cards }) });
     const novos = fila.filter((x) => !x.registro || !x.registro.vence && !x.registro.introduzido_em).length;
     const contagem = { novos, revisar: fila.length - novos };
     (chave.startsWith("b:") ? porBaralho : porCard).set(chave.slice(2), contagem);

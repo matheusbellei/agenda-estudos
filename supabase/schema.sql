@@ -649,3 +649,7 @@ create policy "editar o meu" on public.commitments for update to authenticated
   and (category_id is null or exists (select 1 from public.categories x where x.id = category_id and x.owner_id = (select auth.uid())))
   and (card_id is null or exists (select 1 from public.cards x where x.id = card_id and x.owner_id = (select auth.uid())))
   and (baralho_id is null or exists (select 1 from public.baralhos x where x.id = baralho_id and x.owner_id = (select auth.uid()))));
+
+-- Flashcards de um card dentro de um grupo de baralhos (migracao-2026-12-card-no-grupo.sql).
+-- Sem chave estrangeira: o backup grava os cards antes dos baralhos; grupo apagado ou alheio = "sem grupo" no app.
+alter table public.cards add column if not exists flash_grupo_id uuid;

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ladosDoTipo, responder, filaDaSessao, paraHoje, pergunta, resposta, confereDigitado, validarFlashcard,
+  ladosDoTipo, responder, filaDaSessao, paraHoje, pergunta, resposta, confereDigitado, confereDigitados, respostasDoDigitar, validarFlashcard,
   limitesDe, textoDoAvisoFlash, serieFlash, acertoDoPeriodo, filaDoGrupo,
 } from '../../js/regras/flash.js';
 
@@ -220,4 +220,80 @@ test('nomeRepetidoNoGrupo: mesmo nome em grupos diferentes pode; no mesmo grupo 
   assert.equal(nomeRepetidoNoGrupo(bs, 'Verbos', null), false);
   assert.equal(nomeRepetidoNoGrupo(bs, 'espanhol', null), true);
   assert.equal(nomeRepetidoNoGrupo(bs, 'Verbos', 'esp', 'v1'), false); // ele mesmo
+});
+
+// "Digitar" com várias respostas: a 1ª fica no verso, as outras em `alternativas`; todas obrigatórias, na ordem.
+test('respostasDoDigitar: verso + alternativas, sem marcação e sem vazias', () => {
+  assert.deepEqual(respostasDoDigitar(flash('d', { tipo: 'digitar', verso: '**tengo**' })), ['tengo']);
+  assert.deepEqual(respostasDoDigitar(flash('d', { tipo: 'digitar', verso: 'tengo', alternativas: [' tuve ', '', 'tendré'] })), ['tengo', 'tuve', 'tendré']);
+});
+
+test('confereDigitados: só acerta se todas estiverem certas, cada campo com a sua resposta', () => {
+  const d = flash('d', { tipo: 'digitar', verso: 'tengo', alternativas: ['tuve', 'tendré'] });
+  const ok = confereDigitados(['tengo', ' tuve', 'tendré '], d);
+  assert.equal(ok.acertou, true); assert.equal(ok.acertos, 3); assert.equal(ok.total, 3);
+  const meio = confereDigitados(['tengo', 'tube', 'tendré'], d);
+  assert.equal(meio.acertou, false); assert.equal(meio.acertos, 2);
+  assert.deepEqual(meio.itens.map((i) => i.acertou), [true, false, true]);
+  assert.equal(meio.itens[1].certa, 'tuve');
+  // A ordem conta.
+  assert.equal(confereDigitados(['tuve', 'tengo', 'tendré'], d).acertos, 1);
+  // Campo faltando conta como erro.
+  assert.equal(confereDigitados(['tengo'], d).acertou, false);
+});
+
+test('validarFlashcard (digitar com várias respostas)', () => {
+  const D = { tipo: 'digitar', frente: 'x', verso: 'a' };
+  assert.equal(validarFlashcard({ ...D, alternativas: ['b', 'c'] }), null);
+  assert.equal(validarFlashcard({ ...D, alternativas: ['b', 'c', 'd', 'e', 'f'] }), null);
+  assert.equal(validarFlashcard({ ...D, alternativas: ['b', 'c', 'd', 'e', 'f', 'g'] }), 'Use até 6 respostas.');
+  assert.equal(validarFlashcard({ ...D, alternativas: ['linha 1\nlinha 2'] }), 'Cada resposta precisa ser de uma linha só.');
+  assert.equal(validarFlashcard({ ...D, alternativas: ['x'.repeat(301)] }), 'Use até 300 letras em cada resposta.');
+});
+
+test('resposta (digitar com várias respostas) mostra todas', () => {
+  assert.equal(resposta(flash('d', { tipo: 'digitar', verso: 'tengo', alternativas: ['tuve'] }), 'frente').texto, 'tengo · tuve');
+});
+
+// ---- Flashcards de um card dentro de um grupo de baralhos (cards.flash_grupo_id) ----
+const GB = [
+  { id: 'G', nome: 'Idiomas', e_grupo: true, pai_id: null },
+  { id: 'E', nome: 'Espanhol', e_grupo: true, pai_id: 'G' },
+  { id: 'V', nome: 'Verbos', e_grupo: false, pai_id: 'E', novos_dia: 20, revisoes_dia: 200, fator: 2.5 },
+];
+const cf = (id, card_id) => flash(id, { baralho_id: null, card_id });
+
+test('cardsComFlash: com grupoId, só os cards daquele grupo; sem, só os soltos (grupo apagado = solto)', () => {
+  const cards = [{ id: 'c1', title: 'Gênesis', flash_grupo_id: 'E' }, { id: 'c2', title: 'Física' }, { id: 'c3', title: 'Antigo', flash_grupo_id: 'sumiu' }];
+  const flashcards = [cf('a', 'c1'), cf('b', 'c2'), cf('c', 'c3')];
+  assert.deepEqual(cardsComFlash({ cards, flashcards, baralhos: GB }, { grupoId: 'E' }).map((c) => c.id), ['c1']);
+  assert.deepEqual(cardsComFlash({ cards, flashcards, baralhos: GB }, { grupoId: null }).map((c) => c.id), ['c3', 'c2']);
+  // Sem opção: todos (como antes).
+  assert.deepEqual(cardsComFlash({ cards, flashcards, baralhos: GB }).map((c) => c.id), ['c3', 'c2', 'c1']);
+});
+
+test('filaDoGrupo: inclui os cards do grupo e dos grupos de dentro, junto com os baralhos', () => {
+  const cards = [{ id: 'c1', title: 'Gênesis', flash_grupo_id: 'E' }, { id: 'c2', title: 'Fora' }];
+  const flashcards = [flash('v1', { baralho_id: 'V' }), cf('g1', 'c1'), cf('f1', 'c2')];
+  assert.deepEqual(filaDoGrupo({ baralhos: GB, cards, flashcards, flash_lados: [] }, 'G', HOJE, AJ).map((x) => x.flashcard.id).sort(), ['g1', 'v1']);
+  assert.deepEqual(filaDoGrupo({ baralhos: GB, cards, flashcards, flash_lados: [] }, 'E', HOJE, AJ).map((x) => x.flashcard.id).sort(), ['g1', 'v1']);
+});
+
+test('limitesDe (card no grupo): grupo com limites manda nos novos e revisões; o fator é o dos cards', () => {
+  const baralhos = GB.map((b) => (b.id === 'G' ? { ...b, limites_do_grupo: true, novos_dia: 3, revisoes_dia: 30 } : b));
+  const cards = [{ id: 'c1', flash_grupo_id: 'E' }, { id: 'c2' }];
+  assert.deepEqual(limitesDe(cf('x', 'c1'), { baralhos, ajustes: AJ, cards }), { novos: 3, revisoes: 30, fator: 2.5 });
+  // O próprio grupo do card com limites também vale.
+  const soE = GB.map((b) => (b.id === 'E' ? { ...b, limites_do_grupo: true, novos_dia: 7, revisoes_dia: 70 } : b));
+  assert.deepEqual(limitesDe(cf('x', 'c1'), { baralhos: soE, ajustes: AJ, cards }), { novos: 7, revisoes: 70, fator: 2.5 });
+  // Sem grupo com limites: os dos ajustes.
+  assert.deepEqual(limitesDe(cf('x', 'c1'), { baralhos: GB, ajustes: AJ, cards }), { novos: 20, revisoes: 200, fator: 2.5 });
+  assert.deepEqual(limitesDe(cf('x', 'c2'), { baralhos, ajustes: AJ, cards }), { novos: 20, revisoes: 200, fator: 2.5 });
+});
+
+test('paraHoje usa os limites do grupo para o card de dentro', () => {
+  const baralhos = GB.map((b) => (b.id === 'E' ? { ...b, limites_do_grupo: true, novos_dia: 1, revisoes_dia: 10 } : b));
+  const cards = [{ id: 'c1', title: 'Gênesis', flash_grupo_id: 'E' }];
+  const r = paraHoje({ baralhos, cards, flashcards: [cf('a', 'c1'), cf('b', 'c1')], flash_lados: [] }, HOJE, AJ);
+  assert.deepEqual(r.porCard.get('c1'), { novos: 1, revisar: 0 });
 });

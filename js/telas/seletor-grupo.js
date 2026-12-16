@@ -3,7 +3,7 @@
 import { criar } from './bloco.js';
 import { arvoreDeBaralhos } from '../regras/baralhos.js';
 
-export function criarSeletorGrupo({ id, baralhos, excluirId = '__novo__', valor = '' }) {
+export function criarSeletorGrupo({ id, baralhos, excluirId = '__novo__', valor = '', rotuloRaiz = 'Nenhum (grupo raiz)' }) {
   const grupos = baralhos.filter((b) => b.e_grupo);
   const arvore = arvoreDeBaralhos(grupos);
   const porId = new Map(grupos.map((g) => [g.id, g]));
@@ -22,7 +22,7 @@ export function criarSeletorGrupo({ id, baralhos, excluirId = '__novo__', valor 
   const painel = criar('div', { class: 'sg-painel', hidden: '' }, busca, lista);
   const el = criar('div', { class: 'sg', id }, botao, painel);
 
-  const texto = () => (atual ? caminhos.get(atual).join(' › ') : 'Nenhum (grupo raiz)');
+  const texto = () => (atual ? caminhos.get(atual).join(' › ') : rotuloRaiz);
   const nomeProibido = (gid) => gid === excluirId;
 
   function linha(gid, nome, nivel, { raiz = false, filhos = false, caminho = '' } = {}) {
@@ -54,7 +54,7 @@ export function criarSeletorGrupo({ id, baralhos, excluirId = '__novo__', valor 
       }
       if (!linhas.length) linhas.push(criar('p', { class: 'suave sg-vazio', texto: 'Nenhum grupo com esse nome.' }));
     } else {
-      linhas.push(linha('', 'Nenhum (grupo raiz)', 0, { raiz: true }));
+      linhas.push(linha('', rotuloRaiz, 0, { raiz: true }));
       (function montar(nos, nivel) {
         nos.forEach((n) => {
           const gid = n.baralho.id;

@@ -512,3 +512,112 @@ class TestLimitesDoGrupo(FlashBase):
         self.escolher_grupo('#baralho-pai', '')
         self.assertFalse(p.is_disabled('#baralho-novos'))
         self.assertFalse(p.is_visible('#baralho-sobreposto'))
+
+
+class TestDigitarVariasRespostas(FlashBase):
+    def test_criar_com_tres_respostas_e_tirar_uma(self):
+        self.entrar(baralhos=[BAR]); p = self.page
+        self.abrir_baralho(); p.click('#flash-adicionar'); p.wait_for_selector('#flash-janela')
+        self.assertEqual(p.locator('#flash-respostas .resp-texto').count(), 1)
+        self.assertTrue(p.locator('#flash-respostas .alt-tirar').first.is_disabled())
+        p.fill('#flash-frente', 'tener (yo)'); p.fill('#flash-resposta', 'tengo')
+        p.click('#flash-resp-mais'); p.keyboard.type('tuve')
+        p.click('#flash-resp-mais'); p.keyboard.type('xx')
+        p.click('#flash-resp-mais'); p.keyboard.type('tendré')
+        p.locator('#flash-respostas .alt-tirar').nth(2).click()
+        self.assertEqual(p.eval_on_selector_all('#flash-respostas .resp-texto', 'es => es.map(e => e.value)'), ['tengo', 'tuve', 'tendré'])
+        p.click('#flash-salvar'); p.wait_for_selector('#flash-janela', state='detached')
+        f = self.db()['flashcards'][0]
+        self.assertEqual((f['tipo'], f['verso'], f['alternativas']), ('digitar', 'tengo', ['tuve', 'tendré']))
+
+    def test_ate_seis_respostas(self):
+        self.entrar(baralhos=[BAR]); p = self.page
+        self.abrir_baralho(); p.click('#flash-adicionar'); p.wait_for_selector('#flash-janela')
+        for _ in range(5): p.click('#flash-resp-mais')
+        self.assertEqual(p.locator('#flash-respostas .resp-texto').count(), 6)
+        self.assertTrue(p.is_hidden('#flash-resp-mais'))
+
+    def test_editar_mostra_as_respostas_e_trocar_para_alternativas_limpa(self):
+        self.entrar(baralhos=[BAR], flashcards=[F('a', 'tener', 'tengo', tipo='digitar', alternativas=['tuve'])]); p = self.page
+        self.abrir_baralho(); p.click('.flash-item[data-flash="a"] .flash-editar'); p.wait_for_selector('#flash-janela')
+        self.assertEqual(p.eval_on_selector_all('#flash-respostas .resp-texto', 'es => es.map(e => e.value)'), ['tengo', 'tuve'])
+        p.locator('#flash-respostas .alt-tirar').nth(1).click()
+        p.click('#flash-salvar'); p.wait_for_selector('#flash-janela', state='detached')
+        self.assertEqual(self.db()['flashcards'][0]['alternativas'], [])
+
+    def test_estudar_confere_cada_campo_na_ordem(self):
+        self.entrar(baralhos=[BAR], flashcards=[F('a', 'tener', 'tengo', tipo='digitar', alternativas=['tuve', 'tendré'])]); p = self.page
+        self.estudar_baralho()
+        self.assertEqual(p.locator('.sessao-digitado').count(), 3)
+        p.click('#sessao-digitado'); p.keyboard.type('tengo'); p.keyboard.press('Enter')
+        p.keyboard.type('tube'); p.keyboard.press('Enter')
+        self.assertTrue(p.is_hidden('#sessao-resultado'))
+        p.keyboard.type('tendré'); p.keyboard.press('Enter')
+        p.wait_for_selector('#sessao-resultado', state='visible')
+        self.assertIn('Errou · 2 de 3', p.inner_text('#sessao-resultado'))
+        self.assertEqual(p.locator('#sessao-resultado .sessao-resp-linha').count(), 3)
+        self.assertIn('tuve', p.inner_text('#sessao-resultado .sessao-resp-linha >> nth=1'))
+        p.click('#sessao-continuar')
+        self.assertEqual(self.lados()[('a', 'frente')]['errado_em'], HOJE)
+
+    def test_estudar_todas_certas_acerta(self):
+        self.entrar(baralhos=[BAR], flashcards=[F('a', 'tener', 'tengo', tipo='digitar', alternativas=['tuve'])]); p = self.page
+        self.estudar_baralho()
+        p.fill('.sessao-digitado >> nth=0', 'tengo'); p.fill('.sessao-digitado >> nth=1', 'tuve'); p.click('#sessao-conferir')
+        self.assertIn('Acertou', p.inner_text('#sessao-resultado'))
+
+    def test_uma_resposta_continua_como_antes(self):
+        self.entrar(baralhos=[BAR], flashcards=[F('a', 'cachorro', 'Perro', tipo='digitar')]); p = self.page
+        self.estudar_baralho()
+        self.assertEqual(p.locator('.sessao-digitado').count(), 1)
+        p.fill('#sessao-digitado', 'Perro'); p.keyboard.press('Enter')
+        self.assertIn('Acertou', p.inner_text('#sessao-resultado'))
+        self.assertIn('Certa: Perro', p.inner_text('#sessao-resultado'))
+
+
+class TestCardNoGrupo(FlashBase):
+    LISTA = [{'id': 'L1', 'name': 'Em andamento', 'position': 1, 'is_active': True}]
+
+    def montar(self, grupo_do_card=None):
+        card = {'id': 'K', 'title': 'Leitura de Gênesis', 'list_id': 'L1', 'position': 1}
+        if grupo_do_card: card['flash_grupo_id'] = grupo_do_card
+        self.entrar(lists=self.LISTA, baralhos=[BG('G', 'Idiomas', grupo=True), BG('E', 'Espanhol', 'G', grupo=True), BG('A', 'Alemão', 'G')],
+                    cards=[card], flashcards=[F('a', 'p', 'r', baralho_id=None, card_id='K'), F('b', 'q', 's', baralho_id='A')])
+        self.ir('flashcards')
+
+    def test_mover_o_card_para_um_grupo(self):
+        self.montar(); p = self.page
+        p.click('#flash-dos-cards .flash-card-item[data-card="K"] .flash-card-mover')
+        p.wait_for_selector('#card-grupo-janela')
+        p.click('#card-grupo-botao'); p.fill('#card-grupo .sg-busca', 'Espanhol'); p.click('#card-grupo [data-grupo="E"]')
+        p.click('#card-grupo-salvar'); p.wait_for_selector('#card-grupo-janela', state='detached')
+        self.assertEqual(self.db()['cards'][0]['flash_grupo_id'], 'E')
+        self.assertEqual(p.locator('#flash-dos-cards').count(), 0)
+        dentro = p.locator('.baralho-grupo[data-baralho="E"] .flash-card-item[data-card="K"]')
+        self.assertIn('Leitura de Gênesis', dentro.inner_text())
+        # O grupo de cima e o de dentro contam o card.
+        self.assertIn('2 novos', p.inner_text('.baralho-grupo[data-baralho="G"] > .baralho-grupo-linha'))
+        self.assertIn('1 novo', p.inner_text('.baralho-grupo[data-baralho="E"] > .baralho-grupo-linha'))
+
+    def test_estudar_o_grupo_inclui_o_card(self):
+        self.montar('E'); p = self.page
+        p.click('.baralho-grupo[data-baralho="G"] > .baralho-grupo-linha .grupo-estudar')
+        p.wait_for_selector('#tela-flash-sessao', state='visible')
+        self.assertEqual(p.inner_text('#sessao-restantes'), '2 restantes')
+
+    def test_tirar_do_grupo(self):
+        self.montar('E'); p = self.page
+        p.click('.baralho-grupo[data-baralho="E"] .flash-card-item[data-card="K"] .flash-card-mover')
+        p.wait_for_selector('#card-grupo-janela')
+        self.escolher_grupo('#card-grupo', '')
+        p.click('#card-grupo-salvar'); p.wait_for_selector('#card-grupo-janela', state='detached')
+        self.assertIsNone(self.db()['cards'][0].get('flash_grupo_id'))
+        self.assertEqual(p.locator('#flash-dos-cards .flash-card-item[data-card="K"]').count(), 1)
+
+    def test_excluir_o_grupo_sobe_o_card(self):
+        self.montar('E'); p = self.page
+        p.click('.baralho-grupo[data-baralho="E"] > .baralho-grupo-linha .grupo-nome'); p.wait_for_selector('#grupo-janela')
+        p.evaluate("window.confirm = () => true")
+        p.click('#grupo-excluir')
+        p.wait_for_function("window.__memdb.cards[0].flash_grupo_id === 'G' && !window.__memdb.baralhos.some(b => b.id === 'E')")
+        self.assertEqual(p.locator('.baralho-grupo[data-baralho="G"] .flash-card-item[data-card="K"]').count(), 1)

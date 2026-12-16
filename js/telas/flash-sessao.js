@@ -4,7 +4,7 @@ import { registrarTela, irPara } from './casca.js';
 import { criar } from './bloco.js';
 import { hojeDoApp } from './hoje-do-app.js';
 import { marcacaoParaHtml } from '../regras/marcacao.js';
-import { filaDaSessao, filaDoGrupo, limitesDe, responder, pergunta, resposta, confereDigitado, opcoesDeAlternativas } from '../regras/flash.js';
+import { filaDaSessao, filaDoGrupo, limitesDe, responder, pergunta, resposta, confereDigitados, respostasDoDigitar, opcoesDeAlternativas } from '../regras/flash.js';
 
 let iniciar = null;
 
@@ -16,7 +16,7 @@ export function estudar(alvo, voltar = 'flashcards') {
 
 // Grava uma resposta: o lado (criado na primeira) e o resumo do dia (só na primeira resposta do lado no dia).
 export async function gravarResposta(estado, item, acertou, hoje) {
-  const fator = limitesDe(item.flashcard, { baralhos: estado.dados.baralhos, ajustes: estado.ajustes() }).fator;
+  const fator = limitesDe(item.flashcard, { baralhos: estado.dados.baralhos, ajustes: estado.ajustes(), cards: estado.dados.cards }).fator;
   const atual = estado.dados.flash_lados.find((l) => l.flashcard_id === item.flashcard.id && l.lado === item.lado);
   const base = atual || { intervalo: 0, vence: null, errado_em: null, introduzido_em: null, revisado_em: null };
   const r = responder(base, acertou, { hoje, fator });
@@ -36,9 +36,26 @@ export function iniciarSessao({ estado }) {
   const restantes = criar('div', { id: 'sessao-restantes', class: 'suave' });
   const perguntaEl = criar('div', { id: 'sessao-pergunta', class: 'sessao-texto sessao-pergunta' });
   const respostaEl = criar('div', { id: 'sessao-resposta', class: 'sessao-resposta', hidden: '' });
-  const digitado = criar('input', { id: 'sessao-digitado', type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', placeholder: 'Digite a resposta' });
+  // "Digitar": um campo por resposta (o 1º mantém o id). Enter passa para o próximo; no último, confere.
+  const listaDigitados = criar('div', { class: 'sessao-digitados' });
   const conferir = criar('button', { type: 'button', class: 'btn btn-principal', id: 'sessao-conferir', texto: 'Conferir' });
-  const caixaDigitar = criar('div', { class: 'sessao-digitar' }, digitado, conferir);
+  const caixaDigitar = criar('div', { class: 'sessao-digitar' }, listaDigitados, conferir);
+  const campos = () => [...listaDigitados.querySelectorAll('.sessao-digitado')];
+  function montarDigitados(n) {
+    listaDigitados.classList.toggle('varios', n > 1);
+    listaDigitados.replaceChildren(...Array.from({ length: n }, (_, i) => {
+      const campo = criar('input', { type: 'text', class: 'sessao-digitado', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false',
+        placeholder: n > 1 ? `Resposta ${i + 1}` : 'Digite a resposta', 'aria-label': n > 1 ? `Resposta ${i + 1}` : 'Resposta' });
+      if (i === 0) campo.id = 'sessao-digitado';
+      campo.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        const prox = campos()[i + 1];
+        if (prox) prox.focus(); else fazerConferencia();
+      });
+      return n > 1 ? criar('div', { class: 'sessao-digitado-linha' }, criar('span', { class: 'resp-num', 'aria-hidden': 'true', texto: String(i + 1) }), campo) : campo;
+    }));
+  }
   const resultado = criar('div', { id: 'sessao-resultado', class: 'sessao-resultado', hidden: '' });
   const caixaAlts = criar('div', { id: 'sessao-alternativas', class: 'sessao-alts', role: 'group', 'aria-label': 'Alternativas', hidden: '' });
   const continuar = criar('button', { type: 'button', class: 'btn btn-principal', id: 'sessao-continuar', texto: 'Continuar', hidden: '' });
@@ -75,12 +92,12 @@ export function iniciarSessao({ estado }) {
     const ehAlt = item.flashcard.tipo === 'alternativas';
     html(perguntaEl, pergunta(item.flashcard, item.lado));
     respostaEl.hidden = true; respostaEl.replaceChildren();
-    caixaDigitar.hidden = !ehDigitar; digitado.value = ''; digitado.disabled = false;
+    caixaDigitar.hidden = !ehDigitar; montarDigitados(ehDigitar ? Math.max(1, respostasDoDigitar(item.flashcard).length) : 1);
     resultado.hidden = true; continuar.hidden = true; digitarResultado = null;
     mostrar.hidden = ehDigitar || ehAlt; botoes.hidden = true; erro.textContent = '';
     caixaAlts.hidden = !ehAlt; caixaAlts.replaceChildren();
     if (ehAlt) desenharAlternativas(item.flashcard);
-    if (ehDigitar) digitado.focus();
+    if (ehDigitar) campos()[0].focus();
   }
 
   // "Escolher alternativa": tocar numa alternativa já responde. Depois: a certa fica verde, a escolhida errada fica rosa.
@@ -137,19 +154,25 @@ export function iniciarSessao({ estado }) {
   mostrar.addEventListener('click', revelar);
   errei.addEventListener('click', () => responderAtual(false));
   acertei.addEventListener('click', () => responderAtual(true));
-  const fazerConferencia = () => {
-    if (digitarResultado || !digitado.value.trim()) return;
-    const c = confereDigitado(digitado.value, atual().flashcard);
+  function fazerConferencia() {
+    const valores = campos().map((c) => c.value);
+    if (digitarResultado || valores.every((v) => !v.trim())) return;
+    const c = confereDigitados(valores, atual().flashcard);
     digitarResultado = c;
-    digitado.disabled = true;
-    resultado.replaceChildren(
-      criar('b', { class: c.acertou ? 'sessao-certo' : 'sessao-errado', texto: c.acertou ? 'Acertou' : 'Errou' }),
-      criar('div', {}, criar('span', { class: 'suave', texto: 'Você: ' }), ...c.trechos.map((t) => criar('span', { class: t.igual ? '' : 'sessao-diferenca', texto: t.texto }))),
-      criar('div', {}, criar('span', { class: 'suave', texto: 'Certa: ' }), criar('span', { texto: c.certa })));
+    campos().forEach((x) => { x.disabled = true; });
+    const voce = (it) => [criar('span', { class: 'suave', texto: 'Você: ' }), ...it.trechos.map((t) => criar('span', { class: t.igual ? '' : 'sessao-diferenca', texto: t.texto }))];
+    const cabeca = criar('b', { class: c.acertou ? 'sessao-certo' : 'sessao-errado', texto: c.acertou ? 'Acertou' : c.total > 1 ? `Errou · ${c.acertos} de ${c.total}` : 'Errou' });
+    if (c.total === 1) {
+      const it = c.itens[0];
+      resultado.replaceChildren(cabeca, criar('div', {}, ...voce(it)), criar('div', {}, criar('span', { class: 'suave', texto: 'Certa: ' }), criar('span', { texto: it.certa })));
+    } else {
+      resultado.replaceChildren(cabeca, ...c.itens.map((it, i) => criar('div', { class: 'sessao-resp-linha' },
+        criar('span', { class: it.acertou ? 'sessao-certo' : 'sessao-errado', 'aria-label': it.acertou ? 'certa' : 'errada', texto: it.acertou ? '✓' : '✕' }),
+        criar('span', {}, `${i + 1}. `, ...(it.acertou ? [it.certa] : [...voce(it), criar('span', { class: 'suave', texto: ' · Certa: ' }), it.certa])))));
+    }
     resultado.hidden = false; continuar.hidden = false; continuar.focus();
-  };
+  }
   conferir.addEventListener('click', fazerConferencia);
-  digitado.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); fazerConferencia(); } });
   continuar.addEventListener('click', () => { if (digitarResultado) responderAtual(digitarResultado.acertou); });
   const voltar = () => { if (typeof voltarPara === 'function') voltarPara(); else irPara(voltarPara); };
   sair.addEventListener('click', voltar);
@@ -170,7 +193,7 @@ export function iniciarSessao({ estado }) {
     const flashcards = d.flashcards.filter((f) => (alvo.baralhoId ? f.baralho_id === alvo.baralhoId : f.card_id === alvo.cardId));
     const dono = alvo.baralhoId ? d.baralhos.find((b) => b.id === alvo.baralhoId) : d.cards.find((c) => c.id === alvo.cardId);
     titulo.textContent = dono ? (dono.nome || dono.title) : 'Flashcards';
-    const limites = flashcards.length ? limitesDe(flashcards[0], { baralhos: d.baralhos, ajustes: estado.ajustes() }) : { novos: 0, revisoes: 0 };
+    const limites = flashcards.length ? limitesDe(flashcards[0], { baralhos: d.baralhos, ajustes: estado.ajustes(), cards: d.cards }) : { novos: 0, revisoes: 0 };
     fila = filaDaSessao({ flashcards, lados: d.flash_lados, hoje, limites });
     pos = 0; revisados = 0; acertosDePrimeira = 0;
     desenhar();

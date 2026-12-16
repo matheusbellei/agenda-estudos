@@ -1106,3 +1106,19 @@ body:has(#tela-quadro:not([hidden])) .quadro-principal .quadro-colunas { margin-
   .data-longa { display: none; }
   .data-curta { display: inline; }
 }
+
+/* "Digitar" com várias respostas: lista numerada no formulário e um campo por resposta no estudo. */
+.resp-lista { display: grid; gap: 8px; }
+.resp-linha { display: grid; grid-template-columns: 26px minmax(0, 1fr) 32px; align-items: center; gap: 8px; }
+.resp-linha .resp-texto { min-height: 40px; width: 100%; }
+.resp-num { width: 26px; height: 26px; border-radius: 50%; border: 1px dashed var(--borda-campo); display: grid; place-items: center; font-size: 12px; color: var(--texto-suave); }
+.sessao-digitados { flex: 1; min-width: 0; display: grid; gap: 8px; }
+.sessao-digitar input { width: 100%; }
+.sessao-digitar:has(.sessao-digitados.varios) { flex-direction: column; align-items: stretch; }
+.sessao-digitar:has(.sessao-digitados.varios) #sessao-conferir { align-self: flex-start; }
+.sessao-digitado-linha { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 8px; align-items: center; }
+.sessao-resp-linha { display: flex; gap: 8px; align-items: baseline; }
+
+/* Card cujos flashcards foram colocados num grupo de baralhos: linha igual à de um baralho. */
+.flash-card-item.no-grupo { border-top: 0; margin-top: 0; padding: 14px; }
+.flash-card-item.no-grupo .flash-card-abrir b .ti { color: var(--texto-suave); }

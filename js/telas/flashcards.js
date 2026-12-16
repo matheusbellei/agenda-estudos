@@ -7,13 +7,13 @@ import { hojeDoApp } from './hoje-do-app.js';
 import { estudar } from './flash-sessao.js';
 import { marcacaoParaHtml, limparSaidaDoEditor } from '../regras/marcacao.js';
 import { criarEditor } from '../editor.js';
-import { paraHoje, validarFlashcard, pergunta, resposta, cardsComFlash, nomeRepetidoNoGrupo } from '../regras/flash.js';
+import { paraHoje, validarFlashcard, MAX_RESPOSTAS, pergunta, resposta, cardsComFlash, nomeRepetidoNoGrupo } from '../regras/flash.js';
 import { abrirCard } from './card.js';
 import { normalizar } from '../regras/busca.js';
-import { arvoreDeBaralhos, contagemDoGrupo, filhosAoExcluirGrupo, grupoQueDefineLimites } from '../regras/baralhos.js';
+import { arvoreDeBaralhos, contagemDoGrupo, filhosAoExcluirGrupo, grupoQueDefineLimites, cardsAoExcluirGrupo, grupoDoCard } from '../regras/baralhos.js';
 
 const TIPOS = [['basico', 'Frente e verso'], ['invertido', 'Frente e verso + invertido'], ['lacuna', 'Lacuna'], ['digitar', 'Digitar a resposta'], ['alternativas', 'Escolher alternativa']];
-const ROTULO_VERSO = { basico: 'Verso', invertido: 'Verso', lacuna: 'Observação (opcional)', digitar: 'Resposta exata', alternativas: 'Alternativas' };
+const ROTULO_VERSO = { basico: 'Verso', invertido: 'Verso', lacuna: 'Observação (opcional)', digitar: 'Respostas exatas', alternativas: 'Alternativas' };
 const AJUDA = {
   basico: 'Pergunta na frente, resposta no verso.',
   invertido: 'Gera também o cartão ao contrário (verso → frente).',
@@ -72,12 +72,34 @@ export function abrirFormularioFlash(estado, { baralhoId = null, cardId = null, 
   const ajuda = criar('p', { class: 'suave flash-ajuda' });
   const caixaFrente = criar('div', { class: 'flash-editor notas-editor' });
   const caixaVerso = criar('div', { class: 'flash-editor notas-editor' });
-  const respostaEl = criar('input', { type: 'text', id: 'flash-resposta', maxlength: '2000', autocomplete: 'off', spellcheck: 'false' });
+  // "Digitar": uma ou mais respostas exatas (todas obrigatórias, na ordem). A 1ª vai no verso; as outras, em `alternativas`.
   const ehDigitar = flashcard?.tipo === 'digitar';
-  respostaEl.value = ehDigitar ? flashcard.verso || '' : '';
+  let resps = ehDigitar ? [flashcard.verso || '', ...(flashcard.alternativas || [])] : [''];
+  const listaResps = criar('div', { class: 'resp-lista', id: 'flash-respostas' });
+  const maisResp = criar('button', { type: 'button', class: 'btn alt-mais', id: 'flash-resp-mais', texto: '+ Adicionar resposta' });
+  const dicaResps = criar('p', { class: 'suave alt-dica' });
+  function desenharResps(focar) {
+    listaResps.replaceChildren(...resps.map((v, i) => {
+      const campo = criar('input', { type: 'text', class: 'resp-texto', maxlength: i ? '300' : '2000', autocomplete: 'off', spellcheck: 'false', 'aria-label': `Resposta ${i + 1}` });
+      if (i === 0) campo.id = 'flash-resposta';
+      campo.value = v;
+      campo.addEventListener('input', () => { resps[i] = campo.value; });
+      const tirar = criar('button', { type: 'button', class: 'alt-tirar', 'aria-label': `Tirar resposta ${i + 1}`, title: 'Tirar', texto: '×' });
+      tirar.disabled = resps.length <= 1;
+      tirar.addEventListener('click', () => { resps = resps.filter((_, j) => j !== i); desenharResps(); });
+      return criar('div', { class: 'resp-linha' }, criar('span', { class: 'resp-num', 'aria-hidden': 'true', texto: String(i + 1) }), campo, tirar);
+    }));
+    maisResp.hidden = resps.length >= MAX_RESPOSTAS;
+    dicaResps.textContent = resps.length > 1
+      ? 'Ao estudar, aparece um campo para cada resposta, nesta ordem. Só vale acerto se todas estiverem certas.'
+      : `Pode ter até ${MAX_RESPOSTAS} respostas; ao estudar, cada uma ganha o seu campo.`;
+    if (focar) listaResps.querySelectorAll('.resp-texto')[resps.length - 1]?.focus();
+  }
+  maisResp.addEventListener('click', () => { resps.push(''); desenharResps(true); });
+  desenharResps();
   const rotuloVerso = criar('span');
   const campoVerso = criar('div', { class: 'campo' }, rotuloVerso, caixaVerso);
-  const campoResposta = criar('label', { class: 'campo' }, criar('span', { texto: ROTULO_VERSO.digitar }), respostaEl);
+  const campoResposta = criar('div', { class: 'campo' }, criar('span', { texto: 'Respostas exatas' }), listaResps, maisResp, dicaResps);
   const previa = criar('div', { id: 'flash-previa', class: 'flash-previa' });
   const campoPrevia = criar('div', { class: 'campo' }, criar('span', { texto: 'Prévia' }), previa);
   const erro = criar('div', { class: 'erro', id: 'flash-erro', role: 'alert' });
@@ -98,7 +120,7 @@ export function abrirFormularioFlash(estado, { baralhoId = null, cardId = null, 
   cancelar.addEventListener('click', fechar);
 
   const textoDe = (ed) => limparSaidaDoEditor(ed.markdown());
-  const textoVerso = () => (tipo.value === 'digitar' ? respostaEl.value
+  const textoVerso = () => (tipo.value === 'digitar' ? (resps[0] || '')
     : tipo.value === 'alternativas' ? (alts.find((a) => a.certa)?.texto || '') : textoDe(verso));
   function atualizar() {
     rotuloVerso.textContent = ROTULO_VERSO[tipo.value];
@@ -116,7 +138,6 @@ export function abrirFormularioFlash(estado, { baralhoId = null, cardId = null, 
   }
   caixaFrente.addEventListener('input', atualizar);
   caixaVerso.addEventListener('input', atualizar);
-  respostaEl.addEventListener('input', atualizar);
   atualizar();
   caixaFrente.querySelector('textarea, .toastui-editor-ww-container .ProseMirror')?.focus();
 
@@ -125,8 +146,10 @@ export function abrirFormularioFlash(estado, { baralhoId = null, cardId = null, 
     if (ocupado) return;
     const dados = { tipo: tipo.value, frente: textoDe(frente).trim(), verso: textoVerso().trim(),
       // Só o "Escolher alternativa" guarda as erradas; trocar de tipo limpa a lista. (Os outros tipos nem mandam o campo.)
-      ...(tipo.value === 'alternativas' || flashcard?.alternativas?.length
-        ? { alternativas: tipo.value === 'alternativas' ? alts.filter((a) => !a.certa).map((a) => a.texto.trim()).filter(Boolean) : [] } : {}) };
+      // "Escolher alternativa" guarda as erradas; "Digitar" guarda as respostas a partir da 2ª. Trocar de tipo limpa a lista.
+      ...(tipo.value === 'alternativas' || flashcard?.alternativas?.length || (tipo.value === 'digitar' && resps.length > 1)
+        ? { alternativas: tipo.value === 'alternativas' ? alts.filter((a) => !a.certa).map((a) => a.texto.trim()).filter(Boolean)
+          : tipo.value === 'digitar' ? resps.slice(1).map((t) => t.trim()).filter(Boolean) : [] } : {}) };
     const problema = validarFlashcard(dados);
     if (problema) { erro.textContent = problema; return; }
     const ladoVerso = flashcard && estado.dados.flash_lados.find((l) => l.flashcard_id === flashcard.id && l.lado === 'verso');
@@ -197,9 +220,12 @@ export function iniciarFlashcards({ estado }) {
   function itemDeGrupo(no, hojeTudo) {
     const g = no.baralho;
     const aberto = !fechados.has(g.id);
-    const c = contagemDoGrupo(estado.dados.baralhos, hojeTudo.porBaralho, g.id);
+    const c = contagemDoGrupo(estado.dados.baralhos, hojeTudo.porBaralho, g.id, { cards: estado.dados.cards, porCard: hojeTudo.porCard });
+    // Baralhos e grupos de dentro, e depois os cards cujos flashcards foram colocados neste grupo.
+    const cardsAqui = cardsComFlash(estado.dados, { grupoId: g.id }).map((card) => itemDeCard(card, hojeTudo, true));
     const filhos = criar('div', { class: 'baralho-filhos', id: `grupo-filhos-${g.id}` },
-      ...(no.filhos.length ? no.filhos.map((f) => itemDaArvore(f, hojeTudo)) : [criar('p', { class: 'suave', texto: 'Grupo vazio. Escolha este grupo em "Dentro do grupo" nos ajustes de um baralho.' })]));
+      ...(no.filhos.length || cardsAqui.length ? [...no.filhos.map((f) => itemDaArvore(f, hojeTudo)), ...cardsAqui]
+        : [criar('p', { class: 'suave', texto: 'Grupo vazio. Escolha este grupo em "Dentro do grupo" nos ajustes de um baralho, ou mova para cá os flashcards de um card.' })]));
     filhos.hidden = !aberto;
     const abrir = criar('button', { type: 'button', class: 'btn-icone grupo-abrir', 'aria-expanded': String(aberto), 'aria-controls': `grupo-filhos-${g.id}`, 'aria-label': `${aberto ? 'Fechar' : 'Abrir'} o grupo ${g.nome}` },
       criar('i', { class: `ti ti-chevron-${aberto ? 'down' : 'right'}`, 'aria-hidden': 'true' }));
@@ -219,6 +245,36 @@ export function iniciarFlashcards({ estado }) {
       filhos);
   }
 
+  // Um card com flashcards: tocar no nome abre o card (para revisar à mão); "Estudar" estuda o pendente de hoje
+  // e fica apagado quando não há nada; a pastinha escolhe em qual grupo os flashcards dele aparecem.
+  function itemDeCard(card, hojeTudo, noGrupo) {
+    const c = hojeTudo.porCard.get(card.id) || { novos: 0, revisar: 0 };
+    const pendentes = c.novos + c.revisar;
+    const estudarBtn = criar('button', { type: 'button', class: 'btn btn-principal flash-card-estudar', texto: 'Estudar' });
+    estudarBtn.disabled = !pendentes;
+    estudarBtn.addEventListener('click', () => estudar({ cardId: card.id }, 'flashcards'));
+    const abrir = criar('button', { type: 'button', class: 'flash-card-abrir', title: 'Abrir o card' },
+      criar('b', {}, ...(noGrupo ? [criar('i', { class: 'ti ti-cards', 'aria-hidden': 'true' }), ' '] : []), card.title || 'Card'),
+      ...(pendentes ? [criar('span', { class: 'baralho-contagem', texto: contar(c) })] : []));
+    abrir.addEventListener('click', () => abrirCard(card.id));
+    const mover = criar('button', { type: 'button', class: 'btn-icone flash-card-mover', 'aria-label': `Escolher o grupo dos flashcards de ${card.title || 'card'}`, title: 'Escolher o grupo' },
+      criar('i', { class: 'ti ti-folder-symlink', 'aria-hidden': 'true' }));
+    mover.addEventListener('click', () => moverCard(card));
+    return criar('div', { class: `flash-card-item${noGrupo ? ' cartao no-grupo' : ''}`, 'data-card': card.id }, abrir, mover, estudarBtn);
+  }
+
+  function moverCard(card) {
+    const sel = criarSeletorGrupo({ id: 'card-grupo', baralhos: estado.dados.baralhos, valor: grupoDoCard(estado.dados.baralhos, card) || '', rotuloRaiz: 'Nenhum (Flashcards dos cards)' });
+    const erro = criar('div', { class: 'erro', role: 'alert' });
+    const salvar = criar('button', { type: 'button', class: 'btn btn-principal', id: 'card-grupo-salvar', texto: 'Salvar' });
+    const { fechar } = abrirJanela('card-grupo-janela', 'Grupo dos flashcards',
+      criar('p', { class: 'suave', texto: `Os flashcards de "${card.title || 'card'}" continuam no card e passam a aparecer e a ser estudados dentro do grupo.` }),
+      criar('div', { class: 'campo' }, criar('span', { texto: 'Dentro do grupo' }), sel), erro, criar('div', { class: 'linha-botoes' }, salvar));
+    salvar.addEventListener('click', async () => {
+      try { await estado.alterar('cards', card.id, { flash_grupo_id: sel.value || null }); fechar(); } catch (err) { erro.textContent = err.message || 'Não foi possível salvar.'; }
+    });
+  }
+
   const itemDaArvore = (no, hojeTudo) => (no.baralho.e_grupo ? itemDeGrupo(no, hojeTudo) : itemDeBaralho(no.baralho, hojeTudo));
 
   function lista() {
@@ -230,17 +286,7 @@ export function iniciarFlashcards({ estado }) {
     const itens = arvoreDeBaralhos(estado.dados.baralhos).map((no) => itemDaArvore(no, hojeTudo));
     // Todos os cards com flashcard, em ordem alfabética: tocar no nome abre o card (para revisar à mão);
     // "Estudar" estuda o que está pendente hoje e fica apagado quando não há nada.
-    const doCards = cardsComFlash(estado.dados).map((card) => {
-      const c = hojeTudo.porCard.get(card.id) || { novos: 0, revisar: 0 };
-      const pendentes = c.novos + c.revisar;
-      const estudarBtn = criar('button', { type: 'button', class: 'btn btn-principal flash-card-estudar', texto: 'Estudar' });
-      estudarBtn.disabled = !pendentes;
-      estudarBtn.addEventListener('click', () => estudar({ cardId: card.id }, 'flashcards'));
-      const abrir = criar('button', { type: 'button', class: 'flash-card-abrir', title: 'Abrir o card' }, criar('b', { texto: card.title || 'Card' }),
-        ...(pendentes ? [criar('span', { class: 'baralho-contagem', texto: contar(c) })] : []));
-      abrir.addEventListener('click', () => abrirCard(card.id));
-      return criar('div', { class: 'flash-card-item', 'data-card': card.id }, abrir, estudarBtn);
-    });
+    const doCards = cardsComFlash(estado.dados, { grupoId: null }).map((card) => itemDeCard(card, hojeTudo, false));
     secao.replaceChildren(criar('div', { class: 'linha-botoes' }, novo, novoGrupo),
       ...(itens.length ? itens : [criar('div', { class: 'cartao vazio', texto: 'Crie um baralho para estudar com flashcards. Os flashcards de cada card ficam dentro do próprio card.' })]),
       ...(doCards.length ? [criar('div', { class: 'cartao', id: 'flash-dos-cards' }, criar('h3', { texto: 'Flashcards dos cards' }), ...doCards)] : []));
@@ -303,6 +349,7 @@ export function iniciarFlashcards({ estado }) {
       if (!window.confirm(`Excluir o grupo "${grupo.nome}"? Os baralhos de dentro não são apagados: sobem um nível.`)) return;
       try {
         for (const { id: fid, ...mudanca } of filhosAoExcluirGrupo(estado.dados.baralhos, grupo.id)) await estado.alterar('baralhos', fid, mudanca);
+        for (const { id: cid, ...mudanca } of cardsAoExcluirGrupo(estado.dados.baralhos, estado.dados.cards, grupo.id)) await estado.alterar('cards', cid, mudanca);
         await estado.excluir('baralhos', grupo.id);
         fechados.delete(grupo.id); guardarFechados();
         fechar();

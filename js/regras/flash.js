@@ -1,6 +1,6 @@
 // Flashcards: agendamento de 2 botões (Errei/Acertei), fila da sessão com limites do dia, "para hoje",
 // lacunas e resposta digitada. Regra pura: usada pelas telas e pela função "lembretes".
-import { baralhosDentro, grupoQueDefineLimites } from './baralhos.js';
+import { baralhosDentro, grupoQueDefineLimites, grupoDoCard, cardsDentro, grupoQueDefineLimitesDoCard } from './baralhos.js';
 import { somaDias, inicioDaSemana } from './datas.js';
 import { semMarcacao } from './marcacao.js';
 
@@ -19,14 +19,16 @@ export function responder(lado, acertou, { hoje, fator }) {
   return { patch: { intervalo, vence: somaDias(hoje, intervalo), ...marca }, primeiraDoDia, eraNovo };
 }
 
-export function limitesDe(flashcard, { baralhos, ajustes }) {
+export function limitesDe(flashcard, { baralhos, ajustes, cards = [] }) {
   if (flashcard.baralho_id) {
     const b = baralhos.find((x) => x.id === flashcard.baralho_id) || {};
     // Grupo com limites próprios sobrepõe novos e revisões (o fator é sempre do baralho).
     const g = grupoQueDefineLimites(baralhos, flashcard.baralho_id) || b;
     return { novos: g.novos_dia ?? 20, revisoes: g.revisoes_dia ?? 200, fator: Number(b.fator ?? 2.5) };
   }
-  return { novos: ajustes.flash_card_novos_dia, revisoes: ajustes.flash_card_revisoes_dia, fator: Number(ajustes.flash_card_fator) };
+  // Card dentro de um grupo com limites: o grupo manda nos novos e revisões (o fator continua o dos cards).
+  const g = grupoQueDefineLimitesDoCard(baralhos, cards.find((c) => c.id === flashcard.card_id));
+  return { novos: g ? g.novos_dia ?? 20 : ajustes.flash_card_novos_dia, revisoes: g ? g.revisoes_dia ?? 200 : ajustes.flash_card_revisoes_dia, fator: Number(ajustes.flash_card_fator) };
 }
 
 const porCriacao = (a, b) => String(a.flashcard.criado_em || '').localeCompare(String(b.flashcard.criado_em || ''));
@@ -70,7 +72,7 @@ export function paraHoje({ baralhos = [], cards = [], flashcards = [], flash_lad
   const porBaralho = new Map(); const porCard = new Map();
   let total = 0;
   for (const [chave, lista] of grupos) {
-    const fila = filaDaSessao({ flashcards: lista, lados, hoje, limites: limitesDe(lista[0], { baralhos, ajustes }) });
+    const fila = filaDaSessao({ flashcards: lista, lados, hoje, limites: limitesDe(lista[0], { baralhos, ajustes, cards }) });
     const novos = fila.filter((x) => !x.registro || (!x.registro.vence && !x.registro.introduzido_em)).length;
     const contagem = { novos, revisar: fila.length - novos };
     (chave.startsWith('b:') ? porBaralho : porCard).set(chave.slice(2), contagem);
@@ -90,7 +92,21 @@ export function pergunta(flashcard, lado) {
 export function resposta(flashcard, lado) {
   if (flashcard.tipo === 'invertido' && lado === 'verso') return { texto: flashcard.frente };
   if (flashcard.tipo === 'lacuna') return { texto: flashcard.frente.replace(LACUNA, '==$1=='), observacao: flashcard.verso };
+  if (flashcard.tipo === 'digitar' && (flashcard.alternativas || []).some((t) => String(t).trim())) return { texto: respostasDoDigitar(flashcard).join(' · ') };
   return { texto: flashcard.verso };
+}
+
+// "Digitar" com várias respostas: a 1ª fica no verso; as outras, em `alternativas`. Todas obrigatórias, na ordem.
+export const MAX_RESPOSTAS = 6;
+export function respostasDoDigitar(flashcard) {
+  return [flashcard.verso, ...(flashcard.alternativas || [])]
+    .map((t) => semMarcacao(String(t || ''), { escapes: false }).trim()).filter(Boolean);
+}
+export function confereDigitados(digitados, flashcard) {
+  const certas = respostasDoDigitar(flashcard);
+  const itens = certas.map((certa, i) => confereDigitado(digitados[i] ?? '', { verso: certa }));
+  const acertos = itens.filter((i) => i.acertou).length;
+  return { acertou: acertos === certas.length, acertos, total: certas.length, itens };
 }
 
 // "Digitar": acerto só se for idêntico (acentos e maiúsculas contam; só os espaços das pontas são ignorados).
@@ -124,6 +140,12 @@ export function validarFlashcard({ tipo, frente, verso, alternativas = [] }) {
   if (tipo === 'alternativas') return validarAlternativas(v, alternativas);
   if (!v.trim()) return tipo === 'digitar' ? 'Escreva a resposta exata.' : 'Escreva o verso.';
   if (tipo === 'digitar' && /\n/.test(v.trim())) return 'A resposta exata precisa ser de uma linha só.';
+  if (tipo === 'digitar') {
+    const extras = (alternativas || []).map((t) => String(t).trim()).filter(Boolean);
+    if (extras.length + 1 > MAX_RESPOSTAS) return `Use até ${MAX_RESPOSTAS} respostas.`;
+    if (extras.some((t) => /\n/.test(t))) return 'Cada resposta precisa ser de uma linha só.';
+    if (extras.some((t) => t.length > 300)) return 'Use até 300 letras em cada resposta.';
+  }
   return null;
 }
 
@@ -160,14 +182,17 @@ export function acertoDoPeriodo(dias, de, ate) {
 
 // Estudar um grupo: a sessão de cada baralho de dentro (com os limites dele), revisões de todos antes dos novos,
 // e os errados de hoje no fim. Baralhos na ordem alfabética.
-export function filaDoGrupo({ baralhos = [], flashcards = [], flash_lados: lados = [] }, grupoId, hoje, ajustes) {
+export function filaDoGrupo({ baralhos = [], cards = [], flashcards = [], flash_lados: lados = [] }, grupoId, hoje, ajustes) {
   const ids = new Set(baralhosDentro(baralhos, grupoId));
-  const ordem = baralhos.filter((b) => ids.has(b.id)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  // Baralhos e cards de dentro (em qualquer nível), em ordem alfabética.
+  const unidades = [
+    ...baralhos.filter((b) => ids.has(b.id)).map((b) => ({ nome: b.nome, lista: flashcards.filter((f) => f.baralho_id === b.id) })),
+    ...cardsDentro(baralhos, cards.filter((c) => !c.archived), grupoId).map((c) => ({ nome: String(c.title || ''), lista: flashcards.filter((f) => f.card_id === c.id) })),
+  ].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   const revisoes = []; const novos = []; const errados = [];
-  for (const b of ordem) {
-    const lista = flashcards.filter((f) => f.baralho_id === b.id);
+  for (const { lista } of unidades) {
     if (!lista.length) continue;
-    for (const item of filaDaSessao({ flashcards: lista, lados, hoje, limites: limitesDe(lista[0], { baralhos, ajustes }) })) {
+    for (const item of filaDaSessao({ flashcards: lista, lados, hoje, limites: limitesDe(lista[0], { baralhos, ajustes, cards }) })) {
       const r = item.registro;
       if (!r || (!r.vence && !r.introduzido_em)) novos.push(item);
       else if (r.errado_em === hoje) errados.push(item);
@@ -179,9 +204,10 @@ export function filaDoGrupo({ baralhos = [], flashcards = [], flash_lados: lados
 
 // Seção "Flashcards dos cards" da tela Flashcards: todos os cards (não arquivados) que têm flashcard, em ordem alfabética
 // (sem diferença de acento e maiúscula), para achar qualquer um e revisar à mão, tenha ou não algo para estudar hoje.
-export function cardsComFlash({ cards = [], flashcards = [] }) {
+// Com `grupoId`: só os cards daquele grupo (null = os soltos).
+export function cardsComFlash({ cards = [], flashcards = [], baralhos = [] }, opcoes = {}) {
   const comFlash = new Set(flashcards.filter((f) => f.card_id).map((f) => f.card_id));
-  return cards.filter((c) => !c.archived && comFlash.has(c.id))
+  return cards.filter((c) => !c.archived && comFlash.has(c.id) && (!('grupoId' in opcoes) || grupoDoCard(baralhos, c) === opcoes.grupoId))
     .sort((a, b) => String(a.title).localeCompare(String(b.title), 'pt-BR', { sensitivity: 'base' }));
 }
 

@@ -552,3 +552,13 @@ test('bloco vinculado a baralho: o meu vale; o de outra pessoa é recusado', () 
   assert.equal(psql(DB, `select coalesce(baralho_id::text,'nulo') from commitments where id = '${fx}'`), 'nulo');
   assert.equal(psql(DB, `select coalesce(baralho_id::text,'nulo') from blocks where id = '${ok}'`), 'nulo');
 });
+
+test('card no grupo de baralhos: a coluna existe, a migração roda 2× e grava sem regra nova', () => {
+  assert.equal(psql(DB, `select count(*) from information_schema.columns where table_name = 'cards' and column_name = 'flash_grupo_id'`), '1');
+  const c = id(as(A, `insert into cards (title) values ('Gênesis') returning id`));
+  const g = id(as(A, `insert into baralhos (nome, e_grupo) values ('Bíblia', true) returning id`));
+  as(A, `update cards set flash_grupo_id = '${g}' where id = '${c}'`);
+  assert.equal(psql(DB, `select flash_grupo_id from cards where id = '${c}'`), g);
+  psqlFile(DB, 'supabase/migracao-2026-12-card-no-grupo.sql');
+  psqlFile(DB, 'supabase/migracao-2026-12-card-no-grupo.sql');
+});
