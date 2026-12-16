@@ -1,4 +1,4 @@
-// Card aberto numa folha sobre a tela: título, categorias, lista, anotações, itens, anexos e ações.
+// Card aberto numa folha sobre a tela: título, categorias, anotações, itens, anexos e ações.
 import { criar, itensOrdenados, moverCard, posicaoNoFim, trocarPosicoes, cardsDaLista, restaurarCard, arquivarCard, excluirCard, PERGUNTA_EXCLUIR_CARD } from './quadro.js';
 import { emOrdem, nomeCompleto, categoriaDoCard, trocarTag, escolherSubtag } from '../regras/tags.js';
 import { criarEscolha, fecharEscolhaAberta } from './escolha.js';
@@ -378,7 +378,7 @@ export function iniciarCard({ estado: real, store }) {
     ordenarFilhos(nodos.itens, nomes.map((n) => grupos.get(n).el));
   }
 
-  // ---- categorias, lista e fixa
+  // ---- categorias e fixa
   // Uma tag por card e, se quiser, subtags dela (listas clicáveis; ver regras/tags.js).
   const idsDoCard = () => estado.dados.card_categories.filter((cc) => cc.card_id === cardId).map((cc) => cc.category_id);
   // Uma gravação de cada vez, e cada uma calcula a partir do estado mais novo: toques rápidos não se anulam.
@@ -455,13 +455,6 @@ export function iniciarCard({ estado: real, store }) {
   const opcoesDeLista = (select) => select.replaceChildren(...[...estado.dados.lists].sort((a, b) => a.position - b.position)
     .map((l) => criar('option', { value: l.id, texto: l.name })));
 
-  // Lista do card: o mesmo suspenso da agenda. `listaAtual` é o que o card mostra agora.
-  let listaAtual = '';
-  function desenharLista(c) {
-    listaAtual = c.list_id || '';
-    nodos.lista.atualizar();
-  }
-
   function desenharFixa(c) {
     const el = nodos.fixa;
     if (c.is_fixed) {
@@ -509,7 +502,6 @@ export function iniciarCard({ estado: real, store }) {
     nodos.progresso.textContent = `${feitos} de ${total}`;
     nodos.barra.style.width = total ? `${Math.round((feitos / total) * 100)}%` : '0%';
     desenharCategorias();
-    desenharLista(c);
     // O bloco de "fixa" só é refeito quando muda o que ele mostra (não ao digitar em outro lugar).
     const chaveFixa = `${c.is_fixed}|${c.fixed_days}|${estado.dados.lists.map((l) => l.id + l.name)}`;
     if (nodos.chaveFixa !== chaveFixa) { nodos.chaveFixa = chaveFixa; desenharFixa(c); }
@@ -528,20 +520,6 @@ export function iniciarCard({ estado: real, store }) {
     const progressoCaixa = criar('div', { class: 'card-progresso' }, progresso, criar('span', { class: 'barra-mini' }, barra));
     const { tag: escolhaTag, sub: escolhaSub } = criarEscolhasDeCategoria();
     const tagOutras = criar('p', { class: 'suave', id: 'card-tag-outras', hidden: '' });
-    const lista = criarEscolha({
-      id: 'card-lista', rotulo: 'Lista', chave: 'lista',
-      opcoes: () => {
-        const ls = [...estado.dados.lists].sort((a, b) => a.position - b.position);
-        return [...(listaAtual ? [] : [{ id: '', conteudo: criar('span', { class: 'escolha-nada', texto: 'Sem lista' }), selecionada: true }]),
-          ...ls.map((l) => ({ id: l.id, conteudo: criar('span', { texto: l.name }), selecionada: l.id === listaAtual }))];
-      },
-      resumo: () => estado.dados.lists.find((l) => l.id === listaAtual)?.name || 'Sem lista',
-      aoEscolher: (id) => {
-        if (!id || id === listaAtual) return;
-        tentar(() => moverCard(estado, card(), id, posicaoNoFim(cardsDaLista(estado, id).filter((x) => x.id !== cardId))));
-      },
-    });
-    const blocoLista = criar('div', { class: 'campo' }, lista.el);
     const fixa = criar('div', { id: 'card-estado-fixa' });
     const notas = criar('div', { id: 'card-notas' });
     const itens = criar('div', { id: 'card-itens' });
@@ -590,7 +568,6 @@ export function iniciarCard({ estado: real, store }) {
       criar('div', { class: 'card-corpo' },
         criar('section', { class: 'card-categoria' }, criar('h3', { texto: 'Categoria' }),
           criar('div', { class: 'card-escolhas' }, escolhaTag.el, escolhaSub.el), tagOutras),
-        criar('section', {}, blocoLista),
         criar('section', { class: 'card-datas' }, criar('h3', { texto: 'Datas' }),
           criar('div', { class: 'card-data' }, criar('span', { class: 'card-data-rotulo', texto: 'Vencimento' }), vencimento.el),
           linhaConcluido),
@@ -603,7 +580,7 @@ export function iniciarCard({ estado: real, store }) {
           criar('div', { class: 'linha-botoes' }, linkAbrir), linkForm),
         erroEl,
         criar('div', { class: 'card-barra-salvar' }, salvarBtn, cancelarBtn, arquivar, excluir)));
-    nodos = { titulo, progresso, progressoCaixa, barra, escolhaTag, escolhaSub, tagOutras, lista, blocoLista, fixa, notas, itens, arquivar, erro: erroEl, anexos, flashEstudar, flashLista, flashResumo, salvarBtn, vencimento, concluido, linhaConcluido };
+    nodos = { titulo, progresso, progressoCaixa, barra, escolhaTag, escolhaSub, tagOutras, fixa, notas, itens, arquivar, erro: erroEl, anexos, flashEstudar, flashLista, flashResumo, salvarBtn, vencimento, concluido, linhaConcluido };
 
     fecharBtn.addEventListener('click', fechar);
     cancelarBtn.addEventListener('click', cancelar);

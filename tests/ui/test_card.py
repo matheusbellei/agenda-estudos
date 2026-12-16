@@ -37,7 +37,6 @@ class TestCard(QuadroBase):
         p.fill('#card-titulo', 'Outro nome'); p.press('#card-titulo', 'Enter')
         self.add_itens('Aula 1')
         p.fill('#card-notas textarea', 'notas')
-        p.click('#card-lista'); p.click(f"#card-lista-lista [data-lista=\"{self.ids['Em andamento']}\"]")
         p.fill('#card-vencimento', '2026-12-05')
         d = self.db()
         self.assertEqual((d['cards'][0]['title'], d['cards'][0]['list_id'], d['cards'][0]['notes'], len(d['items'])),
@@ -56,7 +55,6 @@ class TestCard(QuadroBase):
         cat = next(x['id'] for x in self.db()['categories'] if x['name'] == 'Programação')
         p.fill('#card-titulo', 'Curso de Python 2'); p.press('#card-titulo', 'Enter')
         p.click('#card-tag'); p.click(f'#card-tag-lista [data-cat="{cat}"]')
-        p.click('#card-lista'); p.click(f"#card-lista-lista [data-lista=\"{self.ids['Em andamento']}\"]")
         p.fill('#card-vencimento', '2026-12-05')
         self.add_itens('Aula 1', 'Aula 2')
         p.click('#card-itens .item >> nth=0 >> .item-feito')
@@ -66,7 +64,7 @@ class TestCard(QuadroBase):
         self.salvar()
         d = self.db()
         c = d['cards'][0]
-        self.assertEqual((c['title'], c['list_id'], c['due_date'], c['notes']), ('Curso de Python 2', self.ids['Em andamento'], '2026-12-05', 'notas gerais'))
+        self.assertEqual((c['title'], c['list_id'], c['due_date'], c['notes']), ('Curso de Python 2', self.ids['Backlog'], '2026-12-05', 'notas gerais'))
         self.assertEqual(len(d['card_categories']), 1)
         itens = {i['title']: i for i in d['items']}
         self.assertTrue(itens['Aula 1']['done']); self.assertTrue(itens['Aula 1']['done_at'])
@@ -228,11 +226,10 @@ class TestCard(QuadroBase):
         self.salvar()
         self.assertEqual(len(self.db()['card_categories']), 0)
 
-    def test_trocar_lista_no_card(self):
+    def test_card_nao_tem_escolha_de_lista(self):
+        # A lista muda arrastando o card no Quadro.
         self.preparar_card(); p = self.page; self.abrir()
-        p.click('#card-lista'); p.click(f"#card-lista-lista [data-lista=\"{self.ids['Em andamento']}\"]")
-        self.salvar()
-        self.assertEqual(self.db()['cards'][0]['list_id'], self.ids['Em andamento'])
+        self.assertEqual(p.locator('#card-lista').count(), 0)
 
     def test_itens_progresso_e_done_at(self):
         self.preparar_card(); p = self.page; self.abrir()

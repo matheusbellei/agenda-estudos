@@ -129,3 +129,21 @@ export function grupoQueDefineLimites(baralhos, baralhoId) {
   }
   return achado;
 }
+
+// Excluir o grupo com tudo o que tem dentro: grupos e baralhos (com os flashcards deles), do mais fundo para cima,
+// e o grupo por último. Os cards que estavam dentro não são apagados: os flashcards deles voltam a ficar soltos.
+export function excluirGrupoComTudo(baralhos, cards, flashcards, grupoId) {
+  const ids = dentro(baralhos, grupoId);
+  const nivel = (id) => { let n = 0; let b = baralhos.find((x) => x.id === id); const vistos = new Set();
+    while (b && b.id !== grupoId && !vistos.has(b.id)) { vistos.add(b.id); n += 1; b = baralhos.find((x) => x.id === b.pai_id); } return n; };
+  const ordem = [...ids].sort((a, b) => nivel(b) - nivel(a));
+  const decks = baralhos.filter((b) => ids.has(b.id) && !b.e_grupo).map((b) => b.id);
+  const comDecks = new Set(decks);
+  return {
+    baralhos: [...ordem, grupoId],
+    cards: cardsDentro(baralhos, cards, grupoId).map((c) => ({ id: c.id, flash_grupo_id: null })),
+    nGrupos: ids.size - decks.length,
+    nBaralhos: decks.length,
+    nFlashcards: flashcards.filter((f) => comDecks.has(f.baralho_id)).length,
+  };
+}

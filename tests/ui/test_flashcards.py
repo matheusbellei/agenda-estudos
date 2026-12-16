@@ -440,8 +440,7 @@ class TestGrupos(FlashBase):
         self.entrar(baralhos=[BG('G', 'Idiomas', grupo=True), BG('E', 'Espanhol', 'G', grupo=True), BG('V', 'Verbos', 'E')]); p = self.page
         self.ir('flashcards')
         p.click('.baralho-grupo[data-baralho="E"] > .baralho-grupo-linha .grupo-nome'); p.wait_for_selector('#grupo-janela')
-        p.evaluate("window.confirm = () => true")
-        p.click('#grupo-excluir')
+        p.click('#grupo-excluir'); p.click('#grupo-excluir-so')
         p.wait_for_function("!window.__memdb.baralhos.some(b => b.id === 'E')")
         self.assertEqual(next(b for b in self.db()['baralhos'] if b['id'] == 'V')['pai_id'], 'G')
 
@@ -617,7 +616,45 @@ class TestCardNoGrupo(FlashBase):
     def test_excluir_o_grupo_sobe_o_card(self):
         self.montar('E'); p = self.page
         p.click('.baralho-grupo[data-baralho="E"] > .baralho-grupo-linha .grupo-nome'); p.wait_for_selector('#grupo-janela')
-        p.evaluate("window.confirm = () => true")
-        p.click('#grupo-excluir')
+        p.click('#grupo-excluir'); p.click('#grupo-excluir-so')
         p.wait_for_function("window.__memdb.cards[0].flash_grupo_id === 'G' && !window.__memdb.baralhos.some(b => b.id === 'E')")
         self.assertEqual(p.locator('.baralho-grupo[data-baralho="G"] .flash-card-item[data-card="K"]').count(), 1)
+
+
+class TestExcluirGrupoComTudo(FlashBase):
+    def montar(self):
+        L = [{'id': 'L1', 'name': 'Em andamento', 'position': 1, 'is_active': True}]
+        self.entrar(lists=L, baralhos=[BG('G', 'Idiomas', grupo=True), BG('E', 'Espanhol', 'G', grupo=True), BG('V', 'Verbos', 'E'), BG('A', 'Alemão', 'G'), BG('F', 'Fora')],
+                    cards=[{'id': 'K', 'title': 'Gênesis', 'list_id': 'L1', 'position': 1, 'flash_grupo_id': 'E'}],
+                    flashcards=[F('v', 'p', 'r', baralho_id='V'), F('a', 'p', 'r', baralho_id='A'), F('f', 'p', 'r', baralho_id='F'), F('k', 'p', 'r', baralho_id=None, card_id='K')])
+        self.ir('flashcards')
+        p = self.page
+        p.click('.baralho-grupo[data-baralho="G"] > .baralho-grupo-linha .grupo-nome'); p.wait_for_selector('#grupo-janela')
+        p.click('#grupo-excluir')
+
+    def test_escolha_mostra_o_que_sera_apagado(self):
+        self.montar(); p = self.page
+        self.assertIn('1 grupo, 2 baralhos e 2 flashcards', p.inner_text('#grupo-excluir-escolha'))
+        self.assertIn('Gênesis', p.inner_text('#grupo-excluir-escolha'))
+        # Cancelar não apaga nada.
+        p.click('#grupo-excluir-cancelar')
+        self.assertTrue(p.is_hidden('#grupo-excluir-escolha'))
+        self.assertEqual(len(self.db()['baralhos']), 5)
+
+    def test_excluir_com_tudo(self):
+        self.montar(); p = self.page
+        p.click('#grupo-excluir-tudo')
+        p.wait_for_selector('#grupo-janela', state='detached')
+        d = self.db()
+        self.assertEqual([b['id'] for b in d['baralhos']], ['F'])
+        self.assertEqual(sorted(f['id'] for f in d['flashcards']), ['f', 'k'])
+        self.assertIsNone(d['cards'][0]['flash_grupo_id'])
+        self.assertEqual(p.locator('#flash-dos-cards .flash-card-item[data-card="K"]').count(), 1)
+
+    def test_grupo_vazio_so_pede_confirmacao(self):
+        self.entrar(baralhos=[BG('G', 'Vazio', grupo=True)]); p = self.page
+        self.ir('flashcards')
+        p.click('.baralho-grupo[data-baralho="G"] .grupo-nome'); p.click('#grupo-excluir')
+        self.assertEqual(p.locator('#grupo-excluir-tudo').count(), 0)
+        p.click('#grupo-excluir-so'); p.wait_for_selector('#grupo-janela', state='detached')
+        self.assertEqual(self.db()['baralhos'], [])

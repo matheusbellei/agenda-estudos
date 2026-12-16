@@ -85,3 +85,17 @@ test('cardsAoExcluirGrupo: os cards do grupo sobem para o grupo de cima', () => 
   assert.deepEqual(cardsAoExcluirGrupo(B, cards, 'es'), [{ id: 'c1', flash_grupo_id: 'id' }]);
   assert.deepEqual(cardsAoExcluirGrupo(B, cards, 'id'), [{ id: 'c2', flash_grupo_id: null }]);
 });
+
+import { excluirGrupoComTudo } from '../../js/regras/baralhos.js';
+
+test('excluirGrupoComTudo: apaga de baixo para cima; cards de dentro voltam a ficar soltos', () => {
+  const cards = [{ id: 'c1', flash_grupo_id: 'es' }, { id: 'c2', flash_grupo_id: 'fi' }];
+  const flashcards = [{ id: 'f1', baralho_id: 've' }, { id: 'f2', baralho_id: 'in' }, { id: 'f3', baralho_id: 'fi' }, { id: 'f4', card_id: 'c1' }];
+  const r = excluirGrupoComTudo(B, cards, flashcards, 'id');
+  // Mais fundo primeiro; o grupo por último.
+  assert.deepEqual(r.baralhos.slice(-1), ['id']);
+  assert.ok(r.baralhos.indexOf('ve') < r.baralhos.indexOf('es') && r.baralhos.indexOf('vo') < r.baralhos.indexOf('es'));
+  assert.deepEqual([...r.baralhos].sort(), ['es', 'id', 'in', 've', 'vo']);
+  assert.deepEqual(r.cards, [{ id: 'c1', flash_grupo_id: null }]);
+  assert.deepEqual({ grupos: r.nGrupos, baralhos: r.nBaralhos, flashcards: r.nFlashcards, cards: r.cards.length }, { grupos: 1, baralhos: 3, flashcards: 2, cards: 1 });
+});

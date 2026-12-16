@@ -10,7 +10,7 @@ import { criarEditor } from '../editor.js';
 import { paraHoje, validarFlashcard, MAX_RESPOSTAS, pergunta, resposta, cardsComFlash, nomeRepetidoNoGrupo } from '../regras/flash.js';
 import { abrirCard } from './card.js';
 import { normalizar } from '../regras/busca.js';
-import { arvoreDeBaralhos, contagemDoGrupo, filhosAoExcluirGrupo, grupoQueDefineLimites, cardsAoExcluirGrupo, grupoDoCard } from '../regras/baralhos.js';
+import { arvoreDeBaralhos, contagemDoGrupo, filhosAoExcluirGrupo, grupoQueDefineLimites, cardsAoExcluirGrupo, grupoDoCard, excluirGrupoComTudo, cardsDentro } from '../regras/baralhos.js';
 
 const TIPOS = [['basico', 'Frente e verso'], ['invertido', 'Frente e verso + invertido'], ['lacuna', 'Lacuna'], ['digitar', 'Digitar a resposta'], ['alternativas', 'Escolher alternativa']];
 const ROTULO_VERSO = { basico: 'Verso', invertido: 'Verso', lacuna: 'Observação (opcional)', digitar: 'Respostas exatas', alternativas: 'Alternativas' };
@@ -317,6 +317,7 @@ export function iniciarFlashcards({ estado }) {
     const salvar = criar('button', { type: 'button', class: 'btn btn-principal', id: 'grupo-salvar', texto: grupo ? 'Salvar' : 'Criar grupo' });
     const excluir = criar('button', { type: 'button', class: 'btn perigo', id: 'grupo-excluir', texto: 'Excluir grupo' });
     excluir.hidden = !grupo;
+    const escolha = criar('div', { id: 'grupo-excluir-escolha', class: 'grupo-excluir-escolha', role: 'group', 'aria-label': 'Excluir grupo', hidden: '' });
     const { fechar } = abrirJanela('grupo-janela', grupo ? 'Grupo de baralhos' : 'Novo grupo',
       criar('label', { class: 'campo' }, criar('span', { texto: 'Nome' }), nome),
       criar('div', { class: 'campo' }, criar('span', { texto: 'Dentro do grupo' }), pai),
@@ -325,7 +326,7 @@ export function iniciarFlashcards({ estado }) {
         criar('label', { class: 'campo-check' }, limites, criar('span', { texto: 'Definir limites para os baralhos deste grupo' })),
         camposLimites, avisoDeCima,
         criar('p', { class: 'suave', texto: 'Valem para cada baralho de dentro, no lugar dos limites dele.' })]),
-      erro, criar('div', { class: 'linha-botoes' }, salvar, excluir));
+      erro, criar('div', { class: 'linha-botoes' }, salvar, excluir), escolha);
     nome.focus();
     salvar.addEventListener('click', async () => {
       const texto = nome.value.trim();
@@ -345,15 +346,40 @@ export function iniciarFlashcards({ estado }) {
         erro.textContent = /registro igual/.test(err.message || '') ? 'Já existe um baralho ou grupo com esse nome neste grupo.' : err.message || 'Não foi possível salvar.';
       }
     });
-    excluir.addEventListener('click', async () => {
-      if (!window.confirm(`Excluir o grupo "${grupo.nome}"? Os baralhos de dentro não são apagados: sobem um nível.`)) return;
-      try {
+    // Excluir: escolha dentro da própria janela. Só o grupo (o de dentro sobe um nível) ou o grupo com tudo dentro.
+    excluir.addEventListener('click', () => {
+      const d = estado.dados;
+      const tudo = excluirGrupoComTudo(d.baralhos, d.cards, d.flashcards, grupo.id);
+      const vazio = tudo.baralhos.length === 1 && !tudo.cards.length;
+      const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+      const partes = [tudo.nGrupos && plural(tudo.nGrupos, 'grupo', 'grupos'), tudo.nBaralhos && plural(tudo.nBaralhos, 'baralho', 'baralhos'),
+        tudo.nFlashcards && plural(tudo.nFlashcards, 'flashcard', 'flashcards')].filter(Boolean);
+      const lista = partes.length > 1 ? `${partes.slice(0, -1).join(', ')} e ${partes.at(-1)}` : partes[0] || '';
+      const nomesCards = cardsDentro(d.baralhos, d.cards, grupo.id).map((c) => c.title || 'Card');
+      const so = criar('button', { type: 'button', class: 'btn', id: 'grupo-excluir-so', texto: vazio ? 'Excluir grupo' : 'Excluir só o grupo' });
+      const comTudo = criar('button', { type: 'button', class: 'btn perigo', id: 'grupo-excluir-tudo', texto: 'Excluir o grupo e tudo dentro' });
+      const cancelarEx = criar('button', { type: 'button', class: 'btn', id: 'grupo-excluir-cancelar', texto: 'Cancelar' });
+      escolha.replaceChildren(
+        criar('p', { texto: `Excluir o grupo "${grupo.nome}"?` }),
+        ...(vazio ? [] : [
+          criar('p', { class: 'suave', texto: `Só o grupo: o que está dentro sobe um nível.${lista ? ` Com tudo dentro: apaga também ${lista}.` : ''}` }),
+          ...(nomesCards.length ? [criar('p', { class: 'suave', texto: `${nomesCards.join(', ')} não ${nomesCards.length === 1 ? 'é apagado' : 'são apagados'}: os flashcards ${nomesCards.length === 1 ? 'dele voltam' : 'deles voltam'} para "Flashcards dos cards".` })] : [])]),
+        criar('div', { class: 'linha-botoes' }, so, ...(vazio ? [] : [comTudo]), cancelarEx));
+      escolha.hidden = false; excluir.hidden = true;
+      so.focus();
+      cancelarEx.addEventListener('click', () => { escolha.hidden = true; excluir.hidden = false; excluir.focus(); });
+      const executar = async (fn) => {
+        try { await fn(); fechados.delete(grupo.id); guardarFechados(); fechar(); } catch (err) { erro.textContent = err.message || 'Não foi possível excluir.'; }
+      };
+      so.addEventListener('click', () => executar(async () => {
         for (const { id: fid, ...mudanca } of filhosAoExcluirGrupo(estado.dados.baralhos, grupo.id)) await estado.alterar('baralhos', fid, mudanca);
         for (const { id: cid, ...mudanca } of cardsAoExcluirGrupo(estado.dados.baralhos, estado.dados.cards, grupo.id)) await estado.alterar('cards', cid, mudanca);
         await estado.excluir('baralhos', grupo.id);
-        fechados.delete(grupo.id); guardarFechados();
-        fechar();
-      } catch (err) { erro.textContent = err.message || 'Não foi possível excluir.'; }
+      }));
+      comTudo.addEventListener('click', () => executar(async () => {
+        for (const { id: cid, ...mudanca } of tudo.cards) await estado.alterar('cards', cid, mudanca);
+        for (const bid of tudo.baralhos) await estado.excluir('baralhos', bid);
+      }));
     });
   }
 

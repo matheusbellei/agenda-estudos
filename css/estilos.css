@@ -1122,3 +1122,9 @@ body:has(#tela-quadro:not([hidden])) .quadro-principal .quadro-colunas { margin-
 /* Card cujos flashcards foram colocados num grupo de baralhos: linha igual à de um baralho. */
 .flash-card-item.no-grupo { border-top: 0; margin-top: 0; padding: 14px; }
 .flash-card-item.no-grupo .flash-card-abrir b .ti { color: var(--texto-suave); }
+
+/* Excluir grupo: a escolha aparece dentro da janela, com contorno tracejado fino. */
+.grupo-excluir-escolha { margin-top: 12px; padding: 12px; border: 1px dashed var(--borda-campo); border-radius: 10px; display: grid; gap: 8px; }
+.grupo-excluir-escolha[hidden] { display: none; }
+.grupo-excluir-escolha p { margin: 0; }
+.grupo-excluir-escolha .linha-botoes { flex-wrap: wrap; }
