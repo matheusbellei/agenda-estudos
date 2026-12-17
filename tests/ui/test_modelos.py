@@ -75,7 +75,7 @@ class TestAplicarModelo(ModelosBase):
 
     def aplicar(self):
         p = self.page
-        self.abrir(); p.click('.modelo-item[data-modelo="M1"] .modelo-aplicar')
+        self.abrir(); p.click('.modelo-item[data-modelo="M1"] .modelo-escolher'); p.click('#modelo-aplicar')
         p.wait_for_selector('#modelo-aviso')
 
     def test_semana_seguinte_com_as_caixas_marcadas(self):
@@ -119,13 +119,15 @@ class TestLimparEOrganizar(ModelosBase):
         self.assertIn('Organizar', p.inner_text('#semana-modelos'))
         self.abrir(); self.page.click('#org-aba-limpar')
         self.assertEqual(p.inner_text('#modelos-janela .menu-folha > h3'), 'Organizar')
-        self.assertTrue(p.locator('#limpar-dia-escolha option[value="2026-11-17"]').is_disabled())
         self.assertEqual(p.input_value('#limpar-dia-escolha'), QUA)
+        p.click('#org-limpar-dia-caixa .data-btn'); p.wait_for_selector('#pop-data .pop', state='visible')
+        self.assertTrue(p.is_disabled('#pop-data .cal-dia[data-v="2026-11-17"]'))
+        self.assertFalse(p.is_disabled('#pop-data .cal-dia[data-v="2026-11-18"]'))
 
     def test_limpar_dia_remove_so_o_planejado_do_dia(self):
         self.preparar(); p = self.page
         self.abrir(); self.page.click('#org-aba-limpar')
-        p.select_option('#limpar-dia-escolha', '2026-11-19'); p.click('#limpar-dia')
+        p.fill('#limpar-dia-escolha', '2026-11-19'); p.click('#limpar-dia')
         p.wait_for_selector('#modelo-aviso')
         self.assertEqual(p.inner_text('#modelo-contagem'), 'Sai 1 planejado.')
         p.click('#modelo-confirmar')
@@ -147,9 +149,9 @@ class TestLimparEOrganizar(ModelosBase):
         self.entrar(modelos=[{'id': 'D1', 'nome': 'Dia de prova', 'tipo': 'dia', 'blocos': [dict(ITENS[0], dia=1)]}],
                     blocks=[B('2026-11-20', 480, titulo='Sex planejado')]); p = self.page
         self.abrir()
-        self.assertEqual(p.inner_text('.modelo-item[data-modelo="D1"] .modelo-aplicar'), 'Aplicar')
-        p.select_option('.modelo-item[data-modelo="D1"] .modelo-data', '2026-11-20')
-        p.click('.modelo-item[data-modelo="D1"] .modelo-aplicar'); p.wait_for_selector('#modelo-aviso')
+        p.click('.modelo-item[data-modelo="D1"] .modelo-escolher')
+        p.fill('#modelo-aplicar-data', '2026-11-20')
+        p.click('#modelo-aplicar'); p.wait_for_selector('#modelo-aviso')
         p.click('#modelo-confirmar')
         p.wait_for_function("window.__memdb.blocks.some(b => b.title === 'Do modelo seg' && b.date === '2026-11-20')")
         self.assertEqual(self.blocos('2026-11-20', '2026-11-20'), [('2026-11-20', 420, 'Do modelo seg', 'planned')])
@@ -158,7 +160,7 @@ class TestLimparEOrganizar(ModelosBase):
         self.entrar(commitments=[{'id': 'F1', 'title': 'Trabalho', 'days': [3, 4], 'start_min': 540, 'end_min': 1080, 'valid_from': '2026-11-01', 'valid_to': None}],
                     blocks=[B('2026-11-19', 480, titulo='Qui planejado')]); p = self.page
         self.abrir(); self.page.click('#org-aba-limpar')
-        p.select_option('#limpar-dia-escolha', '2026-11-19'); p.click('#limpar-dia')
+        p.fill('#limpar-dia-escolha', '2026-11-19'); p.click('#limpar-dia')
         p.wait_for_selector('#modelo-aviso')
         self.assertEqual(p.inner_text('#modelo-contagem'), 'Saem 1 planejado e 1 fixa.')
         p.click('#modelo-confirmar')
@@ -167,13 +169,14 @@ class TestLimparEOrganizar(ModelosBase):
         self.assertEqual(dia('2026-11-19'), [])
         self.assertFalse(any(b['commitment_id'] == 'F1' and b['date'] == '2026-11-18' for b in self.db()['blocks'] if b.get('commitment_id')))
 
-    def test_seletor_de_semana_troca_os_dias_e_a_semana_limpa(self):
+    def test_uma_semana_usa_a_lista_de_semanas_e_um_dia_o_calendario(self):
         self.entrar(blocks=[B('2026-11-24', 480, titulo='Prox planejado'), B('2026-11-19', 480, titulo='Qui planejado')]); p = self.page
-        self.abrir(); self.page.click('#org-aba-limpar'); self.page.click('#org-limpar-semana')
+        self.abrir(); self.page.click('#org-aba-limpar')
+        self.assertTrue(p.is_visible('#org-limpar-dia-caixa')); self.assertTrue(p.is_hidden('#org-limpar-qual-semana'))
+        self.page.click('#org-limpar-semana')
+        self.assertTrue(p.is_hidden('#org-limpar-dia-caixa')); self.assertTrue(p.is_visible('#org-limpar-qual-semana'))
         self.assertEqual(p.input_value('#limpar-semana-escolha'), '2026-11-16')
         p.select_option('#limpar-semana-escolha', '2026-11-23')
-        self.assertEqual(p.input_value('#limpar-dia-escolha'), '2026-11-23')
-        self.assertEqual(p.locator('#limpar-dia-escolha option').first.get_attribute('value'), '2026-11-23')
         p.click('#limpar-semana'); p.wait_for_selector('#modelo-aviso')
         self.assertEqual(p.inner_text('#modelo-contagem'), 'Sai 1 planejado.')
         p.click('#modelo-confirmar')
@@ -197,7 +200,7 @@ class TestModeloSempreComFixas(ModelosBase):
         self.entrar(commitments=[{'id': 'F1', 'title': 'Trabalho', 'days': [3, 4], 'start_min': 540, 'end_min': 1080, 'valid_from': '2026-11-01', 'valid_to': None}]); p = self.page
         self.abrir(); self.page.click('#org-aba-salvar'); self.page.click('#org-salvar-dia')
         p.evaluate("() => { window.__perguntas = 0; window.confirm = () => { window.__perguntas += 1; return true; }; }")
-        p.select_option('#modelo-dia-escolha', '2026-11-19')
+        p.fill('#modelo-dia-escolha', '2026-11-19')
         p.click('#modelo-dia-salvar')
         self.assertEqual(p.inner_text('#modelo-erro'), 'Dê um nome ao modelo de dia.')
         p.fill('#modelo-dia-nome', 'Terça habitual')
@@ -273,22 +276,120 @@ class TestLimparDaquiParaFrente(ModelosBase):
 
 
 class TestEscolhasComTema(ModelosBase):
-    def test_lista_de_dia_abre_no_tema_e_escolhe(self):
+    def test_qual_dia_de_salvar_abre_o_calendario_e_aceita_dia_que_passou(self):
         self.entrar(); p = self.page
         self.abrir(); p.click('#org-aba-salvar'); p.click('#org-salvar-dia')
         self.assertEqual(p.eval_on_selector('#modelo-dia-escolha', 'e => getComputedStyle(e).opacity'), '0')
-        btn = '#org-salvar-dia-caixa .sel-btn'
-        p.click(btn)
-        self.assertEqual(p.locator('#org-salvar-dia-caixa .sel-opcao').count(), 7)
-        p.click('#org-salvar-dia-caixa .sel-opcao >> nth=3')
-        self.assertTrue(p.is_hidden('#org-salvar-dia-caixa .sel-painel'))
-        self.assertEqual(p.input_value('#modelo-dia-escolha'), '2026-11-19')
-        self.assertEqual(p.inner_text(btn).strip(), 'Quinta-feira, 19 de novembro')
+        self.assertEqual(p.input_value('#modelo-dia-escolha'), QUA)   # hoje, que está na semana mostrada
+        p.click('#org-salvar-dia-caixa .data-btn'); p.wait_for_selector('#pop-data .pop', state='visible')
+        self.assertFalse(p.is_disabled('#pop-data .cal-dia[data-v="2026-11-17"]'))   # guardar um dia que passou pode
+        p.click('#pop-data .cal-dia[data-v="2026-11-17"]'); p.click('#pop-ok')
+        self.assertEqual(p.input_value('#modelo-dia-escolha'), '2026-11-17')
+        self.assertIn('ter, 17 de nov.', p.inner_text('#org-salvar-dia-caixa .data-btn'))
 
-    def test_semana_passada_aparece_desativada_e_trocar_semana_atualiza_os_dias(self):
+    def test_semana_passada_aparece_desativada_na_lista_de_semanas(self):
         self.entrar(); p = self.page
+        self.abrir(); p.click('#org-aba-limpar'); p.click('#org-limpar-semana')
+        caixa = '#org-painel-limpar .sel-caixa:has(#limpar-semana-escolha)'
+        p.click(f'{caixa} .sel-btn')
+        self.assertTrue(p.locator(f'{caixa} .sel-opcao >> nth=0').is_disabled())
+        p.click(f'{caixa} .sel-opcao:has-text("23 a 29")')
+        self.assertEqual(p.input_value('#limpar-semana-escolha'), '2026-11-23')
+
+
+class TestAplicarSemRepeticao(ModelosBase):
+    """Um campo de dia (ou de semana) e um Aplicar só para a lista toda: toca no modelo, escolhe quando e aplica."""
+    DIAS = [{'id': 'D1', 'nome': 'Segunda-feira habitual', 'tipo': 'dia', 'blocos': [dict(ITENS[0], dia=1)]},
+            {'id': 'D2', 'nome': 'Terça-feira habitual', 'tipo': 'dia', 'blocos': [dict(ITENS[1], dia=1)]}]
+    ESCOLHER = '.modelo-item[data-modelo="{}"] .modelo-escolher'
+
+    def marcado(self, mid):
+        return self.page.get_attribute(self.ESCOLHER.format(mid), 'aria-pressed')
+
+    def test_um_campo_e_um_aplicar_para_a_lista_toda(self):
+        self.entrar(modelos=self.DIAS); p = self.page
+        self.abrir()
+        self.assertEqual(p.locator('#org-painel-modelos .modelo-item').count(), 2)
+        self.assertEqual(p.locator('#org-painel-modelos .modelo-item select, #org-painel-modelos .modelo-item .data-caixa').count(), 0)
+        self.assertEqual(p.locator('#org-painel-modelos button:text-is("Aplicar")').count(), 1)
+        self.assertEqual(p.inner_text('#org-aplicar-caixa .org-rotulo'), 'Em qual dia')
+        self.assertTrue(p.is_disabled('#modelo-aplicar'))            # nenhum modelo escolhido ainda
+        self.assertEqual(p.eval_on_selector('#modelo-aplicar', 'e => getComputedStyle(e).opacity'), '0.45')   # e parece desativado
+        p.click(self.ESCOLHER.format('D2'))
+        self.assertEqual((self.marcado('D1'), self.marcado('D2')), ('false', 'true'))
+        self.assertFalse(p.is_disabled('#modelo-aplicar'))
+        p.click(self.ESCOLHER.format('D1'))                           # troca de modelo
+        self.assertEqual((self.marcado('D1'), self.marcado('D2')), ('true', 'false'))
+        self.assertEqual(p.input_value('#modelo-aplicar-data'), QUA)
+        p.click('#org-aplicar-caixa .data-btn'); p.wait_for_selector('#pop-data .pop', state='visible')
+        self.assertTrue(p.is_disabled('#pop-data .cal-dia[data-v="2026-11-17"]'))   # dia que passou não muda
+        p.click('#pop-data .cal-nav[aria-label="Próximo mês"]'); p.click('#pop-data .cal-dia[data-v="2026-12-07"]'); p.click('#pop-ok')
+        p.click('#modelo-aplicar'); p.wait_for_selector('#modelo-aviso')
+        self.assertIn('Aplicar "Segunda-feira habitual"', p.inner_text('#modelo-aviso'))
+        p.click('#modelo-confirmar')
+        p.wait_for_function("window.__memdb.blocks.some(b => b.title === 'Do modelo seg' && b.date === '2026-12-07')")
+
+    def test_um_modelo_so_ja_vem_escolhido(self):
+        self.entrar(modelos=self.DIAS[:1]); p = self.page
+        self.abrir()
+        self.assertEqual(self.marcado('D1'), 'true')
+        self.assertFalse(p.is_disabled('#modelo-aplicar'))
+
+    def test_modelos_de_semana_usam_a_lista_de_semanas(self):
+        self.entrar(modelos=[{'id': 'M1', 'nome': 'Rotina', 'blocos': ITENS}, {'id': 'M2', 'nome': 'Provas', 'blocos': ITENS}]); p = self.page
+        self.abrir()                                                  # só modelos de semana: abre em Semanas
+        self.assertEqual(p.inner_text('#org-aplicar-caixa .org-rotulo'), 'Em qual semana')
+        self.assertTrue(p.is_hidden('#org-aplicar-caixa .data-caixa'))
+        self.assertEqual(p.input_value('#modelo-aplicar-semana'), '2026-11-16')
+        p.click(self.ESCOLHER.format('M2'))
+        p.select_option('#modelo-aplicar-semana', '2026-11-23')
+        p.click('#modelo-aplicar'); p.wait_for_selector('#modelo-aviso')
+        self.assertIn('Aplicar "Provas" em 23 a 29', p.inner_text('#modelo-aviso'))
+
+    def test_trocar_dias_e_semanas_troca_o_campo_e_a_escolha(self):
+        self.entrar(modelos=self.DIAS + [{'id': 'M1', 'nome': 'Rotina', 'blocos': ITENS}]); p = self.page
+        self.abrir(); p.click(self.ESCOLHER.format('D2'))
+        p.click('#modelos-aba-semana')
+        self.assertEqual(p.inner_text('#org-aplicar-caixa .org-rotulo'), 'Em qual semana')
+        self.assertEqual(self.marcado('M1'), 'true')                  # o único modelo de semana já vem escolhido
+        p.click('#modelos-aba-dia')
+        self.assertEqual((self.marcado('D1'), self.marcado('D2')), ('false', 'false'))
+        self.assertTrue(p.is_disabled('#modelo-aplicar'))
+
+    def test_excluir_o_modelo_escolhido(self):
+        self.entrar(modelos=self.DIAS); p = self.page
+        self.abrir(); p.click(self.ESCOLHER.format('D2'))
+        p.click('.modelo-item[data-modelo="D2"] .modelo-excluir')
+        p.wait_for_function("window.__memdb.modelos.length === 1")
+        self.assertEqual(self.marcado('D1'), 'true')                  # sobrou um só: fica escolhido
+        self.assertFalse(p.is_disabled('#modelo-aplicar'))
+
+    def test_sem_modelos_nao_aparece_o_campo_nem_o_aplicar(self):
+        self.entrar(); p = self.page
+        self.abrir()
+        self.assertTrue(p.is_hidden('#org-aplicar-caixa'))
+
+
+class TestLimparEmVermelho(ModelosBase):
+    def vermelho(self):
+        return self.page.evaluate("""() => { const t = document.createElement('span'); t.style.color = 'var(--nao-feito)';
+          document.body.append(t); const c = getComputedStyle(t).color; t.remove(); return c; }""")
+
+    def test_botoes_de_limpar_do_organizar_sao_vermelhos(self):
+        self.entrar(blocks=[B('2026-11-19', 480)]); p = self.page
         self.abrir(); p.click('#org-aba-limpar')
-        p.click('#org-painel-limpar .sel-caixa:has(#limpar-semana-escolha) .sel-btn')
-        self.assertTrue(p.locator('#org-painel-limpar .sel-caixa:has(#limpar-semana-escolha) .sel-opcao >> nth=0').is_disabled())
-        p.click('#org-painel-limpar .sel-caixa:has(#limpar-semana-escolha) .sel-opcao:has-text("23 a 29")')
-        self.assertIn('23 de novembro', p.inner_text('#org-painel-limpar .sel-caixa:has(#limpar-dia-escolha) .sel-btn'))
+        for modo, sel in (('dia', '#limpar-dia'), ('semana', '#limpar-semana'), ('frente', '#frente-limpar')):
+            p.click(f'#org-limpar-{modo}')
+            self.assertIn('perigo', p.get_attribute(sel, 'class'), sel)
+            self.assertEqual(p.eval_on_selector(sel, 'e => [getComputedStyle(e).color, getComputedStyle(e).borderTopColor]'), [self.vermelho()] * 2, sel)
+
+    def test_confirmar_limpar_e_vermelho_e_aplicar_nao(self):
+        self.entrar(blocks=[B('2026-11-19', 480)], modelos=[{'id': 'D1', 'nome': 'Dia', 'tipo': 'dia', 'blocos': [dict(ITENS[0], dia=1)]}]); p = self.page
+        self.abrir(); p.click('#org-aba-limpar'); p.click('#limpar-dia'); p.wait_for_selector('#modelo-aviso')
+        self.assertEqual(p.inner_text('#modelo-confirmar'), 'Limpar dia')
+        self.assertIn('perigo', p.get_attribute('#modelo-confirmar', 'class'))
+        self.assertEqual(p.eval_on_selector('#modelo-confirmar', 'e => getComputedStyle(e).color'), self.vermelho())
+        p.click('#modelo-cancelar')
+        self.abrir(); p.click('#modelo-aplicar'); p.wait_for_selector('#modelo-aviso')
+        self.assertNotIn('perigo', p.get_attribute('#modelo-confirmar', 'class'))
+        self.assertIn('btn-principal', p.get_attribute('#modelo-confirmar', 'class'))

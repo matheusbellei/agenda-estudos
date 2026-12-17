@@ -264,52 +264,204 @@ class TestEstudoNoLugar(PlanejarBase):
 
 
 class TestDatasBonitasNoBloco(PlanejarBase):
-    def test_data_do_bloco_aparece_por_extenso_e_troca_pelo_calendario(self):
+    """Data num pop-up com o tema do app (como o do sistema, mas nas cores do app): escolhe o dia e confirma no OK."""
+    BTN = '#folha-bloco .data-caixa:has(#bloco-data) .data-btn'
+
+    def test_data_do_bloco_aparece_por_extenso_e_troca_pelo_popup(self):
         self.semear(blocos=[self.estudo()]); p = self.page
         self.abrir_bloco_de_terca()
-        self.assertEqual(p.inner_text('#folha-bloco .data-caixa:has(#bloco-data) .data-btn').strip(), 'ter, 17 de nov. de 2026')
+        self.assertEqual(p.inner_text(self.BTN).strip(), 'ter, 17 de nov. de 2026')
         self.assertEqual(p.eval_on_selector('#bloco-data', 'e => getComputedStyle(e).opacity'), '0')
-        p.click('#folha-bloco .data-caixa:has(#bloco-data) .data-btn')
-        p.click('#folha-bloco .data-caixa:has(#bloco-data) .cal-dia[data-v="2026-11-19"]')
+        p.click(self.BTN)
+        p.wait_for_selector('#pop-data .pop', state='visible')
+        self.assertEqual(p.inner_text('#pop-data .pop-legenda'), 'Data')
+        self.assertEqual(p.inner_text('#pop-data-valor'), 'ter, 17 de nov.')
+        self.assertEqual(p.inner_text('#pop-data .cal-mes'), 'Novembro de 2026')
+        self.assertIn('ativo', p.get_attribute('#pop-data .cal-dia[data-v="2026-11-17"]', 'class'))
+        self.assertIn('hoje', p.get_attribute('#pop-data .cal-dia[data-v="2026-11-16"]', 'class'))
+        p.click('#pop-data .cal-dia[data-v="2026-11-19"]')
+        self.assertEqual(p.inner_text('#pop-data-valor'), 'qui, 19 de nov.')
+        self.assertEqual(p.input_value('#bloco-data'), TER)   # só grava no OK
+        p.click('#pop-ok')
+        p.wait_for_selector('#pop-data', state='detached')
         self.assertEqual(p.input_value('#bloco-data'), '2026-11-19')
-        self.assertEqual(p.inner_text('#folha-bloco .data-caixa:has(#bloco-data) .data-btn').strip(), 'qui, 19 de nov. de 2026')
+        self.assertEqual(p.inner_text(self.BTN).strip(), 'qui, 19 de nov. de 2026')
         self.salvar_folha()
         p.wait_for_function("window.__memdb.blocks[0].date === '2026-11-19'")
 
-    def test_ate_da_repeticao_tem_limpar(self):
+    def test_cancelar_fundo_e_esc_nao_mudam_nada_e_a_folha_continua_aberta(self):
+        self.semear(blocos=[self.estudo()]); p = self.page
+        self.abrir_bloco_de_terca()
+        for fechar in (lambda: p.click('#pop-cancelar'), lambda: p.mouse.click(4, 4), lambda: p.keyboard.press('Escape')):
+            p.click(self.BTN); p.wait_for_selector('#pop-data .pop', state='visible')
+            p.click('#pop-data .cal-dia[data-v="2026-11-20"]')
+            fechar()
+            p.wait_for_selector('#pop-data', state='detached')
+            self.assertEqual(p.input_value('#bloco-data'), TER)
+            self.assertFalse(p.evaluate("document.querySelector('#folha-bloco').hidden"))
+
+    def test_trocar_de_mes_e_hoje_escolhe_e_fecha(self):
+        self.semear(blocos=[self.estudo()]); p = self.page
+        self.abrir_bloco_de_terca()
+        p.click(self.BTN)
+        p.click('#pop-data .cal-nav[aria-label="Próximo mês"]')
+        self.assertEqual(p.inner_text('#pop-data .cal-mes'), 'Dezembro de 2026')
+        p.click('#pop-data .cal-dia[data-v="2026-12-02"]')
+        self.assertEqual(p.inner_text('#pop-data-valor'), 'qua, 02 de dez.')
+        p.click('#pop-hoje')
+        p.wait_for_selector('#pop-data', state='detached')
+        self.assertEqual(p.input_value('#bloco-data'), SEG)
+
+    def test_ate_da_repeticao_tem_limpar_e_a_partir_de_nao(self):
         self.semear(blocos=[self.estudo()]); p = self.page
         self.abrir_bloco_de_terca(); p.check('#bloco-repetir')
         caixa = '#folha-bloco .data-caixa:has(#bloco-ate)'
         self.assertEqual(p.inner_text(f'{caixa} .data-btn').strip(), 'Escolher…')
-        p.click(f'{caixa} .data-btn'); p.click(f'{caixa} .cal-dia[data-v="2026-11-30"]')
+        p.click(f'{caixa} .data-btn')
+        self.assertEqual(p.inner_text('#pop-data .pop-legenda'), 'Até (opcional)')
+        self.assertEqual(p.inner_text('#pop-data-valor'), 'Sem data')
+        self.assertTrue(p.is_disabled('#pop-ok'))
+        p.click('#pop-data .cal-dia[data-v="2026-11-30"]'); p.click('#pop-ok')
         self.assertEqual(p.input_value('#bloco-ate'), '2026-11-30')
-        p.click(f'{caixa} .data-btn'); p.click(f'{caixa} .cal-limpar')
+        p.click(f'{caixa} .data-btn'); p.click('#pop-limpar')
+        p.wait_for_selector('#pop-data', state='detached')
         self.assertEqual(p.input_value('#bloco-ate'), '')
+        p.click('#folha-bloco .data-caixa:has(#bloco-de) .data-btn')
+        self.assertEqual(p.locator('#pop-limpar').count(), 0)
+
+    def test_no_celular_o_popup_tem_espaco_e_o_rodape_fica_dentro_dele(self):
+        self.semear(blocos=[self.estudo()]); p = self.page
+        self.abrir_bloco_de_terca(); p.check('#bloco-repetir')
+        p.set_viewport_size({'width': 390, 'height': 844})
+        p.click('#folha-bloco .data-caixa:has(#bloco-ate) .data-btn')
+        pop = p.locator('#pop-data .pop').bounding_box()
+        self.assertGreaterEqual(pop['width'], 340)
+        self.assertLessEqual(pop['x'] + pop['width'], 390)
+        larguras = p.eval_on_selector_all('#pop-data .cal-sem', 'es => es.map(e => e.getBoundingClientRect().width)')
+        self.assertTrue(all(w >= 40 for w in larguras), larguras)
+        rod = p.locator('#pop-data .pop-rodape').bounding_box()
+        self.assertLessEqual(rod['y'] + rod['height'], pop['y'] + pop['height'] + 1)
+        self.assertEqual(p.eval_on_selector('#pop-data .pop-rodape', 'e => getComputedStyle(e).position'), 'static')
+
+
+    def test_popup_nao_pula_ao_escolher_o_dia_num_campo_vazio(self):
+        self.semear(blocos=[self.estudo()]); p = self.page
+        self.abrir_bloco_de_terca(); p.check('#bloco-repetir')
+        p.click('#folha-bloco .data-caixa:has(#bloco-ate) .data-btn')
+        antes = p.locator('#pop-data .pop').bounding_box()
+        p.click('#pop-data .cal-dia[data-v="2026-11-26"]')
+        depois = p.locator('#pop-data .pop').bounding_box()
+        self.assertEqual((round(antes['y']), round(antes['height'])), (round(depois['y']), round(depois['height'])))
 
 
 class TestHorarioComTema(PlanejarBase):
-    def test_horario_abre_colunas_do_app_e_troca_hora_e_minuto(self):
+    """Horário num pop-up com relógio, como o do sistema, nas cores do app: hora, depois minutos, e OK."""
+    CAIXA = '#folha-bloco .data-caixa:has(#bloco-inicio)'
+
+    def abrir_relogio(self):
+        self.page.click(f'{self.CAIXA} .hora-btn')
+        self.page.wait_for_selector('#pop-hora .pop', state='visible')
+
+    def test_relogio_troca_hora_e_minuto_e_grava_no_ok(self):
         self.semear(blocos=[self.estudo()]); p = self.page
         self.abrir_bloco_de_terca()
-        caixa = '#folha-bloco .data-caixa:has(#bloco-inicio)'
-        ini = p.input_value('#bloco-inicio')
-        self.assertEqual(p.inner_text(f'{caixa} .hora-btn').strip(), ini)
+        self.assertEqual(p.inner_text(f'{self.CAIXA} .hora-btn').strip(), '18:00')
         self.assertEqual(p.eval_on_selector('#bloco-inicio', 'e => getComputedStyle(e).opacity'), '0')
-        p.click(f'{caixa} .hora-btn')
-        self.assertEqual(p.locator(f'{caixa} .hora-coluna').count(), 2)
-        self.assertEqual(p.locator(f'{caixa} .hora-coluna >> nth=0 >> .hora-opcao').count(), 24)
-        self.assertEqual(p.get_attribute(f'{caixa} .hora-coluna >> nth=0 >> .hora-opcao.ativo', 'data-v'), ini[:2])
-        p.click(f'{caixa} .hora-coluna >> nth=0 >> .hora-opcao[data-v="10"]')
-        self.assertEqual(p.input_value('#bloco-inicio')[:2], '10')
-        self.assertTrue(p.is_visible(f'{caixa} .hora-painel'))   # hora não fecha; minuto fecha
-        p.click(f'{caixa} .hora-coluna >> nth=1 >> .hora-opcao[data-v="15"]')
+        self.abrir_relogio()
+        self.assertEqual(p.inner_text('#pop-hora .pop-legenda'), 'Início')
+        self.assertEqual((p.inner_text('#pop-hora-h'), p.inner_text('#pop-hora-m')), ('18', '00'))
+        self.assertEqual(p.get_attribute('#pop-hora .relogio', 'data-modo'), 'h')
+        self.assertEqual(p.locator('#pop-hora .relogio-num').count(), 24)
+        self.assertEqual(p.get_attribute('#pop-hora .relogio-num.ativo', 'data-v'), '18')
+        p.click('#pop-hora .relogio-num[data-v="10"]')
+        self.assertEqual(p.inner_text('#pop-hora-h'), '10')
+        self.assertEqual(p.get_attribute('#pop-hora .relogio', 'data-modo'), 'm')   # foi sozinho para os minutos
+        self.assertEqual(p.locator('#pop-hora .relogio-num').count(), 12)
+        p.click('#pop-hora .relogio-num[data-v="15"]')
+        self.assertEqual(p.inner_text('#pop-hora-m'), '15')
+        self.assertEqual(p.input_value('#bloco-inicio'), '18:00')   # só grava no OK
+        p.click('#pop-ok')
+        p.wait_for_selector('#pop-hora', state='detached')
         self.assertEqual(p.input_value('#bloco-inicio'), '10:15')
-        self.assertTrue(p.is_hidden(f'{caixa} .hora-painel'))
-        self.assertEqual(p.inner_text(f'{caixa} .hora-btn').strip(), '10:15')
+        self.assertEqual(p.inner_text(f'{self.CAIXA} .hora-btn').strip(), '10:15')
 
-    def test_minuto_fora_do_passo_aparece_na_lista(self):
+    def test_anel_de_dentro_e_arrastar_o_ponteiro(self):
+        self.semear(blocos=[self.estudo()]); p = self.page
+        self.abrir_bloco_de_terca(); self.abrir_relogio()
+        p.click('#pop-hora .relogio-num[data-v="21"]')          # anel de dentro: 13 a 23 e 00
+        self.assertEqual(p.inner_text('#pop-hora-h'), '21')
+        p.click('#pop-hora-h')
+        a = p.locator('#pop-hora .relogio-num[data-v="03"]').bounding_box()
+        b = p.locator('#pop-hora .relogio-num[data-v="09"]').bounding_box()
+        p.mouse.move(a['x'] + a['width'] / 2, a['y'] + a['height'] / 2); p.mouse.down()
+        p.mouse.move(b['x'] + b['width'] / 2, b['y'] + b['height'] / 2, steps=6); p.mouse.up()
+        self.assertEqual(p.inner_text('#pop-hora-h'), '09')
+        self.assertEqual(p.get_attribute('#pop-hora .relogio', 'data-modo'), 'm')
+        p.click('#pop-ok')
+        self.assertEqual(p.input_value('#bloco-inicio'), '09:00')
+
+    def test_minuto_fora_do_passo_continua_e_tem_marca(self):
         self.semear(blocos=[dict(self.estudo(), start_min=462)]); p = self.page   # 07:42
+        self.abrir_bloco_de_terca(); self.abrir_relogio()
+        self.assertEqual((p.inner_text('#pop-hora-h'), p.inner_text('#pop-hora-m')), ('07', '42'))
+        p.click('#pop-hora-m')
+        self.assertEqual(p.locator('#pop-hora .relogio-num.ativo').count(), 0)
+        self.assertTrue(p.is_visible('#pop-hora .relogio-marca'))
+        p.click('#pop-ok')
+        self.assertEqual(p.input_value('#bloco-inicio'), '07:42')
+
+    def test_digitar_a_hora_no_teclado(self):
+        self.semear(blocos=[self.estudo()]); p = self.page
+        self.abrir_bloco_de_terca(); self.abrir_relogio()
+        p.keyboard.type('0830')
+        self.assertEqual((p.inner_text('#pop-hora-h'), p.inner_text('#pop-hora-m')), ('08', '30'))
+        p.keyboard.press('Enter')
+        p.wait_for_selector('#pop-hora', state='detached')
+        self.assertEqual(p.input_value('#bloco-inicio'), '08:30')
+
+    def test_cancelar_e_esc_nao_mudam_nada(self):
+        self.semear(blocos=[self.estudo()]); p = self.page
         self.abrir_bloco_de_terca()
-        caixa = '#folha-bloco .data-caixa:has(#bloco-inicio)'
-        p.click(f'{caixa} .hora-btn')
-        self.assertEqual(p.get_attribute(f'{caixa} .hora-coluna >> nth=1 >> .hora-opcao.ativo', 'data-v'), '42')
+        for fechar in (lambda: p.click('#pop-cancelar'), lambda: p.keyboard.press('Escape')):
+            self.abrir_relogio(); p.click('#pop-hora .relogio-num[data-v="10"]'); fechar()
+            p.wait_for_selector('#pop-hora', state='detached')
+            self.assertEqual(p.input_value('#bloco-inicio'), '18:00')
+            self.assertFalse(p.evaluate("document.querySelector('#folha-bloco').hidden"))
+
+
+class TestNadaDeCampoCinza(PlanejarBase):
+    """O campo do sistema fica escondido e nunca abre: nem tocando no rótulo, nem num toque que chegue nele."""
+
+    def contar_cliques_nos_nativos(self):
+        self.page.evaluate("""() => { window.__nativos = 0;
+          document.querySelectorAll('#folha-bloco input[type=date], #folha-bloco input[type=time]')
+            .forEach((i) => i.addEventListener('click', () => { window.__nativos += 1; })); }""")
+
+    def test_tocar_no_rotulo_abre_o_popup_do_app(self):
+        self.semear(blocos=[self.estudo()]); p = self.page
+        self.abrir_bloco_de_terca(); p.check('#bloco-repetir')
+        self.contar_cliques_nos_nativos()
+        p.click('#folha-bloco label.campo:has(#bloco-ate) > span')
+        p.wait_for_selector('#pop-data .pop', state='visible')
+        p.click('#pop-cancelar')
+        p.click('#folha-bloco label.campo:has(#bloco-inicio) > span')
+        p.wait_for_selector('#pop-hora .pop', state='visible')
+        p.click('#pop-cancelar')
+        self.assertEqual(p.evaluate('window.__nativos'), 0)
+
+    def test_toque_que_chegue_no_campo_escondido_abre_o_popup_e_nao_o_cinza(self):
+        self.semear(blocos=[self.estudo()]); p = self.page
+        self.abrir_bloco_de_terca(); p.check('#bloco-repetir')
+        cancelado = p.eval_on_selector('#bloco-de', "e => !e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))")
+        self.assertTrue(cancelado)
+        p.wait_for_selector('#pop-data .pop', state='visible')
+        p.click('#pop-cancelar')
+        cancelado = p.eval_on_selector('#bloco-fim', "e => !e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))")
+        self.assertTrue(cancelado)
+        p.wait_for_selector('#pop-hora .pop', state='visible')
+
+    def test_campos_escondidos_ficam_fora_do_tab_e_do_leitor(self):
+        self.semear(blocos=[self.estudo()]); p = self.page
+        self.abrir_bloco_de_terca(); p.check('#bloco-repetir')
+        for sel in ('#bloco-data', '#bloco-inicio', '#bloco-fim', '#bloco-de', '#bloco-ate'):
+            self.assertEqual((p.get_attribute(sel, 'tabindex'), p.get_attribute(sel, 'aria-hidden')), ('-1', 'true'), sel)

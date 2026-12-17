@@ -1,7 +1,8 @@
 from test_quadro import QuadroBase
 
 
-class TestCard(QuadroBase):
+class CardBase(QuadroBase):
+    """Ajudas para abrir e mexer num card (sem testes: outros arquivos herdam daqui sem repetir os testes do card)."""
     def preparar_card(self, **kw):
         self.preparar(categorias=True, cards=[{'title': 'Curso de Python', 'lista': 'Backlog', 'position': 1024}], **kw)
         self.cid = self.card_id('Curso de Python')
@@ -28,6 +29,8 @@ class TestCard(QuadroBase):
             p.press('#card-itens .grupo >> nth=0 >> .novo-item input', 'Enter')
             p.wait_for_function(f"document.querySelectorAll('#card-itens .item').length === {n + 1}")
 
+
+class TestCard(CardBase):
     def test_card_nao_tem_mais_botao_de_concluir(self):
         self.preparar_card(); p = self.page; self.abrir()
         self.assertEqual(p.locator('#card-concluir').count(), 0)
@@ -98,29 +101,33 @@ class TestCard(QuadroBase):
         p.fill('#card-vencimento', '2026-11-17')
         p.wait_for_function("document.querySelector('.card-datas .chip-data').innerText.includes('Amanhã')")
 
-    def test_vencimento_pelo_calendario_bonito_inclusive_hoje(self):
+    def test_vencimento_pelo_popup_bonito_inclusive_hoje(self):
         self.preparar_card(); p = self.page; self.abrir()
         p.click('.card-datas .chip-data')
-        cal = '.card-datas .chip-data-painel .cal'
-        p.wait_for_selector(cal)
-        self.assertEqual(p.inner_text(f'{cal} .cal-mes'), 'Novembro de 2026')
-        self.assertEqual(p.locator(f'{cal} .cal-sem').all_inner_texts(), ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'])
-        self.assertIn('hoje', p.get_attribute(f'{cal} .cal-dia[data-v="2026-11-16"]', 'class'))
-        p.click(f'{cal} .cal-hoje')   # escolher hoje funciona (antes não mudava nada)
+        pop = '#pop-data'
+        p.wait_for_selector(f'{pop} .pop', state='visible')
+        self.assertEqual(p.inner_text(f'{pop} .pop-legenda'), 'Vencimento')
+        self.assertEqual(p.inner_text(f'{pop} .cal-mes'), 'Novembro de 2026')
+        self.assertEqual(p.locator(f'{pop} .cal-sem').all_inner_texts(), ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'])
+        self.assertIn('hoje', p.get_attribute(f'{pop} .cal-dia[data-v="2026-11-16"]', 'class'))
+        p.click('#pop-hoje')   # escolher hoje funciona (antes não mudava nada)
         p.wait_for_function("document.querySelector('.card-datas .chip-data').innerText.includes('Hoje')")
-        self.assertTrue(p.is_hidden(cal))
-        p.click('.card-datas .chip-data'); p.click(f'{cal} .cal-nav[aria-label="Próximo mês"]')
-        self.assertEqual(p.inner_text(f'{cal} .cal-mes'), 'Dezembro de 2026')
-        p.click(f'{cal} .cal-dia[data-v="2026-12-20"]')
+        self.assertEqual(p.locator(pop).count(), 0)
+        p.click('.card-datas .chip-data'); p.click(f'{pop} .cal-nav[aria-label="Próximo mês"]')
+        self.assertEqual(p.inner_text(f'{pop} .cal-mes'), 'Dezembro de 2026')
+        p.click(f'{pop} .cal-dia[data-v="2026-12-20"]'); p.click('#pop-ok')
         p.wait_for_function("document.querySelector('.card-datas .chip-data').innerText.includes('20 de dez.')")
         self.salvar()
         self.assertEqual(self.db()['cards'][0]['due_date'], '2026-12-20')
 
-    def test_calendario_fecha_ao_tocar_fora(self):
+    def test_tocar_fora_do_popup_fecha_sem_mudar(self):
         self.preparar_card(); p = self.page; self.abrir()
-        p.click('.card-datas .chip-data'); p.wait_for_selector('.chip-data-painel .cal')
-        p.click('#card-titulo')
-        self.assertTrue(p.is_hidden('.chip-data-painel'))
+        p.click('.card-datas .chip-data'); p.wait_for_selector('#pop-data .pop', state='visible')
+        p.click('#pop-data .cal-dia[data-v="2026-11-20"]')
+        p.mouse.click(4, 4)
+        p.wait_for_selector('#pop-data', state='detached')
+        self.assertIn('Sem data', p.inner_text('.card-datas .chip-data'))
+        self.assertTrue(p.is_visible('#folha-card'))
 
     def test_vencimento_passado_fica_rosa_e_concluido_nao(self):
         self.preparar_card(); p = self.page; self.abrir()
