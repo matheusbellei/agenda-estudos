@@ -69,41 +69,6 @@ class TestDescartarBloco(BlocoBase):
         p.wait_for_function("document.querySelector('#folha-bloco').hidden")
 
 
-class TestExcluirRegraComHistorico(CalendarioBase):
-    def regra(self, status_qua='done', status_seg='missed'):
-        self.preparar(commitments=[{'id': 'r1', 'title': 'Trabalho', 'days': [1, 3, 5], 'start_min': 540, 'end_min': 720, 'valid_from': SEG}])
-        self.seed('blocks', [
-            self.bloco(date=SEG, start_min=540, end_min=720, title='Trabalho', commitment_id='r1', status=status_seg, instead_note='Li um livro'),
-            self.bloco(date=QUA, start_min=540, end_min=720, title='Trabalho', commitment_id='r1', status=status_qua)])
-        self.page.reload(); self.page.wait_for_selector('#tela-semana .dia', state='visible')
-
-    def test_todos_com_dias_marcados_pergunta_com_a_contagem(self):
-        self.regra(); p = self.page
-        p.click(f'.dia[data-data="{SEX}"] .bloco .bloco-cabeca'); self.folha_aberta()
-        p.click('#bloco-excluir'); p.click('[data-escopo="todos"]')
-        p.wait_for_selector('#bloco-escopo:has-text("Isso apaga também 2 dia(s) já marcado(s) como cumprido ou não feito, com o que você escreveu. Excluir mesmo assim?")')
-        self.assertEqual(len(self.db()['commitments']), 1)
-        self.assertEqual(len(self.db()['blocks']), 2)
-        p.click('[data-escopo="confirmar"]')
-        p.wait_for_function("window.__memdb.commitments.length === 0")
-        self.assertEqual(self.db()['blocks'], [])
-
-    def test_este_e_os_proximos_conta_so_os_do_dia_em_diante(self):
-        self.regra(); p = self.page
-        p.click(f'.dia[data-data="{QUA}"] .bloco .bloco-cabeca'); self.folha_aberta()
-        p.click('#bloco-excluir'); p.click('[data-escopo="proximos"]')
-        p.wait_for_selector('#bloco-escopo:has-text("Isso apaga também 1 dia(s) já marcado(s)")')
-        self.assertIsNone(self.db()['commitments'][0]['valid_to'])
-        p.click('[data-escopo-voltar]')
-        self.assertEqual(len(self.db()['blocks']), 2)
-
-    def test_sem_dias_marcados_nao_pergunta(self):
-        self.regra(status_qua='planned', status_seg='planned'); p = self.page
-        p.click(f'.dia[data-data="{SEX}"] .bloco .bloco-cabeca'); self.folha_aberta()
-        p.click('#bloco-excluir'); p.click('[data-escopo="todos"]')
-        p.wait_for_function("window.__memdb.commitments.length === 0")
-
-
 from test_quadro import QuadroBase
 
 

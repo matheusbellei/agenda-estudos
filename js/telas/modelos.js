@@ -15,7 +15,7 @@ const dataLonga = (d) => {
 };
 const ehDia = (m) => m.tipo === 'dia';
 
-// O modelo guarda tudo o que está no período, compromissos fixos incluídos.
+// O modelo guarda todos os blocos do período.
 function itensParaSalvar(itens) {
   return itens.length ? { itens } : { erro: 'Não há blocos para salvar.' };
 }
@@ -209,7 +209,7 @@ export function abrirModelos({ estado, segunda }) {
     if (ocupado) return;
     const texto = nome.value.trim();
     if (!texto) { erro.textContent = 'Dê um nome ao modelo.'; return; }
-    const escolha = itensParaSalvar(itensDoModelo(estado.dados, segunda, true, fim));
+    const escolha = itensParaSalvar(itensDoModelo(estado.dados, segunda, fim));
     if (!escolha) return;
     if (escolha.erro) { erro.textContent = 'Esta semana não tem blocos para salvar.'; return; }
     ocupado = true; erro.textContent = '';
@@ -221,7 +221,7 @@ export function abrirModelos({ estado, segunda }) {
     const texto = nomeDia.value.trim();
     if (!texto) { erro.textContent = 'Dê um nome ao modelo de dia.'; return; }
     const dia = diaSel.value;
-    const escolha = itensParaSalvar(itensDoDia(estado.dados, dia, true));
+    const escolha = itensParaSalvar(itensDoDia(estado.dados, dia));
     if (!escolha) return;
     if (escolha.erro) { erro.textContent = `${dataCurta(dia)} não tem blocos para salvar.`; return; }
     ocupado = true; erro.textContent = '';
@@ -267,8 +267,6 @@ function montarDaquiParaFrente({ estado, segunda, hoje, fechar }) {
     const linhas = [];
     linhas.push(`${c.planejados} ${c.planejados === 1 ? 'bloco planejado sai' : 'blocos planejados saem'}`);
     if (c.marcados) linhas.push(`${c.marcados} ${c.marcados === 1 ? 'bloco marcado sai' : 'blocos marcados saem'}`);
-    if (c.compromissos.length) linhas.push(`${c.compromissos.length} ${c.compromissos.length === 1 ? 'compromisso para' : 'compromissos param'} de repetir nesses dias (${c.compromissos.join(', ')})`);
-    else linhas.push('Nenhum compromisso fixo repete nesses dias');
     resumo.replaceChildren(criar('b', { texto: `${dias.size === 7 ? 'Todos os dias' : quaisDias().charAt(0).toUpperCase() + quaisDias().slice(1)}, a partir de ${dataLonga(de).toLowerCase()}:` }),
       criar('ul', {}, ...linhas.map((l) => criar('li', { texto: l }))));
   }
@@ -277,29 +275,11 @@ function montarDaquiParaFrente({ estado, segunda, hoje, fechar }) {
   let ocupado = false;
   confirmar.addEventListener('click', async () => {
     if (ocupado || !dias.size) return;
-    if (!window.confirm(`${confirmar.textContent}? Os compromissos fixos param de repetir nesses dias (os dias que já passaram ficam como blocos comuns) e isso não se desfaz sozinho.`)) return;
+    if (!window.confirm(`${confirmar.textContent}? Isso não se desfaz sozinho.`)) return;
     ocupado = true; confirmar.disabled = true; erro.textContent = '';
     const p = plano();
     try {
-      // Primeiro solta os dias marcados que ficam, para nada marcado sumir junto com a regra.
-      for (const id of p.soltar) await estado.alterar('blocks', id, { commitment_id: null });
       if (p.removerBlocos.length) await estado.trocarBlocos(p.removerBlocos, []);
-      for (const c of p.compromissos) {
-        if (c.tipo === 'excluir') await estado.excluir('commitments', c.id);
-        else if (c.tipo === 'dias') await estado.alterar('commitments', c.id, { days: c.days });
-        else {
-          // Desfazer a regra: o passado vira blocos comuns (sem "Repetir toda semana"), os outros dias seguem numa regra
-          // nova, e só então a regra antiga sai (levando junto apenas as marcas de "pulado" dela).
-          if (c.materializar.length) await estado.trocarBlocos([], c.materializar);
-          for (const id of c.soltarPassado) await estado.alterar('blocks', id, { commitment_id: null });
-          if (c.nova) {
-            const { id: _sem, owner_id: _dono, created_at: _criado, ...campos } = c.nova;
-            const nova = await estado.criar('commitments', campos);
-            for (const id of c.repontar) await estado.alterar('blocks', id, { commitment_id: nova.id });
-          }
-          await estado.excluir('commitments', c.id);
-        }
-      }
       fechar();
     } catch (err) {
       erro.textContent = err.message || 'Não foi possível limpar.';
@@ -334,7 +314,7 @@ function abrirAviso({ estado, segunda, fim, modelo = null, dia = false }) {
     lCumpridos, lNaoFeitos, contagem, erro, criar('div', { class: 'linha-botoes' }, confirmar, cancelar));
 
   const plano = () => planoDeAplicacao({ itens: modelo ? modelo.blocos || [] : [], dados: estado.dados, segunda, fim, hoje,
-    manterCumpridos: cumpridos.checked, manterNaoFeitos: naoFeitos.checked, limparFixas: !modelo });
+    manterCumpridos: cumpridos.checked, manterNaoFeitos: naoFeitos.checked });
   const contar = () => { contagem.textContent = textoDaContagem(plano().contagem); };
   cumpridos.addEventListener('change', contar);
   naoFeitos.addEventListener('change', contar);

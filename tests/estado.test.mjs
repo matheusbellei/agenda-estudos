@@ -30,14 +30,27 @@ function storeFalso(inicial = {}) {
   };
 }
 
-test('carregar preenche as 16 chaves de dados', async () => {
+test('carregar preenche as 15 chaves de dados', async () => {
   const e = criarEstado(storeFalso({ cards: [{ id: 'c1' }], categories: [{ id: 'k1' }], modelos_flash: [{ id: 'm1' }] }));
   assert.deepEqual(Object.keys(e.dados), TABELAS);
   await e.carregar();
   assert.equal(e.dados.cards.length, 1);
   assert.equal(e.dados.categories.length, 1);
   assert.equal(e.dados.modelos_flash.length, 1);
-  assert.equal(TABELAS.length, 16);
+  assert.equal(TABELAS.length, 15);
+});
+
+test('o app não lê mais as regras de repetição (commitments): o que repetia virou bloco normal', async () => {
+  const store = storeFalso({ commitments: [{ id: 'r1' }], blocks: [{ id: 'b1' }] });
+  const lidas = [];
+  const listar = store.list;
+  store.list = async (t) => { lidas.push(t); return listar(t); };
+  const e = criarEstado(store);
+  await e.carregar();
+  assert.ok(!TABELAS.includes('commitments'));
+  assert.ok(!lidas.includes('commitments'));
+  assert.equal(e.dados.commitments, undefined);
+  assert.equal(e.dados.blocks.length, 1);
 });
 
 test('sem a tabela de modelos de grupo (migração ainda não rodou), o app abre assim mesmo', async () => {
@@ -192,20 +205,6 @@ test('excluir item limpa os anexos dele e zera item_id nos blocos', async () => 
   assert.deepEqual(d.blocks, [{ id: 'b1', card_id: 'c1', item_id: null }, { id: 'b2', card_id: 'c1', item_id: 'i2' }]);
 });
 
-test('excluir compromisso apaga da memória os blocos dele (cascata do banco)', async () => {
-  const e = criarEstado(storeFalso({
-    commitments: [{ id: 'c1' }, { id: 'c2' }],
-    blocks: [{ id: 'b1', commitment_id: 'c1' }, { id: 'b2', commitment_id: 'c2' }, { id: 'b3', commitment_id: null }],
-  }));
-  await e.carregar();
-  let avisos = 0;
-  e.aoMudar(() => { avisos++; });
-  await e.excluir('commitments', 'c1');
-  assert.deepEqual(e.dados.commitments.map((c) => c.id), ['c2']);
-  assert.deepEqual(e.dados.blocks.map((b) => b.id), ['b2', 'b3']);
-  assert.equal(avisos, 1);
-});
-
 // Store cuja leitura tira a foto na hora e só responde quando `soltar()` é chamado.
 function storeLento(inicial) {
   const s = storeFalso(inicial);
@@ -265,16 +264,6 @@ test('recarregar sem gravações aplica a foto e respeita podeAplicar', async ()
   assert.equal(estado.dados.cards[0].notes, 'base');
   assert.equal(await estado.recarregar(), true);
   assert.equal(estado.dados.cards[0].notes, 'do celular');
-});
-
-test('excluir card tira o card das fixas que apontavam para ele (como o banco faz)', async () => {
-  const e = criarEstado(storeFalso({
-    cards: [{ id: 'c1' }],
-    commitments: [{ id: 'f1', card_id: 'c1' }, { id: 'f2', card_id: null }],
-  }));
-  await e.carregar();
-  await e.excluir('cards', 'c1');
-  assert.deepEqual(e.dados.commitments, [{ id: 'f1', card_id: null }, { id: 'f2', card_id: null }]);
 });
 
 test('trocarBlocos cria tudo num lote e só depois tira os antigos; se criar falha, nada sai', async () => {

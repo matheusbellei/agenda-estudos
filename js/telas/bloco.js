@@ -5,7 +5,7 @@ import { criarEscolha } from './escolha.js';
 import { OPCOES_LEMBRETE, textoDoLembrete } from './notificacoes.js';
 import { emOrdem, categoriaParaBloco } from '../regras/tags.js';
 import { criarTagPeloBloco } from './tags.js';
-import { horaTexto, minutosDe, somaDias, diaDaSemana, DIAS_CURTOS } from '../regras/datas.js';
+import { horaTexto, minutosDe } from '../regras/datas.js';
 import { colunasComCards, arvoreParaEscolher } from '../regras/vinculos.js';
 import { abrirSeletor } from './vincular.js';
 import { registrarTextoNaoSalvo, pedirDescarte } from './folhas.js';
@@ -53,10 +53,7 @@ function textoSobre(hex) {
 }
 const HEX = /^#[0-9a-f]{6}$/i;
 const MARCAS = { done: '✓', missed: '✕', compensated: '↻' };
-const MANTER_ABERTA = Symbol('manter-aberta');
 const CLASSES = { planned: 'bloco-planejado', done: 'bloco-cumprido', missed: 'bloco-nao-feito', compensated: 'bloco-compensado' };
-
-export const idDoBloco = (b) => (b.virtual ? `v:${b.commitment_id}:${b.date}` : b.id);
 
 // Planejado usa a cor da categoria, só se for #RRGGBB; senão o estilo "sem categoria".
 export function elementoBloco(bloco, { compacto = false } = {}) {
@@ -66,7 +63,7 @@ export function elementoBloco(bloco, { compacto = false } = {}) {
   const classes = ['bloco', CLASSES[status] || CLASSES.planned];
   if (compacto) classes.push('bloco-compacto');
   if (status === 'planned' && !cor) classes.push('bloco-sem-categoria');
-  const el = criar('div', { class: classes.join(' '), 'data-bloco': idDoBloco(bloco), 'data-status': status, role: 'button', tabindex: '0' });
+  const el = criar('div', { class: classes.join(' '), 'data-bloco': bloco.id, 'data-status': status, role: 'button', tabindex: '0' });
   // Bloco planejado com categoria: preenchido com a cor da subtag; o texto fica claro ou escuro conforme o brilho dela.
   if (cor) { el.style.setProperty('--cor', cor); el.style.setProperty('--texto-cat', textoSobre(cor)); if (status === 'planned') el.classList.add('bloco-cat'); }
   const duracao = bloco.end_min - bloco.start_min;
@@ -82,7 +79,7 @@ export function elementoBloco(bloco, { compacto = false } = {}) {
   const pai = bloco.no_lugar_de ? estado?.dados.blocks.find((x) => x.id === bloco.no_lugar_de && !x.cancelled) : null;
   const ehEstudoNoLugar = Boolean(pai && pai.status === 'missed' && pai.date === bloco.date);
   if (ehEstudoNoLugar) el.classList.add('bloco-estudo-no-lugar');
-  if (status === 'missed' && !bloco.virtual && estado?.dados.blocks.some((x) => x.no_lugar_de === bloco.id && !x.cancelled && x.date === bloco.date)) el.classList.add('bloco-substituido');
+  if (status === 'missed' && estado?.dados.blocks.some((x) => x.no_lugar_de === bloco.id && !x.cancelled && x.date === bloco.date)) el.classList.add('bloco-substituido');
   el.append(
     ...(MARCAS[status] ? [criar('span', { class: 'bloco-marca', 'aria-hidden': 'true', texto: MARCAS[status] })] : []),
     criar('span', { class: 'bloco-cabeca' },
@@ -99,24 +96,14 @@ export function elementoBloco(bloco, { compacto = false } = {}) {
   return el;
 }
 
-// Único caminho para mudar um bloco: ocorrência virtual vira linha em `blocks` com o patch aplicado.
+// Único caminho para mudar um bloco. O tipo acompanha o card: com card é estudo, sem card é compromisso.
 export async function gravarBloco(est, bloco, patch) {
-  // O tipo acompanha o card: com card é estudo, sem card é compromisso.
-  const tipo = (linha) => ('card_id' in linha ? { kind: linha.card_id ? 'study' : 'commitment' } : {});
-  if (bloco.virtual) {
-    const linha = {
-      commitment_id: bloco.commitment_id, date: bloco.date, start_min: bloco.start_min, end_min: bloco.end_min,
-      card_id: bloco.card_id || null, baralho_id: bloco.baralho_id || null, title: bloco.title, category_id: bloco.category_id, lembrete_min: bloco.lembrete_min ?? null,
-      status: 'planned', instead_note: '', ...patch,
-    };
-    return est.criar('blocks', { ...linha, ...tipo(linha) });
-  }
-  return est.alterar('blocks', bloco.id, { ...patch, ...tipo(patch) });
+  const tipo = 'card_id' in patch ? { kind: patch.card_id ? 'study' : 'commitment' } : {};
+  return est.alterar('blocks', bloco.id, { ...patch, ...tipo });
 }
 
 // Muda o estado do bloco. Só o próprio bloco muda: card, itens e baralho vinculados nunca são tocados.
 export async function mudarEstado(est, bloco, novo, { instead_note = '' } = {}) {
-  if (bloco.virtual && novo === 'planned') return { bloco };
   // O texto de "o que aconteceu" nunca é apagado por mudança de estado: só é regravado em "não feito"
   // (num campo só: o antigo "por que não fez" passa a fazer parte dele).
   const gravado = await gravarBloco(est, bloco, novo === 'missed' ? { status: novo, instead_note: instead_note.trim(), motivo: '' } : { status: novo });
@@ -143,12 +130,10 @@ function campo(rotulo, input, extra = {}) {
 
 export function abrirBloco(arg) {
   const novo = Boolean(arg.novo);
-  const regra = !novo && arg.commitment_id ? estado.dados.commitments.find((c) => c.id === arg.commitment_id) : null;
   let cardId = arg.card_id || null;
   let baralhoId = arg.baralho_id || null;
   let ocupado = false;
   let tituloAuto = '';
-  const dias = new Set(regra ? regra.days : [diaDaSemana(arg.date)]);
   // "Estudei no lugar?": bloco novo, já cumprido, ligado ao bloco não feito.
   const noLugarDe = novo && arg.no_lugar_de ? estado.dados.blocks.find((b) => b.id === arg.no_lugar_de) || null : null;
 
@@ -323,33 +308,14 @@ export function abrirBloco(arg) {
     }));
   });
 
-  // repetição semanal
-  const repetir = criar('input', { id: 'bloco-repetir', type: 'checkbox' });
-  const rotuloRepetir = criar('label', { class: 'repetir' }, repetir, criar('span', { texto: 'Repetir toda semana' }));
   // Lembrete: vazio = o padrão das Configurações → Notificações; senão minutos antes (−1 nenhum, 0 na hora).
   const lembrete = criar('select', { id: 'bloco-lembrete' },
     criar('option', { value: '', texto: `Padrão (${textoDoLembrete(estado.ajustes().notif_antes_min).toLowerCase()})` }),
     ...OPCOES_LEMBRETE.map(([v, t]) => criar('option', { value: String(v), texto: t })));
   {
-    // Só o do próprio bloco: a ocorrência virtual já chega com o da fixa; um bloco gravado tem o seu.
     const proprio = arg.lembrete_min ?? null;
     lembrete.value = proprio === null || proprio === undefined ? '' : String(proprio);
   }
-  const chipsDias = DIAS_CURTOS.map((nome, i) => {
-    const b = criar('button', { type: 'button', class: 'chip dia-rep', 'data-dia': String(i + 1), texto: nome });
-    b.addEventListener('click', () => { if (dias.has(i + 1)) dias.delete(i + 1); else dias.add(i + 1); marcarDias(); });
-    return b;
-  });
-  const de = criar('input', { id: 'bloco-de', type: 'date', value: regra ? regra.valid_from : arg.date });
-  const ate = criar('input', { id: 'bloco-ate', type: 'date', value: regra?.valid_to || '' });
-  const painelRepeticao = criar('div', { class: 'bloco-repeticao', id: 'bloco-repeticao' },
-    criar('div', { class: 'chips' }, ...chipsDias),
-    criar('div', { class: 'linha-campos' }, campo('A partir de', melhorarData(de, { hoje: () => hojeDoApp(estado) })), campo('Até (opcional)', melhorarData(ate, { hoje: () => hojeDoApp(estado), opcional: true }))));
-  function marcarDias() {
-    chipsDias.forEach((b) => { const on = dias.has(Number(b.dataset.dia)); b.classList.toggle('ativo', on); b.setAttribute('aria-pressed', String(on)); });
-  }
-  if (regra) repetir.checked = true;
-
   // Cumprido / não feito / compensado: só em bloco que já existe. É uma escolha da folha: só vale ao tocar em Salvar.
   const estadoAntes = arg.status || 'planned';
   let estadoEscolhido = estadoAntes;
@@ -363,7 +329,7 @@ export function abrirBloco(arg) {
   const noLugar = criar('textarea', { id: 'bloco-no-lugar', rows: '3', placeholder: 'Opcional. Ex.: cansado, li um capítulo no lugar' });
   noLugar.value = textoAntes;
   // Estudo feito no lugar: abre um bloco novo no mesmo horário (com card e flashcards, como qualquer bloco).
-  const estudosNoLugar = novo || arg.virtual ? [] : estado.dados.blocks.filter((b) => b.no_lugar_de === arg.id && !b.cancelled);
+  const estudosNoLugar = novo ? [] : estado.dados.blocks.filter((b) => b.no_lugar_de === arg.id && !b.cancelled);
   const btnEstudoNoLugar = criar('button', { type: 'button', class: 'btn bloco-estudo-no-lugar-btn', id: 'bloco-estudei-no-lugar' },
     criar('i', { class: 'ti ti-book', 'aria-hidden': 'true' }), estudosNoLugar.length ? ' Estudei mais alguma coisa no lugar?' : ' Estudei no lugar?');
   const listaEstudos = criar('div', { class: 'bloco-estudos-no-lugar' }, ...estudosNoLugar.map((b) => {
@@ -397,34 +363,13 @@ export function abrirBloco(arg) {
   const botoes = criar('div', { class: 'linha-botoes' }, salvar, cancelar, excluir);
   const escopo = criar('div', { id: 'bloco-escopo', class: 'bloco-escopo', hidden: '' });
 
-  function atualizarTipo() {
-    // Também o compromisso já salvo (sem regra) pode passar a repetir toda semana.
-    const podeRepetir = !noLugarDe && (novo || Boolean(regra) || !arg.commitment_id);
-    rotuloRepetir.hidden = !podeRepetir;
-    atualizarRepeticao();
-  }
-  function atualizarRepeticao() {
-    const ligado = repetir.checked && !rotuloRepetir.hidden;
-    painelRepeticao.hidden = !ligado;
-    // Ocorrência de compromisso repetido: a data é a da ocorrência e não muda por aqui.
-    campoData.hidden = ligado && !regra;
-    data.disabled = Boolean(regra);
-  }
-
-  repetir.addEventListener('change', atualizarRepeticao);
-
   function validar() {
     const ini = lerHora(inicio.value);
     const fm = lerHora(fim.value, true);
     if (ini == null || fm == null) return 'Informe o início e o fim.';
     if (fm <= ini) return 'O fim precisa ser depois do início.';
     if (!titulo.value.trim() && !cardId && !baralhoId) return 'Dê um título ao bloco.';
-    const repetindo = repetir.checked && !rotuloRepetir.hidden;
-    if (repetindo) {
-      if (!dias.size) return 'Escolha ao menos um dia da semana.';
-      if (!de.value) return 'Informe a data de início.';
-      if (ate.value && ate.value < de.value) return 'A data final precisa ser depois da inicial.';
-    } else if (!data.value) return 'Informe a data.';
+    if (!data.value) return 'Informe a data.';
     return '';
   }
 
@@ -435,7 +380,8 @@ export function abrirBloco(arg) {
     erro.textContent = '';
     salvar.disabled = true;
     try {
-      if ((await acao()) !== MANTER_ABERTA) fecharBloco();
+      await acao();
+      fecharBloco();
     } catch (err) {
       erro.textContent = err.message || 'Não foi possível salvar.';
       mostrarEscopo(false);
@@ -493,10 +439,8 @@ export function abrirBloco(arg) {
     if (problema) { erro.textContent = problema; return; }
     erro.textContent = '';
     const v = valores();
-    const repetindo = repetir.checked && !rotuloRepetir.hidden;
     // Com card é estudo (conta no progresso do card); sem card é compromisso. O baralho é só vínculo.
     const doCard = () => ({ card_id: cardId, baralho_id: baralhoId, item_id: null, kind: cardId ? 'study' : 'commitment' });
-    const regraNova = () => ({ ...v, card_id: cardId, baralho_id: baralhoId, days: [...dias].sort((a, b) => a - b), valid_from: de.value, valid_to: ate.value || null });
     const querCard = novo && !cardId && !baralhoId && Boolean(listaPadrao) && modoCard === 'perguntar' && criarCard.checked;
     // Cria o card antes do bloco. Se o bloco falhar depois, tentar de novo usa o card já criado.
     async function garantirCard() {
@@ -514,10 +458,6 @@ export function abrirBloco(arg) {
       mostrarEscolhido();
       atualizarNovoCard();
     }
-    if (novo && repetindo) {
-      executar(async () => { await garantirCard(); return estado.criar('commitments', regraNova()); });
-      return;
-    }
     if (novo) {
       executar(async () => {
         await garantirCard();
@@ -527,97 +467,18 @@ export function abrirBloco(arg) {
       });
       return;
     }
-    if (repetindo && !regra) {
-      // Bloco que já existe passa a repetir: cria a regra e, se ele cai nela, vira a ocorrência daquele dia
-      // (mantém estado, anotações e card; assim a regra não gera uma cópia no mesmo dia).
-      executar(async () => {
-        const nova = await estado.criar('commitments', regraNova());
-        const cai = arg.date >= de.value && (!ate.value || arg.date <= ate.value) && dias.has(diaDaSemana(arg.date));
-        if (cai) await estado.alterar('blocks', arg.id, { ...v, ...doCard(), ...patchEstado(), commitment_id: nova.id });
-        return nova;
-      });
-      return;
-    }
-    if (regra && !repetir.checked) {
-      // Desmarcar repetição: a partir deste dia o compromisso vira avulso; os dias anteriores continuam repetindo.
-      executar(async () => {
-        const { kind, ...vinculos } = doCard();
-        await gravarBloco(estado, arg, { ...v, ...vinculos, ...patchEstado(), commitment_id: null });
-        // O bloco editado já foi gravado acima: não entra na limpeza dos dias seguintes.
-        for (const b of estado.dados.blocks.filter((x) => x.commitment_id === regra.id && x.date >= arg.date && x.id !== arg.id)) {
-          if (b.status === 'planned') await estado.excluir('blocks', b.id);
-          else await estado.alterar('blocks', b.id, { commitment_id: null });
-        }
-        if (arg.date > regra.valid_from) await estado.alterar('commitments', regra.id, { valid_to: somaDias(arg.date, -1) });
-        else await estado.excluir('commitments', regra.id);
-      });
-      return;
-    }
-    if (regra) {
-      const camposIguais = ['title', 'category_id', 'start_min', 'end_min'].every((k) => v[k] === arg[k])
-        && (arg.card_id || null) === cardId && (arg.baralho_id || null) === baralhoId && (arg.lembrete_min ?? null) === v.lembrete_min;
-      const regraIgual = [...dias].sort().join() === [...regra.days].sort().join() && de.value === regra.valid_from && (ate.value || null) === (regra.valid_to || null);
-      // Só o estado (e os textos do "não feito") mudou: vale para este dia, sem perguntar "quais dias".
-      if (camposIguais && regraIgual) {
-        executar(async () => { const p = patchEstado(); if (Object.keys(p).length) await gravarBloco(estado, arg, p); });
-        return;
-      }
-      perguntar('Alterar a partir de quando?', [['dia', 'Este dia'], ['proximos', 'Este e os próximos']], async (esc) => {
-        const patch = patchEstado();
-        const { kind, ...vinculos } = doCard();
-        // Ocorrência virtual sem nenhuma mudança não vira linha gravada.
-        const mudou = !(arg.virtual && camposIguais && !Object.keys(patch).length);
-        if (esc === 'dia') { if (mudou) await gravarBloco(estado, arg, { ...v, ...vinculos, ...patch }); return; }
-        if (arg.date <= regra.valid_from) {
-          await estado.alterar('commitments', regra.id, regraNova());
-          if (Object.keys(patch).length) await gravarBloco(estado, arg, patch);
-          return;
-        }
-        // Este e os próximos: a regra antiga termina na véspera; a nova começa neste dia com a mudança.
-        const nova = await estado.criar('commitments', { ...regraNova(), valid_from: arg.date });
-        if (mudou) await gravarBloco(estado, arg, { ...v, ...vinculos, ...patch, commitment_id: nova.id });
-        // O bloco editado já foi gravado com a regra nova: não entra na troca dos dias seguintes.
-        for (const b of estado.dados.blocks.filter((x) => x.commitment_id === regra.id && x.date >= arg.date && x.id !== arg.id)) {
-          if (b.status === 'planned') await estado.excluir('blocks', b.id);
-          else await estado.alterar('blocks', b.id, { commitment_id: nova.id });
-        }
-        await estado.alterar('commitments', regra.id, { valid_to: somaDias(arg.date, -1) });
-      });
-      return;
-    }
     executar(() => estado.alterar('blocks', arg.id, { ...v, date: data.value, ...doCard(), ...patchEstado() }));
   });
 
   excluir.addEventListener('click', () => {
-    if (!regra) {
-      if (arg.status === 'done' || arg.status === 'missed') {
-        perguntar('Este compromisso já foi marcado. Excluir mesmo assim?', [['confirmar', 'Excluir', true]], () => estado.excluir('blocks', arg.id));
-      } else executar(() => estado.excluir('blocks', arg.id));
-      return;
-    }
-    const vespera = somaDias(arg.date, -1);
-    const apagaTudo = (esc) => esc === 'todos' || vespera < regra.valid_from; // a cascata leva os blocos
-    async function excluirRegra(esc) {
-      if (apagaTudo(esc)) { await estado.excluir('commitments', regra.id); return; }
-      // Primeiro a regra: se ela falhar, nenhum bloco gravado (cancelado ou editado) foi perdido.
-      await estado.alterar('commitments', regra.id, { valid_to: vespera });
-      for (const b of estado.dados.blocks.filter((x) => x.commitment_id === regra.id && x.date >= arg.date)) await estado.excluir('blocks', b.id);
-    }
-    perguntar('Excluir quais dias?', [['dia', 'Só este dia'], ['proximos', 'Este e os próximos'], ['todos', 'Todos', true]], async (esc) => {
-      if (esc === 'dia') { await gravarBloco(estado, arg, { cancelled: true }); return undefined; }
-      // Dias já marcados como cumprido ou não feito são histórico: apagá-los junto pede confirmação.
-      const marcados = estado.dados.blocks.filter((b) => b.commitment_id === regra.id && (b.status === 'done' || b.status === 'missed')
-        && (apagaTudo(esc) || b.date >= arg.date)).length;
-      if (!marcados) { await excluirRegra(esc); return undefined; }
-      perguntar(`Isso apaga também ${marcados} dia(s) já marcado(s) como cumprido ou não feito, com o que você escreveu. Excluir mesmo assim?`,
-        [['confirmar', 'Excluir', true]], () => excluirRegra(esc));
-      return MANTER_ABERTA;
-    });
+    if (arg.status === 'done' || arg.status === 'missed') {
+      perguntar('Este compromisso já foi marcado. Excluir mesmo assim?', [['confirmar', 'Excluir', true]], () => estado.excluir('blocks', arg.id));
+    } else executar(() => estado.excluir('blocks', arg.id));
   });
   cancelar.addEventListener('click', () => fecharBloco());
 
   btnEstudoNoLugar.addEventListener('click', () => executar(async () => {
-    // Grava o "não feito" (e o texto) antes; a ocorrência de fixa vira linha aqui e ganha o id para o vínculo.
+    // Grava o "não feito" (e o texto) antes de abrir o estudo no lugar.
     const gravado = await gravarBloco(estado, arg, { status: 'missed', instead_note: noLugar.value.trim(), motivo: '' });
     const base = gravado || arg;
     setTimeout(() => abrirBloco({ novo: true, no_lugar_de: base.id, date: base.date, start_min: base.start_min, end_min: base.end_min }), 0);
@@ -633,17 +494,15 @@ export function abrirBloco(arg) {
     campoTitulo, caixaEstudo, caixaBaralho, campoTag, campoSub, campoData,
     criar('div', { class: 'linha-campos' }, campo('Início', melhorarHora(inicio)), campo('Fim', melhorarHora(fim))),
     ...(noLugarDe ? [] : [campo('Lembrete', lembrete)]), // estudo no lugar já foi feito: sem lembrete
-    rotuloRepetir, painelRepeticao, erro, botoes, escopo);
+    erro, botoes, escopo);
   painel.addEventListener('submit', (e) => e.preventDefault());
   camada.replaceChildren(fundo, painel);
   camada.hidden = false;
   document.body.classList.add('sem-rolagem');
-  marcarDias();
   mostrarEscolhido();
   mostrarBaralho();
   if (arg.title && arg.title === sugestao()) tituloAuto = arg.title;
   else if (novo) sugerirTitulo();
-  atualizarTipo();
   atualizarNovoCard();
   // Bloco novo já abre no título; um que já existe abre sem teclado (para ler, marcar ou mexer em outro campo).
   if (novo) titulo.focus();

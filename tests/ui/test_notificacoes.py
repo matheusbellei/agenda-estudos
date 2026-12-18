@@ -141,13 +141,12 @@ class TestLembreteNoBloco(NotifBase):
         p.wait_for_function("window.__memdb.blocks.length === 1")
         self.assertEqual(self.db()['blocks'][0]['lembrete_min'], 30)
 
-    def test_padrao_grava_null_e_fixa_grava_na_regra(self):
+    def test_na_hora_grava_zero_no_bloco(self):
         self.novo(); p = self.page
         p.select_option('#bloco-lembrete', '0')
-        p.check('#bloco-repetir')
         p.click('#bloco-salvar')
-        p.wait_for_function("window.__memdb.commitments.length === 1")
-        self.assertEqual(self.db()['commitments'][0]['lembrete_min'], 0)
+        p.wait_for_function("window.__memdb.blocks.length === 1")
+        self.assertEqual(self.db()['blocks'][0]['lembrete_min'], 0)
 
     def test_abrir_pelo_link_da_notificacao_abre_o_bloco(self):
         self.page.add_init_script(SIMULADOR)
@@ -158,24 +157,14 @@ class TestLembreteNoBloco(NotifBase):
         self.assertEqual(self.page.input_value('#bloco-titulo'), 'Aula de espanhol')
         self.assertTrue(self.page.is_visible('#tela-semana'))
 
-    def test_bloco_gravado_de_fixa_mostra_o_proprio_lembrete_e_nao_o_da_fixa(self):
+    def test_aviso_antigo_de_bloco_que_repetia_abre_so_o_dia(self):
+        # Aviso enviado antes do fim da repetição: o link aponta para "v:<regra>", que não existe mais.
         self.page.add_init_script(SIMULADOR)
         self.login()
-        self.seed('commitments', [{'id': 'f1', 'title': 'Leitura', 'days': [2], 'start_min': 480, 'end_min': 540, 'valid_from': '2026-11-01', 'lembrete_min': 30}])
-        self.seed('blocks', [{'id': 'b1', 'commitment_id': 'f1', 'kind': 'commitment', 'title': 'Leitura', 'date': '2026-11-17', 'start_min': 480, 'end_min': 540, 'lembrete_min': None}])
-        self.page.reload(); self.page.wait_for_selector('#app', state='visible')
-        self.page.click('.dia[data-data="2026-11-17"] .bloco .bloco-cabeca')
-        self.page.wait_for_selector('#folha-bloco:not([hidden])')
-        self.assertEqual(self.page.input_value('#bloco-lembrete'), '')
-
-    def test_ocorrencia_virtual_mostra_o_lembrete_da_fixa(self):
-        self.page.add_init_script(SIMULADOR)
-        self.login()
-        self.seed('commitments', [{'id': 'f1', 'title': 'Leitura', 'days': [2], 'start_min': 480, 'end_min': 540, 'valid_from': '2026-11-01', 'lembrete_min': 30}])
-        self.page.reload(); self.page.wait_for_selector('#app', state='visible')
-        self.page.click('.dia[data-data="2026-11-17"] .bloco .bloco-cabeca')
-        self.page.wait_for_selector('#folha-bloco:not([hidden])')
-        self.assertEqual(self.page.input_value('#bloco-lembrete'), '30')
+        self.page.goto(self.base + '?bloco=v:f1&data=2026-11-18')
+        self.page.wait_for_selector('#tela-semana', state='visible')
+        self.page.wait_for_selector('.dia[data-data="2026-11-18"]')
+        self.assertEqual(self.page.locator('#folha-bloco:not([hidden])').count(), 0)
 
 
 class TestSincronizar(UITest):

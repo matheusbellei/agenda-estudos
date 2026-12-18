@@ -5,6 +5,7 @@ import { maesPrimeiro } from '../regras/tags.js';
 import { paisPrimeiro } from '../regras/baralhos.js';
 import { inicioDaSemana, isoDe } from '../regras/datas.js';
 import { planoDeImportacao } from '../regras/trello.js';
+import { blocosSemRepeticao } from '../regras/repeticao-antiga.js';
 import { TABELAS } from '../estado.js';
 import { temaAtual, aplicarTema } from '../tema.js';
 
@@ -155,6 +156,12 @@ function lerBackup(texto) {
     if (!Array.isArray(linhas) || !linhas.every((l) => ehObjeto(l) && identificada(l))) throw new Error(NAO_E_BACKUP);
     tabelas[t] = linhas.map(({ owner_id: _dono, ...linha }) => linha);
   }
+  // Backup de antes de dez/2026 pode ter blocos que repetiam (tabela commitments): viram blocos normais até
+  // 20/12/2026, como na migração, com os mesmos ids — restaurar de novo não duplica.
+  const regras = json.tabelas.commitments ?? [];
+  const regraValida = (c) => ehObjeto(c) && typeof c.id === 'string' && Array.isArray(c.days) && typeof c.valid_from === 'string';
+  if (!Array.isArray(regras) || !regras.every(regraValida)) throw new Error(NAO_E_BACKUP);
+  if (tabelas.blocks || regras.length) tabelas.blocks = blocosSemRepeticao(regras, tabelas.blocks || []);
   return tabelas;
 }
 
@@ -162,7 +169,7 @@ const NAO_SOMA = 'Este backup não pode ser somado aos dados que já estão nest
 // Regras únicas do banco além do `id` (supabase/schema.sql). `card_categories` não tem `id`: a chave é a própria linha.
 const UNICAS = {
   categories: [['trello_id']], lists: [['trello_id'], ['is_active'], ['is_done']], cards: [['trello_id']],
-  items: [['trello_id']], attachments: [['trello_id']], blocks: [['commitment_id', 'date']], occurrences: [['card_id', 'date']],
+  items: [['trello_id']], attachments: [['trello_id']], occurrences: [['card_id', 'date']],
   flash_lados: [['flashcard_id', 'lado']], flash_dias: [['data']],
 };
 const MARCAS = ['is_active', 'is_done'];
@@ -200,14 +207,17 @@ export function nomesLivres(linhas, existentes) {
   });
 }
 
-// Só acrescenta o que falta (por id), na ordem de TABELAS. Nunca apaga nem sobrescreve.
+// Os blocos apontam para tags, cards, itens e baralhos: entram por último.
+const ORDEM_RESTAURAR = [...TABELAS.filter((t) => t !== 'blocks'), 'blocks'];
+
+// Só acrescenta o que falta (por id), na ordem de ORDEM_RESTAURAR. Nunca apaga nem sobrescreve.
 // Decide antes de gravar: se o backup não couber nos dados desta conta, nada é gravado.
 export async function restaurarBackup(texto, { estado, store }) {
   const tabelas = lerBackup(texto);
   await estado.carregar();
   if (backupColide(tabelas, estado.dados)) throw new Error(NAO_SOMA);
   const inseridos = {};
-  for (const t of TABELAS) {
+  for (const t of ORDEM_RESTAURAR) {
     let linhas = tabelas[t] || [];
     if (t === 'settings' && estado.dados.settings.length) linhas = [];
     if (t === 'categories') linhas = maesPrimeiro(linhas);
@@ -362,7 +372,7 @@ export function iniciarAjustes({ estado, store }) {
 
   function mostrarRestauracao({ inseridos }) {
     const nomes = { categories: ['categoria', 'categorias'], lists: ['lista', 'listas'], cards: ['card', 'cards'], card_categories: ['vínculo', 'vínculos'],
-      items: ['item', 'itens'], attachments: ['anexo', 'anexos'], commitments: ['compromisso', 'compromissos'], blocks: ['bloco', 'blocos'],
+      items: ['item', 'itens'], attachments: ['anexo', 'anexos'], blocks: ['bloco', 'blocos'],
       occurrences: ['ocorrência', 'ocorrências'], modelos: ['modelo de semana', 'modelos de semana'], modelos_flash: ['modelo de grupo', 'modelos de grupo'],
       baralhos: ['baralho', 'baralhos'], flashcards: ['flashcard', 'flashcards'], flash_lados: ['lado de flashcard', 'lados de flashcard'],
       flash_dias: ['dia de flashcards', 'dias de flashcards'],

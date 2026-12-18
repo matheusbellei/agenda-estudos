@@ -92,6 +92,8 @@ create table public.attachments (
 create index attachments_card_idx on public.attachments (card_id);
 create index attachments_item_idx on public.attachments (item_id);
 
+-- Regras de "Repetir toda semana". Sem uso no app desde dez/2026 (migracao-2026-12-fim-da-repeticao.sql virou cada dia
+-- em bloco normal); a tabela fica, vazia, porque a função "lembretes" ainda a lê.
 create table public.commitments (
   id          uuid primary key default gen_random_uuid(),
   owner_id    uuid not null default auth.uid() references auth.users(id),

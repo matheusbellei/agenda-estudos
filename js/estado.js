@@ -1,5 +1,5 @@
 // Dados em memória + ações que gravam no store e avisam os ouvintes.
-export const TABELAS = ['categories', 'lists', 'cards', 'card_categories', 'items', 'attachments', 'commitments', 'blocks', 'occurrences', 'modelos', 'modelos_flash', 'baralhos', 'flashcards', 'flash_lados', 'flash_dias', 'settings'];
+export const TABELAS = ['categories', 'lists', 'cards', 'card_categories', 'items', 'attachments', 'blocks', 'occurrences', 'modelos', 'modelos_flash', 'baralhos', 'flashcards', 'flash_lados', 'flash_dias', 'settings'];
 
 const AJUSTES_PADRAO = { day_start_min: 0, day_end_min: 1440, week_slot_min: 120, day_slot_min: 30, last_rollover: null, auto_card: 'perguntar', auto_card_list_id: null,
   notif_antes_min: 10, notif_resumo: true, notif_resumo_min: 420, notif_pendencias: true, notif_pendencias_min: 1290,
@@ -16,13 +16,12 @@ export function criarEstado(store) {
   // Só os ajustes não têm `id`: a chave é o dono.
   const chave = (tabela) => (tabela === 'settings' ? 'owner_id' : 'id');
 
-  // Como no banco: excluir a tag leva as subtags e os vínculos; blocos e fixas ficam sem categoria.
+  // Como no banco: excluir a tag leva as subtags e os vínculos; os blocos ficam sem categoria.
   function cascataCategoria(id) {
     const ids = new Set([id, ...dados.categories.filter((c) => c.parent_id === id).map((c) => c.id)]);
     dados.categories = dados.categories.filter((c) => !ids.has(c.id));
     dados.card_categories = dados.card_categories.filter((cc) => !ids.has(cc.category_id));
     dados.blocks = dados.blocks.map((b) => (ids.has(b.category_id) ? { ...b, category_id: null } : b));
-    dados.commitments = dados.commitments.map((c) => (ids.has(c.category_id) ? { ...c, category_id: null } : c));
   }
 
   function cascataCard(id) {
@@ -31,7 +30,6 @@ export function criarEstado(store) {
     dados.attachments = dados.attachments.filter((a) => a.card_id !== id);
     dados.occurrences = dados.occurrences.filter((o) => o.card_id !== id);
     dados.card_categories = dados.card_categories.filter((cc) => cc.card_id !== id);
-    dados.commitments = dados.commitments.map((c) => (c.card_id === id ? { ...c, card_id: null } : c));
     cascataFlashcards((f) => f.card_id === id);
     dados.blocks = dados.blocks.map((b) => (b.card_id === id || itens.has(b.item_id)
       ? { ...b, card_id: b.card_id === id ? null : b.card_id, item_id: itens.has(b.item_id) ? null : b.item_id }
@@ -50,11 +48,6 @@ export function criarEstado(store) {
   function cascataItem(id) {
     dados.attachments = dados.attachments.filter((a) => a.item_id !== id);
     dados.blocks = dados.blocks.map((b) => (b.item_id === id ? { ...b, item_id: null } : b));
-  }
-
-  // Espelha o banco: apagar a regra de um compromisso apaga os blocos gravados dele.
-  function cascataCompromisso(id) {
-    dados.blocks = dados.blocks.filter((b) => b.commitment_id !== id);
   }
 
   // Gravações iniciadas e ainda em curso: uma recarga só vale se nenhuma começou nem estava em curso durante a leitura.
@@ -127,7 +120,6 @@ export function criarEstado(store) {
       dados[tabela] = dados[tabela].filter((l) => l[chave(tabela)] !== id);
       if (tabela === 'cards') cascataCard(id);
       if (tabela === 'items') cascataItem(id);
-      if (tabela === 'commitments') cascataCompromisso(id);
       if (tabela === 'categories') cascataCategoria(id);
       if (tabela === 'baralhos') cascataFlashcards((f) => f.baralho_id === id);
       if (tabela === 'flashcards') dados.flash_lados = dados.flash_lados.filter((l) => l.flashcard_id !== id);
