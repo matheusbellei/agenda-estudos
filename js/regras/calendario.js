@@ -1,5 +1,8 @@
 import { somaDias, diaDaSemana } from './datas.js';
 
+// Repetição antiga (até dez/2026, ver repeticao-antiga.js): as duas funções abaixo desenham os dias das regras de
+// "Repetir toda semana". O app não usa mais; ficam para a função "lembretes" (que as leva para o index.ts e segue
+// lendo a tabela, agora vazia) e para converter um backup antigo.
 export function ocorrenciasDeCompromissos(commitments, de, ate) {
   const saida = [];
   for (const c of commitments) {
@@ -35,6 +38,12 @@ export function blocosDoPeriodo(commitments, blocks, de, ate) {
   const virtuais = ocorrenciasDeCompromissos(commitments, de, ate)
     .filter((v) => !gravados.has(`${v.commitment_id}|${v.date}`));
   return [...noPeriodo.filter((b) => !b.cancelled), ...virtuais]
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.start_min - b.start_min));
+}
+
+// Os blocos do período, na ordem do dia. Cancelado é um dia que foi excluído de uma repetição antiga: fica escondido.
+export function blocosNoPeriodo(blocks, de, ate) {
+  return blocks.filter((b) => b.date >= de && b.date <= ate && !b.cancelled)
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.start_min - b.start_min));
 }
 
@@ -246,9 +255,8 @@ export function resumoDoDia(blocos, { passado = false } = {}) {
 }
 
 // Blocos do dia que mudam ao marcar o dia inteiro: os que ainda não estão no estado pedido.
-// Ocorrência virtual já é "planejada", então voltar a planejado não a toca.
 export function blocosParaMarcar(blocos, novo) {
-  return blocos.filter((b) => (b.status || 'planned') !== novo && !(b.virtual && novo === 'planned'));
+  return blocos.filter((b) => (b.status || 'planned') !== novo);
 }
 
 // Não feito: um campo só, "O que aconteceu?". Blocos antigos tinham dois ("por que não fez" e "o que fez no lugar"):

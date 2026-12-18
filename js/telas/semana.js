@@ -1,10 +1,10 @@
 // Tela Semana: sete colunas (segunda a domingo) com faixas grandes.
 import { abrirModelos } from './modelos.js';
 import { registrarTela, irPara } from './casca.js';
-import { criar, elementoBloco, abrirBloco, ligarCabecaECorpo, idDoBloco, mudarEstado } from './bloco.js';
+import { criar, elementoBloco, abrirBloco, ligarCabecaECorpo, mudarEstado } from './bloco.js';
 import { abrirJanela } from './janela.js';
 import { diasDaSemana, somaDias, isoDe, horaTexto, rotuloSemana, rotuloDia, DIAS_CURTOS, inicioDaSemana } from '../regras/datas.js';
-import { blocosDoPeriodo, faixasDaSemana, limitesDoDia, posicionar, arrumarVertical, trechoVisivel, trechoLivreNoMinuto, inicioMaisUmaHora, trechosLivres, temBlocoAte, resumoDoDia, blocosParaMarcar, FIM_MADRUGADA } from '../regras/calendario.js';
+import { blocosNoPeriodo, faixasDaSemana, limitesDoDia, posicionar, arrumarVertical, trechoVisivel, trechoLivreNoMinuto, inicioMaisUmaHora, trechosLivres, temBlocoAte, resumoDoDia, blocosParaMarcar, FIM_MADRUGADA } from '../regras/calendario.js';
 
 // Altura de cada faixa da grade: os blocos são desenhados numa camada por cima, proporcionais à duração.
 const ALTURA_FAIXA = 132; // computador: sete colunas, cada hora com 66px
@@ -71,7 +71,7 @@ export function iniciarSemana({ estado }) {
 
   // Marcar o dia inteiro: cumprido, não cumprido ou de volta a planejado. Só os blocos mudam (cards e itens ficam como estão).
   function abrirMarcarDia(iso) {
-    const doDia = () => blocosDoPeriodo(estado.dados.commitments, estado.dados.blocks, iso, iso).filter((b) => b.date === iso);
+    const doDia = () => blocosNoPeriodo(estado.dados.blocks, iso, iso);
     const estadoDe = (bloco) => bloco.status || 'planned';
     const todos = doDia();
     // Dia uniforme (todos cumpridos, ou todos não cumpridos): a opção já abre preenchida e tocar de novo desfaz (tudo volta a planejado).
@@ -158,7 +158,7 @@ export function iniciarSemana({ estado }) {
     grade.style.gridTemplateColumns = modoDia ? '44px minmax(0, 1fr)' : '';
     (modoDia ? rodape : topo).append(modelos);
     const a = estado.ajustes();
-    const todos = blocosDoPeriodo(estado.dados.commitments, estado.dados.blocks, dias7[0], dias7[6]);
+    const todos = blocosNoPeriodo(estado.dados.blocks, dias7[0], dias7[6]);
     if (modoDia) desenharFaixaDeDias(dias7, hojeIso, todos); else faixaDeDias.replaceChildren();
     // Um bloco fora do período configurado alarga a grade da semana toda, para ele não ficar invisível.
     const limites = limitesDoDia(todos, a.day_start_min, a.day_end_min);
@@ -260,7 +260,7 @@ export function iniciarSemana({ estado }) {
         el.style.left = `calc(${recuo}px + (100% - ${recuo}px) * ${b.indice / b.total} + 6px)`;
         el.style.width = `calc((100% - ${recuo}px) / ${b.total} - 12px)`;
         el.style.zIndex = String(b.camada);
-        const original = doDia.find((x) => idDoBloco(x) === idDoBloco(b)) || b;
+        const original = doDia.find((x) => x.id === b.id) || b;
         ligarCabecaECorpo(el, original, {
           aoCorpo: (e) => {
             const alvo = horaNoPonto(camada, e.clientY, b.start_min);

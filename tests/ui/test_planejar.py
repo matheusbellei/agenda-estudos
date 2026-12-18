@@ -122,28 +122,6 @@ class TestEstado(PlanejarBase):
         card = [c for c in self.db()['cards'] if c['id'] == 'cA'][0]
         self.assertEqual(card['list_id'], 'L1'); self.assertIsNone(card['completed_at'])
 
-    def test_ocorrencia_de_compromisso_repetido_so_estado_nao_pergunta_dias(self):
-        self.semear(commitments=[dict(title='Trabalho', days=[1, 3, 5], start_min=540, end_min=720, valid_from=SEG)])
-        p = self.page
-        p.click(f'.dia[data-data="{QUA}"] .bloco .bloco-cabeca')
-        self.folha_aberta()
-        p.click('#bloco-cumprido'); p.click('#bloco-salvar')
-        self.folha_fechada()
-        p.wait_for_selector(f'.dia[data-data="{QUA}"] .bloco.bloco-cumprido')
-        blocos = self.db()['blocks']
-        self.assertEqual([(b['status'], b['date'], b['commitment_id'] is not None) for b in blocos], [('done', QUA, True)])
-        for dia in (SEG, SEX):
-            self.assertEqual(p.locator(f'.dia[data-data="{dia}"] .bloco:not([data-status="planned"])').count(), 0)
-
-    def test_ocorrencia_de_fixa_nao_feita_grava_o_que_aconteceu_na_linha_nova(self):
-        self.semear(commitments=[dict(title='Trabalho', days=[1, 3, 5], start_min=540, end_min=720, valid_from=SEG)])
-        p = self.page
-        p.click(f'.dia[data-data="{QUA}"] .bloco .bloco-cabeca'); self.folha_aberta()
-        p.click('#bloco-nao-feito'); p.fill('#bloco-no-lugar', 'Feriado')
-        self.salvar_folha()
-        p.wait_for_function("window.__memdb.blocks.length === 1 && window.__memdb.blocks[0].instead_note === 'Feriado'")
-        self.assertEqual(self.db()['blocks'][0]['status'], 'missed')
-
     def test_falha_na_gravacao_mantem_a_folha_com_o_erro(self):
         self.semear(blocos=[self.estudo()])
         p = self.page
@@ -222,7 +200,6 @@ class TestEstudoNoLugar(PlanejarBase):
         p.wait_for_selector('#bloco-no-lugar-de')
         self.assertIn('No lugar de Jogar · 17:00–20:00', p.inner_text('#bloco-no-lugar-de'))
         self.assertEqual(p.inner_text('#folha-bloco h3'), 'Estudo no lugar')
-        self.assertTrue(p.is_hidden('#bloco-repetir'))
         self.assertEqual((p.input_value('#bloco-inicio'), p.input_value('#bloco-fim')), ('17:00', '20:00'))
         jogar = next(b for b in self.db()['blocks'] if b['title'] == 'Jogar')
         self.assertEqual((jogar['status'], jogar['instead_note']), ('missed', 'Cansado'))
@@ -241,17 +218,6 @@ class TestEstudoNoLugar(PlanejarBase):
         cx, dx = casca.bounding_box(), dentro.bounding_box()
         self.assertGreaterEqual(dx['y'], cx['y'] + 18)
         self.assertLessEqual(dx['y'] + dx['height'], cx['y'] + cx['height'] + 1)
-
-    def test_ocorrencia_de_fixa_tambem_pode_ter_estudo_no_lugar(self):
-        self.semear(commitments=[dict(id='F', title='Jogar', days=[2], start_min=1020, end_min=1200, valid_from=SEG)]); p = self.page
-        self.abrir_bloco_de_terca()
-        p.click('#bloco-nao-feito'); p.click('#bloco-estudei-no-lugar')
-        p.wait_for_selector('#bloco-no-lugar-de')
-        p.fill('#bloco-titulo', 'Inglês'); self.salvar_folha()
-        p.wait_for_function("window.__memdb.blocks.length === 2")
-        jogar = next(b for b in self.db()['blocks'] if b['title'] == 'Jogar')
-        estudo = next(b for b in self.db()['blocks'] if b['title'] == 'Inglês')
-        self.assertEqual((jogar['status'], jogar['commitment_id'], estudo['no_lugar_de']), ('missed', 'F', jogar['id']))
 
     def test_folha_do_nao_feito_lista_o_estudo_e_abre_ele(self):
         self.semear(blocos=[self.jogar(id='bJ', status='missed'), dict(id='bE', kind='commitment', title='Inglês', date=TER, start_min=1020, end_min=1140, status='done', no_lugar_de='bJ')])
@@ -312,28 +278,11 @@ class TestDatasBonitasNoBloco(PlanejarBase):
         p.wait_for_selector('#pop-data', state='detached')
         self.assertEqual(p.input_value('#bloco-data'), SEG)
 
-    def test_ate_da_repeticao_tem_limpar_e_a_partir_de_nao(self):
-        self.semear(blocos=[self.estudo()]); p = self.page
-        self.abrir_bloco_de_terca(); p.check('#bloco-repetir')
-        caixa = '#folha-bloco .data-caixa:has(#bloco-ate)'
-        self.assertEqual(p.inner_text(f'{caixa} .data-btn').strip(), 'Escolher…')
-        p.click(f'{caixa} .data-btn')
-        self.assertEqual(p.inner_text('#pop-data .pop-legenda'), 'Até (opcional)')
-        self.assertEqual(p.inner_text('#pop-data-valor'), 'Sem data')
-        self.assertTrue(p.is_disabled('#pop-ok'))
-        p.click('#pop-data .cal-dia[data-v="2026-11-30"]'); p.click('#pop-ok')
-        self.assertEqual(p.input_value('#bloco-ate'), '2026-11-30')
-        p.click(f'{caixa} .data-btn'); p.click('#pop-limpar')
-        p.wait_for_selector('#pop-data', state='detached')
-        self.assertEqual(p.input_value('#bloco-ate'), '')
-        p.click('#folha-bloco .data-caixa:has(#bloco-de) .data-btn')
-        self.assertEqual(p.locator('#pop-limpar').count(), 0)
-
     def test_no_celular_o_popup_tem_espaco_e_o_rodape_fica_dentro_dele(self):
         self.semear(blocos=[self.estudo()]); p = self.page
-        self.abrir_bloco_de_terca(); p.check('#bloco-repetir')
+        self.abrir_bloco_de_terca()
         p.set_viewport_size({'width': 390, 'height': 844})
-        p.click('#folha-bloco .data-caixa:has(#bloco-ate) .data-btn')
+        p.click('#folha-bloco .data-caixa:has(#bloco-data) .data-btn')
         pop = p.locator('#pop-data .pop').bounding_box()
         self.assertGreaterEqual(pop['width'], 340)
         self.assertLessEqual(pop['x'] + pop['width'], 390)
@@ -342,16 +291,6 @@ class TestDatasBonitasNoBloco(PlanejarBase):
         rod = p.locator('#pop-data .pop-rodape').bounding_box()
         self.assertLessEqual(rod['y'] + rod['height'], pop['y'] + pop['height'] + 1)
         self.assertEqual(p.eval_on_selector('#pop-data .pop-rodape', 'e => getComputedStyle(e).position'), 'static')
-
-
-    def test_popup_nao_pula_ao_escolher_o_dia_num_campo_vazio(self):
-        self.semear(blocos=[self.estudo()]); p = self.page
-        self.abrir_bloco_de_terca(); p.check('#bloco-repetir')
-        p.click('#folha-bloco .data-caixa:has(#bloco-ate) .data-btn')
-        antes = p.locator('#pop-data .pop').bounding_box()
-        p.click('#pop-data .cal-dia[data-v="2026-11-26"]')
-        depois = p.locator('#pop-data .pop').bounding_box()
-        self.assertEqual((round(antes['y']), round(antes['height'])), (round(depois['y']), round(depois['height'])))
 
 
 class TestHorarioComTema(PlanejarBase):
@@ -439,9 +378,9 @@ class TestNadaDeCampoCinza(PlanejarBase):
 
     def test_tocar_no_rotulo_abre_o_popup_do_app(self):
         self.semear(blocos=[self.estudo()]); p = self.page
-        self.abrir_bloco_de_terca(); p.check('#bloco-repetir')
+        self.abrir_bloco_de_terca()
         self.contar_cliques_nos_nativos()
-        p.click('#folha-bloco label.campo:has(#bloco-ate) > span')
+        p.click('#folha-bloco label.campo:has(#bloco-data) > span')
         p.wait_for_selector('#pop-data .pop', state='visible')
         p.click('#pop-cancelar')
         p.click('#folha-bloco label.campo:has(#bloco-inicio) > span')
@@ -451,8 +390,8 @@ class TestNadaDeCampoCinza(PlanejarBase):
 
     def test_toque_que_chegue_no_campo_escondido_abre_o_popup_e_nao_o_cinza(self):
         self.semear(blocos=[self.estudo()]); p = self.page
-        self.abrir_bloco_de_terca(); p.check('#bloco-repetir')
-        cancelado = p.eval_on_selector('#bloco-de', "e => !e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))")
+        self.abrir_bloco_de_terca()
+        cancelado = p.eval_on_selector('#bloco-data', "e => !e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))")
         self.assertTrue(cancelado)
         p.wait_for_selector('#pop-data .pop', state='visible')
         p.click('#pop-cancelar')
@@ -462,6 +401,6 @@ class TestNadaDeCampoCinza(PlanejarBase):
 
     def test_campos_escondidos_ficam_fora_do_tab_e_do_leitor(self):
         self.semear(blocos=[self.estudo()]); p = self.page
-        self.abrir_bloco_de_terca(); p.check('#bloco-repetir')
-        for sel in ('#bloco-data', '#bloco-inicio', '#bloco-fim', '#bloco-de', '#bloco-ate'):
+        self.abrir_bloco_de_terca()
+        for sel in ('#bloco-data', '#bloco-inicio', '#bloco-fim'):
             self.assertEqual((p.get_attribute(sel, 'tabindex'), p.get_attribute(sel, 'aria-hidden')), ('-1', 'true'), sel)

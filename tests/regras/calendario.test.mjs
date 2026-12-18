@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ocorrenciasDeCompromissos, blocosDoPeriodo, horariosLivres,
+  ocorrenciasDeCompromissos, blocosDoPeriodo, blocosNoPeriodo, horariosLivres,
   faixasDaSemana, limitesDoDia, posicionar, inicioMaisUmaHora, ajustarAFatia,
   resumoDoDia, blocosParaMarcar, temBlocoAte, ehCurto, trechosLivres, FIM_MADRUGADA, LIVRE_MIN, LIMITE_TITULO,
 } from '../../js/regras/calendario.js';
@@ -240,17 +240,26 @@ test('trechosLivres: só vão de 20 min ou mais entre os blocos', () => {
 });
 
 test('blocosParaMarcar: só os blocos que ainda não estão no estado pedido', () => {
-  const blocos = [
-    { id: 'a', status: 'planned' }, { id: 'b', status: 'done' }, { id: 'c', status: 'missed' },
-    { id: 'd', virtual: true, commitment_id: 'x' }, { id: 'e' },
-  ];
-  assert.deepEqual(blocosParaMarcar(blocos, 'done').map((b) => b.id), ['a', 'c', 'd', 'e']);
-  assert.deepEqual(blocosParaMarcar(blocos, 'missed').map((b) => b.id), ['a', 'b', 'd', 'e']);
+  const blocos = [{ id: 'a', status: 'planned' }, { id: 'b', status: 'done' }, { id: 'c', status: 'missed' }, { id: 'e' }];
+  assert.deepEqual(blocosParaMarcar(blocos, 'done').map((b) => b.id), ['a', 'c', 'e']);
+  assert.deepEqual(blocosParaMarcar(blocos, 'missed').map((b) => b.id), ['a', 'b', 'e']);
 });
 
-test('blocosParaMarcar: voltar a planejado ignora o que já é planejado e as ocorrências virtuais', () => {
-  const blocos = [{ id: 'a', status: 'planned' }, { id: 'b', status: 'done' }, { id: 'c', status: 'missed' }, { id: 'd', virtual: true }];
+test('blocosParaMarcar: voltar a planejado ignora o que já é planejado', () => {
+  const blocos = [{ id: 'a', status: 'planned' }, { id: 'b', status: 'done' }, { id: 'c', status: 'missed' }, { id: 'e' }];
   assert.deepEqual(blocosParaMarcar(blocos, 'planned').map((b) => b.id), ['b', 'c']);
+});
+
+// ---- Sem repetição: a agenda mostra só os blocos gravados (o que já foi uma regra virou bloco normal)
+
+test('blocosNoPeriodo: os blocos do período, sem os cancelados, por data e horário', () => {
+  const blocks = [
+    { id: 'a', date: '2026-11-17', start_min: 600 }, { id: 'b', date: '2026-11-16', start_min: 700 },
+    { id: 'c', date: '2026-11-16', start_min: 480 }, { id: 'd', date: '2026-11-16', start_min: 500, cancelled: true },
+    { id: 'e', date: '2026-11-18', start_min: 480 }, { id: 'f', date: '2026-11-16', start_min: 900, commitment_id: 'antiga' },
+  ];
+  assert.deepEqual(blocosNoPeriodo(blocks, '2026-11-16', '2026-11-17').map((b) => b.id), ['c', 'b', 'f', 'a']);
+  assert.deepEqual(blocosNoPeriodo(blocks, '2026-11-18', '2026-11-18').map((b) => b.id), ['e']);
 });
 
 // ---- "O que aconteceu?": um campo só no não feito (junta o antigo "por que não fez" com o "o que fez no lugar")
