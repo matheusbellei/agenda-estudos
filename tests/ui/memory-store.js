@@ -1,6 +1,6 @@
 // Banco em memória só para testes de interface: mesma interface do store real (js/armazenamento.js).
 (function () {
-  const TABELAS = ['categories', 'lists', 'cards', 'card_categories', 'items', 'attachments', 'commitments', 'blocks', 'occurrences', 'settings', 'push_subscriptions', 'adiamentos', 'modelos', 'baralhos', 'flashcards', 'flash_lados', 'flash_dias'];
+  const TABELAS = ['categories', 'lists', 'cards', 'card_categories', 'items', 'attachments', 'commitments', 'blocks', 'occurrences', 'settings', 'push_subscriptions', 'adiamentos', 'modelos', 'modelos_flash', 'baralhos', 'flashcards', 'flash_lados', 'flash_dias'];
   const USERS = [{ id: 'u1', email: 'dono@exemplo.com', password: 'senha123' }];
   const SO_DONO = 'Você só pode alterar os seus próprios dados.';
   // Padrões do banco (supabase/schema.sql) que o app costuma deixar de fora ao criar.
@@ -18,6 +18,7 @@
     flash_lados: () => ({ intervalo: 0, vence: null, errado_em: null, introduzido_em: null, revisado_em: null }),
     flash_dias: () => ({ revisados: 0, acertos: 0 }),
     modelos: () => ({ blocos: [], criado_em: new Date().toISOString(), atualizado_em: new Date().toISOString() }),
+    modelos_flash: () => ({ estrutura: { filhos: [] }, com_flashcards: false, criado_em: new Date().toISOString(), atualizado_em: new Date().toISOString() }),
     settings: () => ({ day_start_min: 0, day_end_min: 1440, week_slot_min: 120, day_slot_min: 30, last_rollover: null }),
   };
   const SINCRONOS = ['currentUser', 'onAuthChange'];
@@ -74,12 +75,20 @@
     if (t === 'lists' && linha.is_done && outras.some((x) => x.owner_id === linha.owner_id && x.is_done)) throw duplicada('lists_uma_concluida');
     if (t === 'blocks' && linha.commitment_id != null && igual(['commitment_id', 'date'])) throw duplicada('blocks_commitment_id_date_key');
     if (t === 'occurrences' && igual(['card_id', 'date'])) throw duplicada('occurrences_card_id_date_key');
+    if (t === 'baralhos' && !(String(linha.nome ?? '').trim().length >= 1 && String(linha.nome).trim().length <= 60)) throw violaCheck(t);
+    // "grupo de cima é meu": o grupo de cima já tem de existir (antes, ou mais acima no mesmo envio — a função é volatile).
+    if (t === 'baralhos' && linha.pai_id != null && !outras.some((x) => x.id === linha.pai_id && x.e_grupo && x.owner_id === linha.owner_id)) throw new Error(SO_DONO);
     if (t === 'baralhos' && outras.some((l) => l.owner_id === linha.owner_id && (l.pai_id || null) === (linha.pai_id || null)
       && String(l.nome).trim().toLowerCase() === String(linha.nome).trim().toLowerCase())) throw duplicada('baralhos_nome_no_grupo');
     if (t === 'flash_lados' && igual(['flashcard_id', 'lado'])) throw duplicada('flash_lados_flashcard_id_lado_key');
     if (t === 'flash_dias' && igual(['owner_id', 'data'])) throw duplicada('flash_dias_owner_id_data_key');
     if (t === 'modelos' && outras.some((l) => l.owner_id === linha.owner_id
       && String(l.nome).trim().toLowerCase() === String(linha.nome).trim().toLowerCase())) throw duplicada('modelos_nome_unico');
+    if (t === 'modelos_flash') {
+      const nome = String(linha.nome ?? '').trim();
+      if (!nome || nome.length > 60 || !linha.estrutura || typeof linha.estrutura !== 'object' || Array.isArray(linha.estrutura)) throw violaCheck(t);
+      if (outras.some((l) => l.owner_id === linha.owner_id && String(l.nome).trim().toLowerCase() === nome.toLowerCase())) throw duplicada('modelos_flash_nome_unico');
+    }
   }
   // Como uma instrução do Postgres: ou entram todas as linhas, ou nenhuma.
   function checarNovas(t, novas) {

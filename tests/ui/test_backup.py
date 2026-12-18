@@ -1,7 +1,7 @@
 import json
 from harness import UITest
 
-TABELAS = ['categories', 'lists', 'cards', 'card_categories', 'items', 'attachments', 'commitments', 'blocks', 'occurrences', 'modelos', 'baralhos', 'flashcards', 'flash_lados', 'flash_dias', 'settings']
+TABELAS = ['categories', 'lists', 'cards', 'card_categories', 'items', 'attachments', 'commitments', 'blocks', 'occurrences', 'modelos', 'modelos_flash', 'baralhos', 'flashcards', 'flash_lados', 'flash_dias', 'settings']
 
 
 class BackupBase(UITest):
@@ -27,6 +27,8 @@ class BackupBase(UITest):
         self.seed('flash_lados', [{'id': 'lad1', 'flashcard_id': 'fla1', 'lado': 'frente', 'intervalo': 1, 'vence': '2026-11-17'}])
         self.seed('flash_dias', [{'id': 'dia1', 'data': '2026-11-16', 'revisados': 1, 'acertos': 1}])
         self.seed('modelos', [{'id': 'mod1', 'nome': 'Semana de prova', 'blocos': [{'dia': 1, 'start_min': 480, 'end_min': 540, 'kind': 'study', 'title': 'Gramática'}]}])
+        self.seed('modelos_flash', [{'id': 'mf1', 'nome': 'Idioma novo', 'com_flashcards': False,
+                                     'estrutura': {'filhos': [{'nome': 'Vocabulário', 'grupo': False, 'fator': 2.5, 'novos_dia': 20, 'revisoes_dia': 200}]}}])
         self.seed('occurrences', [{'id': 'oco1', 'card_id': 'card2', 'date': '2026-11-09', 'status': 'done'}])
         self.seed('settings', [{'day_start_min': 420}])
         p.reload(); p.wait_for_selector('#app', state='visible')
@@ -265,4 +267,27 @@ class TestModeloComMesmoNome(BackupBase):
         self.assertTrue(self.restaurar(bruto).startswith('Restaurado:'))
         nomes = sorted(m['nome'] for m in self.db()['modelos'])
         self.assertEqual(nomes, ['Semana de prova', 'Semana de prova (restaurado)'])
+        self.assertEqual(len(self.db()['cards']), 2)
+
+
+class TestModeloDeGrupoNoBackup(BackupBase):
+    def test_modelo_de_grupo_recriado_com_o_mesmo_nome_volta_como_restaurado(self):
+        self.abrir_com_dados()
+        _, bruto = self.exportar()
+        self.page.evaluate("() => { window.__memdb.modelos_flash[0].id = 'mf-novo'; window.__memdb.cards.splice(1, 1); }")
+        resumo = self.restaurar(bruto)
+        self.assertIn('1 modelo de grupo', resumo)
+        nomes = sorted(m['nome'] for m in self.db()['modelos_flash'])
+        self.assertEqual(nomes, ['Idioma novo', 'Idioma novo (restaurado)'])
+        restaurado = next(m for m in self.db()['modelos_flash'] if m['id'] == 'mf1')
+        self.assertEqual(restaurado['estrutura']['filhos'][0]['nome'], 'Vocabulário')
+
+    def test_backup_antigo_sem_modelos_de_grupo_restaura(self):
+        self.abrir_com_dados()
+        _, bruto = self.exportar()
+        dados = json.loads(bruto)
+        del dados['tabelas']['modelos_flash']
+        self.page.evaluate("(ts) => ts.forEach((t) => { window.__memdb[t].length = 0; })", TABELAS)
+        self.assertTrue(self.restaurar(json.dumps(dados).encode()).startswith('Restaurado:'))
+        self.assertEqual(self.db()['modelos_flash'], [])
         self.assertEqual(len(self.db()['cards']), 2)

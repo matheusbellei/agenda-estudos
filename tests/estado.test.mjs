@@ -30,13 +30,49 @@ function storeFalso(inicial = {}) {
   };
 }
 
-test('carregar preenche as 15 chaves de dados', async () => {
-  const e = criarEstado(storeFalso({ cards: [{ id: 'c1' }], categories: [{ id: 'k1' }] }));
+test('carregar preenche as 16 chaves de dados', async () => {
+  const e = criarEstado(storeFalso({ cards: [{ id: 'c1' }], categories: [{ id: 'k1' }], modelos_flash: [{ id: 'm1' }] }));
   assert.deepEqual(Object.keys(e.dados), TABELAS);
   await e.carregar();
   assert.equal(e.dados.cards.length, 1);
   assert.equal(e.dados.categories.length, 1);
-  assert.equal(TABELAS.length, 15);
+  assert.equal(e.dados.modelos_flash.length, 1);
+  assert.equal(TABELAS.length, 16);
+});
+
+test('sem a tabela de modelos de grupo (migração ainda não rodou), o app abre assim mesmo', async () => {
+  const store = storeFalso({ cards: [{ id: 'c1' }] });
+  const listar = store.list;
+  store.list = async (t) => {
+    if (t === 'modelos_flash') throw new Error("Algo deu errado: Could not find the table 'public.modelos_flash' in the schema cache");
+    return listar(t);
+  };
+  const e = criarEstado(store);
+  await e.carregar();
+  assert.equal(e.dados.cards.length, 1);
+  assert.deepEqual(e.dados.modelos_flash, []);
+  store.list = async (t) => {
+    if (t === 'modelos_flash') throw new Error('Sem conexão. Tente de novo.');
+    return listar(t);
+  };
+  await assert.rejects(() => e.carregar(), /Sem conexão/);   // outro erro continua subindo
+});
+
+test('criarVarios grava o lote numa vez só, acrescenta tudo e avisa uma vez', async () => {
+  const store = storeFalso();
+  const e = criarEstado(store);
+  let avisos = 0;
+  e.aoMudar(() => { avisos += 1; });
+  const criadas = await e.criarVarios('baralhos', [{ id: 'b1', nome: 'A' }, { id: 'b2', nome: 'B' }]);
+  assert.deepEqual(criadas.map((b) => b.id), ['b1', 'b2']);
+  assert.deepEqual(e.dados.baralhos.map((b) => b.nome), ['A', 'B']);
+  assert.equal(avisos, 1);
+  assert.deepEqual(await e.criarVarios('baralhos', []), []);
+  assert.equal(avisos, 1);
+  store.falhas.add('insert');
+  await assert.rejects(() => e.criarVarios('baralhos', [{ nome: 'C' }]));
+  assert.equal(e.dados.baralhos.length, 2);
+  assert.equal(avisos, 1);
 });
 
 test('criar acrescenta em dados e avisa o ouvinte uma vez', async () => {

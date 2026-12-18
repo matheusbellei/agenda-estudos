@@ -1,9 +1,10 @@
 // Seletor de "dentro de qual grupo": árvore com recuo, busca e o caminho escolhido no botão.
 // Age como um <select>: `el.value` lê/grava o id do grupo ('' = raiz) e `change` é disparado ao escolher.
+// `semRaiz`: só grupos (sem a linha da raiz); começa no grupo pedido ou, sem ele, no primeiro.
 import { criar } from './bloco.js';
 import { arvoreDeBaralhos } from '../regras/baralhos.js';
 
-export function criarSeletorGrupo({ id, baralhos, excluirId = '__novo__', valor = '', rotuloRaiz = 'Nenhum (grupo raiz)' }) {
+export function criarSeletorGrupo({ id, baralhos, excluirId = '__novo__', valor = '', rotuloRaiz = 'Nenhum (grupo raiz)', semRaiz = false }) {
   const grupos = baralhos.filter((b) => b.e_grupo);
   const arvore = arvoreDeBaralhos(grupos);
   const porId = new Map(grupos.map((g) => [g.id, g]));
@@ -12,7 +13,8 @@ export function criarSeletorGrupo({ id, baralhos, excluirId = '__novo__', valor 
     nos.forEach((n) => { const c = [...acima, n.baralho.nome]; caminhos.set(n.baralho.id, c); andar(n.filhos, c); });
   })(arvore, []);
 
-  let atual = porId.has(valor) ? valor : '';
+  const valido = (v) => (porId.has(v) ? v : semRaiz ? arvore[0]?.baralho.id ?? '' : '');
+  let atual = valido(valor);
   const abertos = new Set();
   const abrirAte = (gid) => { const g = porId.get(gid); if (g?.pai_id) { abertos.add(g.pai_id); abrirAte(g.pai_id); } };
 
@@ -54,7 +56,7 @@ export function criarSeletorGrupo({ id, baralhos, excluirId = '__novo__', valor 
       }
       if (!linhas.length) linhas.push(criar('p', { class: 'suave sg-vazio', texto: 'Nenhum grupo com esse nome.' }));
     } else {
-      linhas.push(linha('', rotuloRaiz, 0, { raiz: true }));
+      if (!semRaiz) linhas.push(linha('', rotuloRaiz, 0, { raiz: true }));
       (function montar(nos, nivel) {
         nos.forEach((n) => {
           const gid = n.baralho.id;
@@ -82,7 +84,7 @@ export function criarSeletorGrupo({ id, baralhos, excluirId = '__novo__', valor 
   el.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !painel.hidden) { e.stopPropagation(); fechar(); botao.focus(); } });
   document.addEventListener('click', (e) => { if (!painel.hidden && el.isConnected && !e.composedPath().includes(el)) fechar(); });
 
-  Object.defineProperty(el, 'value', { get: () => atual, set: (v) => { atual = porId.has(v) ? v : ''; desenhar(); } });
+  Object.defineProperty(el, 'value', { get: () => atual, set: (v) => { atual = valido(v); desenhar(); } });
   abrirAte(atual);
   desenhar();
   return el;

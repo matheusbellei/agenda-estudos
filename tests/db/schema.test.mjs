@@ -7,7 +7,7 @@ const DB = 'estudos_test';
 const A = '11111111-1111-1111-1111-111111111111';
 const B = '22222222-2222-2222-2222-222222222222';
 const TABELAS = ['attachments', 'blocks', 'card_categories', 'cards', 'categories', 'commitments', 'items', 'lists', 'occurrences', 'settings'];
-const TABELAS_NOTIF = ['adiamentos', 'baralhos', 'flash_dias', 'flash_lados', 'flashcards', 'focos', 'modelos', 'notificacoes_enviadas', 'push_subscriptions', 'revisoes', 'lembretes_status'];
+const TABELAS_NOTIF = ['adiamentos', 'baralhos', 'flash_dias', 'flash_lados', 'flashcards', 'focos', 'modelos', 'modelos_flash', 'notificacoes_enviadas', 'push_subscriptions', 'revisoes', 'lembretes_status'];
 
 function psql(db, sql) {
   return execFileSync('psql', ['-h', PG.host, '-p', PG.port, '-U', 'postgres', '-d', db,
@@ -38,7 +38,7 @@ before(() => {
 // Dados de A usados pelos testes seguintes.
 const a = {};
 
-test('as 21 tabelas existem em public com RLS ligado', () => {
+test('as 22 tabelas existem em public com RLS ligado', () => {
   const out = psql(DB, "select tablename||':'||rowsecurity from pg_tables where schemaname='public' order by 1");
   assert.equal(out, [...TABELAS, ...TABELAS_NOTIF].sort().map((t) => `${t}:true`).join('\n'));
 });
@@ -561,4 +561,33 @@ test('card no grupo de baralhos: a coluna existe, a migração roda 2× e grava 
   assert.equal(psql(DB, `select flash_grupo_id from cards where id = '${c}'`), g);
   psqlFile(DB, 'supabase/migracao-2026-12-card-no-grupo.sql');
   psqlFile(DB, 'supabase/migracao-2026-12-card-no-grupo.sql');
+});
+
+test('modelos de grupo de flashcards: só o dono vê e mexe, nome não repete, estrutura é objeto, migração roda 2×', () => {
+  psqlFile(DB, 'supabase/migracao-2026-12-modelos-de-grupo.sql');
+  psqlFile(DB, 'supabase/migracao-2026-12-modelos-de-grupo.sql');
+  const m = id(as(A, `insert into modelos_flash (nome, estrutura, com_flashcards) values ('Espanhol', '{"filhos": [{"nome": "Casa", "grupo": true, "filhos": []}]}', true) returning id`));
+  assert.equal(psql(DB, `select owner_id || ':' || com_flashcards || ':' || (estrutura->'filhos'->0->>'nome') from modelos_flash where id = '${m}'`), `${A}:true:Casa`);
+  assert.equal(as(B, 'select count(*) from modelos_flash'), '0');
+  as(B, `update modelos_flash set nome = 'Meu' where id = '${m}'`);
+  as(B, `delete from modelos_flash where id = '${m}'`);
+  assert.equal(psql(DB, `select nome from modelos_flash where id = '${m}'`), 'Espanhol');
+  fails(() => as(A, `insert into modelos_flash (nome) values ('  espanhol ')`), /modelos_flash_nome_unico/);
+  as(B, `insert into modelos_flash (nome) values ('Espanhol')`);
+  fails(() => as(A, `insert into modelos_flash (nome, estrutura) values ('Lista', '[]')`), /check/);
+  fails(() => as(A, `insert into modelos_flash (nome) values ('   ')`), /check/);
+  fails(() => as(B, `insert into modelos_flash (owner_id, nome) values ('${A}', 'Invasor')`), /row-level security/);
+});
+
+test('criar grupo a partir de modelo: nível por nível, com ids escolhidos pelo app, e os flashcards nos baralhos novos', () => {
+  const [g, s, d] = ['aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', 'aaaaaaaa-0000-4000-8000-000000000003'];
+  as(A, `insert into baralhos (id, nome, e_grupo, pai_id, limites_do_grupo, novos_dia, revisoes_dia) values ('${g}', 'Francês (modelo)', true, null, true, 15, 150)`);
+  as(A, `insert into baralhos (id, nome, e_grupo, pai_id, limites_do_grupo, novos_dia, revisoes_dia) values ('${s}', 'Casa', true, '${g}', false, 20, 200)`);
+  as(A, `insert into baralhos (id, nome, e_grupo, pai_id, fator, novos_dia, revisoes_dia) values ('${d}', 'Vocabulario', false, '${s}', 2.3, 10, 100)`);
+  as(A, `insert into flashcards (baralho_id, card_id, tipo, frente, verso, alternativas) values
+    ('${d}', null, 'basico', 'casa', 'house', '{}'), ('${d}', null, 'alternativas', 'mesa', 'table', '{chair,bed}')`);
+  assert.equal(psql(DB, `select count(*) from flashcards where baralho_id = '${d}'`), '2');
+  assert.equal(psql(DB, `select count(*) from flash_lados l join flashcards f on f.id = l.flashcard_id where f.baralho_id = '${d}'`), '0');
+  // B não consegue pendurar nada nos grupos de A, nem com id escolhido.
+  fails(() => as(B, `insert into baralhos (id, nome, pai_id) values ('aaaaaaaa-0000-4000-8000-000000000009', 'Invasor', '${s}')`), /row-level security/);
 });

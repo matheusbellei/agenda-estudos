@@ -736,7 +736,7 @@ input[type="checkbox"] { accent-color: var(--mocha); }
 .agora span { position: absolute; left: 0; top: -9px; font-size: 10px; line-height: 1; padding: 2px 5px; border-radius: 6px; background: var(--nao-feito); color: var(--creme); font-variant-numeric: tabular-nums; }
 
 /* Celular: um dia por vez, faixa dos 7 dias e "Organizar" fixo no rodapé. Computador: sete colunas. */
-.cal-dias, .cal-rodape { display: none; }
+.cal-dias, .cal-rodape, .flash-rodape { display: none; }
 @media (max-width: 700px) {
   .cal-dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-bottom: 10px; }
   .cal-dia-botao { position: relative; display: grid; justify-items: center; gap: 1px; padding: 6px 0 8px; border: 1px solid var(--linha); border-radius: 12px; background: var(--espuma); color: var(--texto-suave); font: inherit; font-size: 11px; cursor: pointer; }
@@ -744,9 +744,9 @@ input[type="checkbox"] { accent-color: var(--mocha); }
   .cal-dia-botao.hoje { border-color: var(--caramelo); }
   .cal-dia-botao.ativo { background: var(--espresso); border-color: var(--espresso); color: var(--creme); }
   .cal-dia-botao.ativo b { color: var(--creme); }
-  .cal-rodape { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--creme) 70%, transparent); }
-  .cal-rodape .btn { width: 100%; justify-content: center; padding: 12px; }
-  body:has(#tela-semana:not([hidden])) main { padding-bottom: 84px; }
+  .cal-rodape, .flash-rodape { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--creme) 70%, transparent); }
+  .cal-rodape .btn, .flash-rodape .btn { width: 100%; justify-content: center; padding: 12px; }
+  body:has(#tela-semana:not([hidden])) main, body:has(#tela-flashcards:not([hidden]) .flash-rodape) main { padding-bottom: 84px; }
   .semana-grade { min-width: 0; }
   .semana-rolagem { margin: 0; padding: 0 0 6px; }
 }
@@ -1014,6 +1014,24 @@ body:has(#tela-quadro:not([hidden])) .quadro-principal .quadro-colunas { margin-
 .org-resumo ul { margin: 4px 0 0; padding-left: 18px; }
 .btn.perigo:disabled, .org-painel .btn:disabled { opacity: .45; cursor: default; }
 .org-vazio { border: 1px dashed var(--borda-campo); border-radius: 12px; padding: 14px; text-align: center; margin: 0; }
+.org-vazio[hidden], .modelos-lista[hidden], .org-rotulo[hidden] { display: none; }
+/* Organizar dos Flashcards: "O que levar" é uma árvore com caixinhas (o grupo pela metade fica com o traço, o que está fora fica apagado). */
+.org-rotulo-linha { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.org-rotulo-linha .org-rotulo { margin: 0; }
+.org-rotulo-linha .btn-texto { padding: 4px 8px; font-size: 13px; }
+.org-rotulo-linha .btn-texto[hidden] { display: none; }
+.org-arvore { border: 1px dashed var(--borda-campo); border-radius: 12px; overflow: hidden; }
+.org-arvore[hidden] { display: none; }
+.org-arvore-linha { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px 0 calc(12px + var(--nivel, 0) * 26px); border-top: 1px solid var(--linha); }
+.org-arvore-linha:first-child { border-top: 0; }
+.org-arvore-linha input[type=checkbox] { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--caramelo); }
+.org-arvore-seta { width: 28px; height: 28px; flex: none; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--texto-suave); display: grid; place-items: center; font-size: 16px; cursor: pointer; }
+span.org-arvore-seta { cursor: default; }
+.org-arvore-seta:focus-visible { outline: 2px solid var(--caramelo); outline-offset: 0; }
+.org-arvore-rotulo { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.org-arvore-nome { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.org-arvore-info { flex: none; font-size: 12px; color: var(--texto-suave); }
+.org-arvore-linha.fora .org-arvore-nome { color: var(--texto-suave); font-weight: 500; }
 
 /* Estudo no lugar de um bloco não feito: o não feito vira casca (título pequeno e riscado) e o estudo fica dentro, verde, com etiqueta. */
 .bloco-substituido .bloco-cabeca { font-size: 11px; opacity: .85; }

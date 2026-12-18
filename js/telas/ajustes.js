@@ -211,7 +211,7 @@ export async function restaurarBackup(texto, { estado, store }) {
     let linhas = tabelas[t] || [];
     if (t === 'settings' && estado.dados.settings.length) linhas = [];
     if (t === 'categories') linhas = maesPrimeiro(linhas);
-    if (t === 'modelos') linhas = nomesLivres(linhas, estado.dados.modelos);
+    if (t === 'modelos' || t === 'modelos_flash') linhas = nomesLivres(linhas, estado.dados[t]);
     if (t === 'baralhos') linhas = paisPrimeiro(nomesLivres(linhas, estado.dados.baralhos));
     inseridos[t] = 0;
     for (let i = 0; i < linhas.length; i += LOTE) {
@@ -363,7 +363,7 @@ export function iniciarAjustes({ estado, store }) {
   function mostrarRestauracao({ inseridos }) {
     const nomes = { categories: ['categoria', 'categorias'], lists: ['lista', 'listas'], cards: ['card', 'cards'], card_categories: ['vínculo', 'vínculos'],
       items: ['item', 'itens'], attachments: ['anexo', 'anexos'], commitments: ['compromisso', 'compromissos'], blocks: ['bloco', 'blocos'],
-      occurrences: ['ocorrência', 'ocorrências'], modelos: ['modelo de semana', 'modelos de semana'],
+      occurrences: ['ocorrência', 'ocorrências'], modelos: ['modelo de semana', 'modelos de semana'], modelos_flash: ['modelo de grupo', 'modelos de grupo'],
       baralhos: ['baralho', 'baralhos'], flashcards: ['flashcard', 'flashcards'], flash_lados: ['lado de flashcard', 'lados de flashcard'],
       flash_dias: ['dia de flashcards', 'dias de flashcards'],
       settings: ['ajuste', 'ajustes'] };

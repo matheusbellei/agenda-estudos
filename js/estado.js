@@ -1,5 +1,5 @@
 // Dados em memória + ações que gravam no store e avisam os ouvintes.
-export const TABELAS = ['categories', 'lists', 'cards', 'card_categories', 'items', 'attachments', 'commitments', 'blocks', 'occurrences', 'modelos', 'baralhos', 'flashcards', 'flash_lados', 'flash_dias', 'settings'];
+export const TABELAS = ['categories', 'lists', 'cards', 'card_categories', 'items', 'attachments', 'commitments', 'blocks', 'occurrences', 'modelos', 'modelos_flash', 'baralhos', 'flashcards', 'flash_lados', 'flash_dias', 'settings'];
 
 const AJUSTES_PADRAO = { day_start_min: 0, day_end_min: 1440, week_slot_min: 120, day_slot_min: 30, last_rollover: null, auto_card: 'perguntar', auto_card_list_id: null,
   notif_antes_min: 10, notif_resumo: true, notif_resumo_min: 420, notif_pendencias: true, notif_pendencias_min: 1290,
@@ -63,7 +63,11 @@ export function criarEstado(store) {
   const aoAssentar = [];
   const esperarGravacoes = () => new Promise((r) => { if (!emCurso) r(); else aoAssentar.push(r); });
 
-  const ler = () => Promise.all(TABELAS.map((t) => store.list(t)));
+  // Tabela nova cuja migração pode ainda não ter rodado no Supabase: sem ela, o app abre assim mesmo (lista vazia).
+  const NOVAS = new Set(['modelos_flash']);
+  const semTabela = (e) => /schema cache|does not exist/i.test(String(e && e.message));
+  const listar = (t) => (NOVAS.has(t) ? store.list(t).catch((e) => { if (semTabela(e)) return []; throw e; }) : store.list(t));
+  const ler = () => Promise.all(TABELAS.map(listar));
   const aplicar = (listas) => { TABELAS.forEach((t, i) => { dados[t] = listas[i]; }); avisar(); };
 
   const api = {
@@ -91,6 +95,14 @@ export function criarEstado(store) {
       dados[tabela].push(criada);
       avisar();
       return criada;
+    },
+    // Várias linhas numa gravação só (ex.: um nível inteiro de um grupo novo); avisa uma vez.
+    async criarVarios(tabela, linhas) {
+      if (!linhas.length) return [];
+      const criadas = await store.insert(tabela, linhas);
+      dados[tabela].push(...criadas);
+      avisar();
+      return criadas;
     },
     async alterar(tabela, id, patch) {
       if (tabela === 'settings') {

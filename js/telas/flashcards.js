@@ -3,6 +3,7 @@ import { registrarTela } from './casca.js';
 import { criar } from './bloco.js';
 import { criarSeletorGrupo } from './seletor-grupo.js';
 import { abrirJanela } from './janela.js';
+import { abrirOrganizarFlash } from './flash-organizar.js';
 import { hojeDoApp } from './hoje-do-app.js';
 import { estudar } from './flash-sessao.js';
 import { marcacaoParaHtml, limparSaidaDoEditor } from '../regras/marcacao.js';
@@ -188,6 +189,8 @@ export function iniciarFlashcards({ estado }) {
   const secao = document.querySelector('#tela-flashcards');
   const contador = document.querySelector('#menu-flash-contador');
   let aberto = null; // id do baralho aberto
+  // Celular (janela estreita): o Organizar fica no rodapé fixo, como na Agenda; no computador, ao lado de "Novo grupo".
+  const estreito = window.matchMedia('(max-width: 700px)');
 
   const hoje = () => hojeDoApp(estado);
 
@@ -282,14 +285,43 @@ export function iniciarFlashcards({ estado }) {
     novo.addEventListener('click', criarBaralho);
     const novoGrupo = criar('button', { type: 'button', class: 'btn', id: 'flash-novo-grupo' }, criar('i', { class: 'ti ti-folder-plus', 'aria-hidden': 'true' }), ' Novo grupo');
     novoGrupo.addEventListener('click', () => editarGrupo(null));
+    const organizar = criar('button', { type: 'button', class: 'btn btn-caramelo', id: 'flash-organizar', 'aria-label': 'Organizar os grupos' },
+      criar('i', { class: 'ti ti-adjustments-horizontal', 'aria-hidden': 'true' }), ' Organizar');
+    organizar.addEventListener('click', () => abrirOrganizarFlash({ estado, aoCriarGrupo: mostrarGrupo }));
+    const noRodape = estreito.matches;
     const hojeTudo = paraHoje(estado.dados, hoje(), estado.ajustes());
     const itens = arvoreDeBaralhos(estado.dados.baralhos).map((no) => itemDaArvore(no, hojeTudo));
     // Todos os cards com flashcard, em ordem alfabética: tocar no nome abre o card (para revisar à mão);
     // "Estudar" estuda o que está pendente hoje e fica apagado quando não há nada.
     const doCards = cardsComFlash(estado.dados, { grupoId: null }).map((card) => itemDeCard(card, hojeTudo, false));
-    secao.replaceChildren(criar('div', { class: 'linha-botoes' }, novo, novoGrupo),
+    secao.replaceChildren(criar('div', { class: 'linha-botoes' }, novo, novoGrupo, ...(noRodape ? [] : [organizar])),
       ...(itens.length ? itens : [criar('div', { class: 'cartao vazio', texto: 'Crie um baralho para estudar com flashcards. Os flashcards de cada card ficam dentro do próprio card.' })]),
-      ...(doCards.length ? [criar('div', { class: 'cartao', id: 'flash-dos-cards' }, criar('h3', { texto: 'Flashcards dos cards' }), ...doCards)] : []));
+      ...(doCards.length ? [criar('div', { class: 'cartao', id: 'flash-dos-cards' }, criar('h3', { texto: 'Flashcards dos cards' }), ...doCards)] : []),
+      ...(noRodape ? [criar('div', { class: 'flash-rodape' }, organizar)] : []));
+  }
+
+  // Grupo novo criado pelo Organizar: aparece todo fechado (ele e os grupos de dentro); os grupos de cima abrem
+  // para ele aparecer na lista.
+  function mostrarGrupo(id) {
+    const novos = [id];
+    for (let i = 0; i < novos.length; i += 1) {
+      for (const g of estado.dados.baralhos) if (g.e_grupo && g.pai_id === novos[i] && !novos.includes(g.id)) novos.push(g.id);
+    }
+    novos.forEach((g) => fechados.add(g));
+    const vistos = new Set();
+    let b = estado.dados.baralhos.find((x) => x.id === id);
+    while (b?.pai_id && !vistos.has(b.pai_id)) {
+      const paiId = b.pai_id;
+      vistos.add(paiId);
+      fechados.delete(paiId);
+      b = estado.dados.baralhos.find((x) => x.id === paiId);
+    }
+    guardarFechados();
+    aberto = null;
+    desenhar();
+    const nome = secao.querySelector(`.baralho-grupo[data-baralho="${id}"] > .baralho-grupo-linha .grupo-nome`);
+    nome?.scrollIntoView({ block: 'center' });
+    nome?.focus({ preventScroll: true });
   }
 
   // Criar (grupo = null) ou editar um grupo: nome, dentro de qual grupo e excluir.
@@ -509,6 +541,7 @@ export function iniciarFlashcards({ estado }) {
 
   // Pelo menu (ou ao voltar de uma sessão) abre sempre a lista de baralhos.
   registrarTela('flashcards', { mostrar: () => { busca = ''; aberto = null; desenhar(); } });
+  estreito.addEventListener('change', () => { if (!aberto) desenhar(); });
   estado.aoMudar(() => { atualizarContador(); desenhar(); });
   atualizarContador();
 }
