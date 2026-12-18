@@ -8,7 +8,8 @@ begin;
 
 -- 1. Os dias que ainda não estão gravados viram blocos (o dia gravado, mesmo excluído, já vale por si).
 --    O id do bloco é o da regra com a data no lugar de 8 dígitos: é o mesmo que o app dá ao restaurar um backup
---    antigo, então restaurar um backup de antes desta migração não duplica os dias.
+--    antigo, então restaurar um backup de antes desta migração não duplica os dias. E, se um app rodar o script
+--    em partes e parar no meio, rodar de novo pula os dias já criados.
 insert into public.blocks (id, owner_id, date, start_min, end_min, kind, title, category_id, card_id, baralho_id, lembrete_min, status, instead_note)
 select (substr(c.id::text, 1, 24) || to_char(d.dia, 'YYYYMMDD') || substr(c.id::text, 33, 4))::uuid, c.owner_id, d.dia, c.start_min, c.end_min, case when c.card_id is null then 'commitment' else 'study' end,
        c.title, c.category_id, c.card_id, c.baralho_id, c.lembrete_min, 'planned', ''
@@ -18,7 +19,8 @@ cross join lateral (
   from generate_series(c.valid_from::timestamp, least(coalesce(c.valid_to, date '2026-12-20'), date '2026-12-20')::timestamp, interval '1 day') g
 ) d
 where extract(isodow from d.dia)::int = any (c.days)
-  and not exists (select 1 from public.blocks b where b.commitment_id = c.id and b.date = d.dia);
+  and not exists (select 1 from public.blocks b where b.commitment_id = c.id and b.date = d.dia)
+on conflict (id) do nothing;
 
 -- 2. Os dias gravados deixam de apontar para a regra.
 update public.blocks set commitment_id = null where commitment_id is not null;

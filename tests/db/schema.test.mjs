@@ -634,3 +634,15 @@ test('fim da repetição: cada dia vira bloco normal até 20/12/2026, os gravado
   // Os blocos convertidos são do dono e o outro não os vê.
   assert.equal(as(B, `select count(*) from blocks where title = 'Trabalhar repetido'`), '0');
 });
+
+test('fim da repetição: rodar de novo depois de uma execução pela metade termina o trabalho, sem duplicar', () => {
+  // Como se um app tivesse rodado só o primeiro passo (o dia já virou bloco, mas a regra ainda existe).
+  const r = id(as(A, `insert into commitments(title,days,start_min,end_min,valid_from,valid_to)
+    values ('Meio caminho','{3}',420,480,'2026-12-09','2026-12-16') returning id`));
+  const idDoDia = (regra, data) => `${regra.slice(0, 24)}${data.replaceAll('-', '')}${regra.slice(32)}`;
+  psql(DB, `insert into blocks(id,owner_id,date,start_min,end_min,kind,title,status,instead_note)
+    values ('${idDoDia(r, '2026-12-09')}','${A}','2026-12-09',420,480,'commitment','Meio caminho','planned','')`);
+  psqlFile(DB, 'supabase/migracao-2026-12-fim-da-repeticao.sql');
+  assert.equal(psql(DB, `select string_agg(date::text, ',' order by date) from blocks where title = 'Meio caminho'`), '2026-12-09,2026-12-16');
+  assert.equal(psql(DB, 'select count(*) from commitments'), '0');
+});
