@@ -26,18 +26,6 @@ class CalendarioBase(UITest):
         return set(self.page.eval_on_selector_all(
             f'.dia[data-data="{dia}"] .bloco', 'els => els.map(e => e.dataset.bloco)'))
 
-    def criar_repetido(self):
-        """Compromisso segunda, quarta e sexta, 09:00-12:00, a partir de 16/11."""
-        p = self.page
-        p.click(f'.dia[data-data="{SEG}"] .faixa[data-inicio="480"]')
-        self.folha_aberta()
-        p.fill('#bloco-titulo', 'Trabalho')
-        p.fill('#bloco-inicio', '09:00'); p.fill('#bloco-fim', '12:00')
-        p.check('#bloco-repetir')
-        p.click('.dia-rep[data-dia="3"]'); p.click('.dia-rep[data-dia="5"]')
-        p.click('#bloco-salvar')
-        p.wait_for_function("window.__memdb.commitments.length === 1")
-
 
 class TestSemana(CalendarioBase):
     def test_semana_vazia(self):
@@ -110,7 +98,7 @@ class TestSemana(CalendarioBase):
         self.assertEqual(self.page.locator(f'.dia[data-data="{TER}"] .faixa[data-inicio="480"] .livre').count(), 1)
 
     def test_bloco_de_varias_faixas_e_uma_peca_sem_livre_por_baixo(self):
-        self.preparar(commitments=[{'title': 'Trabalho', 'days': [1], 'start_min': 540, 'end_min': 720, 'valid_from': SEG}])
+        self.preparar(blocks=[self.bloco(date=SEG, start_min=540, end_min=720, title='Trabalho')])
         p = self.page
         self.assertEqual(p.locator(f'.dia[data-data="{SEG}"] .bloco').count(), 1)
         bloco = p.locator(f'.dia[data-data="{SEG}"] .bloco').bounding_box()
@@ -133,7 +121,7 @@ class TestSemana(CalendarioBase):
 
     def test_bloco_de_varias_faixas_tambem_a_1280(self):
         self.page.set_viewport_size({'width': 1280, 'height': 800})
-        self.preparar(commitments=[{'title': 'Trabalho', 'days': [7], 'start_min': 540, 'end_min': 720, 'valid_from': SEG}])
+        self.preparar(blocks=[self.bloco(date='2026-11-22', start_min=540, end_min=720, title='Trabalho')])
         dom = self.page.locator('.dia[data-data="2026-11-22"] .bloco').bounding_box()
         rolagem = self.page.locator('.semana-rolagem').bounding_box()
         self.assertEqual(self.page.locator('.dia .bloco').count(), 1)
@@ -148,110 +136,6 @@ class TestSemana(CalendarioBase):
         self.assertEqual(round(caixas[0]['y']), round(caixas[1]['y']))
         esq, dir_ = sorted(caixas, key=lambda c: c['x'])
         self.assertLessEqual(esq['x'] + esq['width'], dir_['x'] + 0.5)
-
-    def test_compromisso_repetido(self):
-        self.login(); p = self.page
-        self.criar_repetido()
-        for dia in (SEG, QUA, SEX):
-            self.assertEqual(len(self.ids_na_coluna(dia)), 1, dia)
-        self.assertEqual(len(self.ids_na_coluna(TER)), 0)
-        self.assertEqual(len(self.db()['commitments']), 1)
-        regra = self.db()['commitments'][0]
-        self.assertEqual((regra['title'], regra['days'], regra['start_min'], regra['end_min'], regra['valid_from'], regra['valid_to']),
-                         ('Trabalho', [1, 3, 5], 540, 720, SEG, None))
-        self.assertEqual(self.db()['blocks'], [])
-        p.click('#sem-prox')
-        self.assertEqual(sum(len(self.ids_na_coluna(d)) for d in ('2026-11-23', '2026-11-25', '2026-11-27')), 3)
-        # uma peça por dia, não uma por faixa
-        self.assertEqual(p.locator('.dia .bloco').count(), 3)
-
-    def test_editar_so_este_dia(self):
-        self.login(); p = self.page
-        self.criar_repetido()
-        p.click(f'.dia[data-data="{QUA}"] .bloco .bloco-cabeca')
-        self.folha_aberta()
-        p.fill('#bloco-inicio', '10:00')
-        p.click('#bloco-salvar')
-        p.click('[data-escopo="dia"]')
-        p.wait_for_function("window.__memdb.blocks.length === 1")
-        b = self.db()['blocks'][0]
-        self.assertEqual((b['date'], b['start_min'], b['end_min'], b['kind']), (QUA, 600, 720, 'commitment'))
-        self.assertTrue(b['commitment_id'])
-        p.wait_for_selector(f'.dia[data-data="{QUA}"] .bloco:has-text("10:00")')
-        # cada dia tem uma peça só; a de quarta ficou mais baixa (10:00-12:00) que as de segunda e sexta (09:00-12:00)
-        for dia in (QUA, SEG, SEX):
-            self.assertEqual(p.locator(f'.dia[data-data="{dia}"] .bloco').count(), 1, dia)
-        alt = lambda dia: p.locator(f'.dia[data-data="{dia}"] .bloco').bounding_box()['height']
-        self.assertAlmostEqual((alt(SEG) + 8) * 2 / 3 - 8, alt(QUA), delta=2)  # cada cartão perde 8px de respiro
-        self.assertEqual(self.db()['commitments'][0]['start_min'], 540)
-
-    def test_editar_este_e_os_proximos_parte_a_regra(self):
-        self.login(); p = self.page
-        self.criar_repetido()
-        p.click(f'.dia[data-data="{SEX}"] .bloco .bloco-cabeca')
-        self.folha_aberta()
-        p.fill('#bloco-titulo', 'Plantão')
-        p.click('#bloco-salvar')
-        p.click('[data-escopo="proximos"]')
-        p.wait_for_function("window.__memdb.commitments.length === 2")
-        antiga, nova = self.db()['commitments'][0], self.db()['commitments'][1]
-        self.assertEqual(antiga['valid_to'], '2026-11-19')  # véspera de sexta
-        self.assertEqual((nova['title'], nova['valid_from']), ('Plantão', SEX))
-        self.assertIn('Trabalho', p.inner_text(f'.dia[data-data="{SEG}"]'))
-        self.assertIn('Plantão', p.inner_text(f'.dia[data-data="{SEX}"]'))
-
-    def test_desmarcar_repetir_a_partir_deste_dia(self):
-        self.login(); p = self.page
-        self.criar_repetido()
-        p.click(f'.dia[data-data="{SEX}"] .bloco .bloco-cabeca')
-        self.folha_aberta()
-        p.uncheck('#bloco-repetir')
-        p.click('#bloco-salvar')
-        p.wait_for_function("window.__memdb.blocks.length === 1")
-        b = self.db()['blocks'][0]
-        self.assertEqual((b['date'], b['commitment_id']), (SEX, None))
-        self.assertEqual(self.db()['commitments'][0]['valid_to'], '2026-11-19')  # véspera de sexta
-        self.assertEqual(len(self.ids_na_coluna(SEG)), 1)
-
-    def test_excluir_so_este_dia(self):
-        self.login(); p = self.page
-        self.criar_repetido()
-        p.click(f'.dia[data-data="{SEX}"] .bloco .bloco-cabeca')
-        self.folha_aberta()
-        p.click('#bloco-excluir')
-        p.click('[data-escopo="dia"]')
-        p.wait_for_function("window.__memdb.blocks.length === 1")
-        self.assertTrue(self.db()['blocks'][0]['cancelled'])
-        self.assertEqual(self.db()['blocks'][0]['date'], SEX)
-        self.assertEqual(p.locator(f'.dia[data-data="{SEX}"] .bloco').count(), 0)
-        self.assertEqual(len(self.ids_na_coluna(SEG)), 1)
-
-    def test_excluir_este_e_os_proximos(self):
-        self.login(); p = self.page
-        self.criar_repetido()
-        p.click(f'.dia[data-data="{QUA}"] .bloco .bloco-cabeca')
-        self.folha_aberta()
-        p.click('#bloco-excluir')
-        p.click('[data-escopo="proximos"]')
-        p.wait_for_function(f"window.__memdb.commitments[0].valid_to === '{TER}'")
-        self.assertEqual(len(self.ids_na_coluna(SEG)), 1)
-        self.assertEqual(len(self.ids_na_coluna(QUA)), 0)
-        self.assertEqual(len(self.ids_na_coluna(SEX)), 0)
-
-    def test_excluir_todos_apaga_a_regra_e_os_blocos_dela(self):
-        self.login(); p = self.page
-        self.criar_repetido()
-        p.click(f'.dia[data-data="{QUA}"] .bloco .bloco-cabeca')
-        self.folha_aberta()
-        p.fill('#bloco-inicio', '10:00'); p.click('#bloco-salvar'); p.click('[data-escopo="dia"]')
-        p.wait_for_function("window.__memdb.blocks.length === 1")
-        p.click(f'.dia[data-data="{SEG}"] .bloco .bloco-cabeca')
-        self.folha_aberta()
-        p.click('#bloco-excluir')
-        p.click('[data-escopo="todos"]')
-        p.wait_for_function("window.__memdb.commitments.length === 0")
-        self.assertEqual(self.db()['blocks'], [])
-        self.assertEqual(p.locator('.dia .bloco').count(), 0)
 
     def test_fim_antes_do_inicio_e_recusado(self):
         self.login(); p = self.page
@@ -307,26 +191,6 @@ class TestSemana(CalendarioBase):
         self.assertTrue(p.is_visible('#tela-semana'))
         self.assertEqual(p.locator('#tela-hoje').is_visible(), False)
 
-    def test_este_e_os_proximos_atualiza_o_dia_que_ja_tinha_bloco(self):
-        self.login(); p = self.page
-        self.criar_repetido()
-        # sexta vira bloco gravado (Este dia) e depois é editada com Este e os próximos
-        p.click(f'.dia[data-data="{SEX}"] .bloco .bloco-cabeca')
-        self.folha_aberta()
-        p.fill('#bloco-inicio', '10:00')
-        p.click('#bloco-salvar'); p.click('[data-escopo="dia"]')
-        p.wait_for_function("window.__memdb.blocks.length === 1")
-        p.click(f'.dia[data-data="{SEX}"] .bloco .bloco-cabeca')
-        self.folha_aberta()
-        p.fill('#bloco-titulo', 'Plantão')
-        p.click('#bloco-salvar'); p.click('[data-escopo="proximos"]')
-        p.wait_for_function("window.__memdb.commitments.length === 2")
-        nova = [c for c in self.db()['commitments'] if c['valid_from'] == SEX][0]
-        blocos = self.db()['blocks']
-        self.assertEqual(len(blocos), 1)
-        self.assertEqual((blocos[0]['date'], blocos[0]['title'], blocos[0]['commitment_id']), (SEX, 'Plantão', nova['id']))
-        self.assertIn('Plantão', p.inner_text(f'.dia[data-data="{SEX}"]'))
-
     def test_faixa_de_180_minutos(self):
         self.preparar(settings=[{'week_slot_min': 180}])
         p = self.page
@@ -369,45 +233,6 @@ class TestCores(CalendarioBase):
 
 
 class TestCorrecoes(CalendarioBase):
-    def regra_com_blocos(self):
-        """Regra seg/qua/sex 09-12 desde 16/11 com blocos gravados: seg (editado), qua (editado), sex (cancelado)."""
-        self.preparar(commitments=[{'title': 'Trabalho', 'days': [1, 3, 5], 'start_min': 540, 'end_min': 720, 'valid_from': SEG}])
-        rid = self.db()['commitments'][0]['id']
-        self.seed('blocks', [
-            self.bloco(date=SEG, start_min=600, end_min=720, title='Trabalho', commitment_id=rid),
-            self.bloco(date=QUA, start_min=600, end_min=720, title='Trabalho', commitment_id=rid),
-            self.bloco(date=SEX, start_min=540, end_min=720, title='Trabalho', commitment_id=rid, cancelled=True)])
-        self.page.reload(); self.page.wait_for_selector('#tela-semana .dia', state='visible')
-
-    def test_este_e_os_proximos_apaga_blocos_do_dia_em_diante_e_poe_valid_to(self):
-        self.regra_com_blocos(); p = self.page
-        p.click(f'.dia[data-data="{QUA}"] .bloco .bloco-cabeca')
-        self.folha_aberta()
-        p.click('#bloco-excluir'); p.click('[data-escopo="proximos"]')
-        p.wait_for_function(f"window.__memdb.commitments[0].valid_to === '{TER}'")
-        self.assertEqual([b['date'] for b in self.db()['blocks']], [SEG])
-
-    def test_este_e_os_proximos_no_primeiro_dia_apaga_a_regra_e_os_blocos(self):
-        self.regra_com_blocos(); p = self.page
-        p.click(f'.dia[data-data="{SEG}"] .bloco .bloco-cabeca')
-        self.folha_aberta()
-        p.click('#bloco-excluir'); p.click('[data-escopo="proximos"]')
-        p.wait_for_function("window.__memdb.commitments.length === 0")
-        self.assertEqual(self.db()['blocks'], [])
-
-    def test_este_e_os_proximos_com_falha_na_regra_nao_perde_blocos(self):
-        self.regra_com_blocos(); p = self.page
-        p.click(f'.dia[data-data="{QUA}"] .bloco .bloco-cabeca')
-        self.folha_aberta()
-        p.click('#bloco-excluir')
-        p.evaluate("window.__memFalhar = 'update'")
-        p.click('[data-escopo="proximos"]')
-        p.wait_for_function("document.querySelector('#bloco-erro').textContent.length > 0")
-        self.assertEqual(p.inner_text('#bloco-erro'), 'Sem conexão. Tente de novo.')
-        self.assertEqual(self.db()['commitments'][0]['valid_to'], None)
-        self.assertEqual(len(self.db()['blocks']), 3)
-        self.assertEqual(p.locator('#folha-bloco:not([hidden])').count(), 1)
-
     def test_excluir_bloco_ja_marcado_pede_confirmacao(self):
         self.preparar(blocks=[self.bloco(date=SEG, start_min=480, end_min=540, title='Feito', status='done'),
                               self.bloco(date=TER, start_min=480, end_min=540, title='Plano')])
@@ -435,15 +260,6 @@ class TestCorrecoes(CalendarioBase):
         p.fill('#bloco-fim', '09:30'); p.click('#bloco-salvar')
         p.wait_for_function("window.__memdb.blocks[0].end_min === 570")
         self.assertEqual(p.locator('#folha-bloco:not([hidden])').count(), 0)
-
-    def test_so_este_dia_sem_mudar_nada_nao_grava(self):
-        self.preparar(commitments=[{'title': 'Trabalho', 'days': [1], 'start_min': 540, 'end_min': 720, 'valid_from': SEG}])
-        p = self.page
-        p.click(f'.dia[data-data="{SEG}"] .bloco .bloco-cabeca')
-        self.folha_aberta()
-        p.click('#bloco-salvar')
-        p.wait_for_selector('#folha-bloco', state='hidden')
-        self.assertEqual(self.db()['blocks'], [])
 
 
 class TestCartoesNovos(CalendarioBase):
@@ -547,8 +363,7 @@ class TestMarcarODiaInteiro(CalendarioBase):
     def semear(self):
         self.preparar(
             blocks=[self.bloco(date=TER, start_min=480, end_min=540, title='A'), self.bloco(date=TER, start_min=600, end_min=660, title='B', status='done'),
-                    self.bloco(date=QUA, start_min=480, end_min=540, title='C')],
-            commitments=[{'title': 'Fixo', 'days': [2], 'start_min': 720, 'end_min': 780, 'valid_from': SEG}])
+                    self.bloco(date=QUA, start_min=480, end_min=540, title='C'), self.bloco(date=TER, start_min=720, end_min=780, title='Fixo')])
 
     def abrir(self, dia):
         self.page.click(f'.dia-marcar[data-data="{dia}"]')
@@ -568,11 +383,11 @@ class TestMarcarODiaInteiro(CalendarioBase):
         self.assertEqual(p.get_attribute('#marcar-dia-cumprido', 'aria-pressed'), 'true')
         self.assertEqual(p.eval_on_selector('#marcar-dia-cumprido', 'e => getComputedStyle(e).backgroundColor'), 'rgb(91, 122, 58)')
         self.assertIn('Salvar (2)', p.inner_text('#marcar-dia-salvar'))
-        self.assertEqual(self.blocos_do_dia(TER), [('A', 'planned'), ('B', 'done')])  # nada gravado ainda
+        self.assertEqual(self.blocos_do_dia(TER), [('A', 'planned'), ('B', 'done'), ('Fixo', 'planned')])  # nada gravado ainda
         p.click('#marcar-dia-cumprido')  # tocar de novo tira a escolha
         self.assertTrue(p.is_disabled('#marcar-dia-salvar'))
 
-    def test_tudo_cumprido_muda_so_aquele_dia_e_grava_a_ocorrencia_fixa(self):
+    def test_tudo_cumprido_muda_so_aquele_dia(self):
         self.semear(); p = self.page
         self.aplicar(TER, 'cumprido')
         self.assertEqual(self.blocos_do_dia(TER), [('A', 'done'), ('B', 'done'), ('Fixo', 'done')])
@@ -674,3 +489,84 @@ class TestMarcarODiaNoCelular(CalendarioBase):
     def test_faixa_de_dias_sem_pontinhos(self):
         self.preparar(blocks=[self.bloco(date=SEG, start_min=480, end_min=540, title='A')]); p = self.page
         self.assertEqual(p.locator('#sem-dias i').count(), 0)
+
+
+class TestSemRepeticao(CalendarioBase):
+    """Não há mais "Repetir toda semana": para repetir, aplica-se um modelo (Organizar)."""
+
+    def test_folha_do_bloco_nao_tem_repetir_toda_semana(self):
+        self.preparar(blocks=[self.bloco(date=SEG, start_min=480, end_min=540, title='Plano')]); p = self.page
+        p.click(f'.dia[data-data="{TER}"] .faixa[data-inicio="480"]')
+        self.folha_aberta()
+        self.assertEqual(p.locator('#bloco-repetir, #bloco-repeticao, .dia-rep').count(), 0)
+        self.assertNotIn('Repetir toda semana', p.inner_text('#folha-bloco'))
+        self.assertTrue(p.is_visible('#bloco-data-botao') or p.is_visible('#bloco-data'))
+        p.click('#bloco-cancelar')
+        p.click(f'.dia[data-data="{SEG}"] .bloco .bloco-cabeca')
+        self.folha_aberta()
+        self.assertEqual(p.locator('#bloco-repetir, #bloco-repeticao').count(), 0)
+
+    def test_bloco_que_veio_de_uma_repeticao_edita_e_exclui_direto(self):
+        self.preparar(blocks=[self.bloco(date=SEG, start_min=540, end_min=720, title='Trabalho', commitment_id='antiga')]); p = self.page
+        p.click(f'.dia[data-data="{SEG}"] .bloco .bloco-cabeca')
+        self.folha_aberta()
+        p.fill('#bloco-fim', '13:00'); p.click('#bloco-salvar')
+        p.wait_for_selector('#folha-bloco', state='hidden')
+        self.assertEqual(self.db()['blocks'][0]['end_min'], 780)
+        p.click(f'.dia[data-data="{SEG}"] .bloco .bloco-cabeca')
+        self.folha_aberta()
+        p.click('#bloco-excluir')
+        p.wait_for_function("window.__memdb.blocks.length === 0")
+        self.assertTrue(p.is_hidden('#bloco-escopo'))
+
+    def test_regra_que_ficou_no_banco_nao_aparece_e_dia_excluido_continua_escondido(self):
+        # Antes de rodar a migração: a regra ainda está no banco, mas o app não a desenha.
+        self.preparar(commitments=[{'title': 'Antiga', 'days': [1, 2, 3, 4, 5], 'start_min': 540, 'end_min': 600, 'valid_from': SEG}],
+                      blocks=[self.bloco(date=QUA, start_min=480, end_min=540, title='Pulado', cancelled=True),
+                              self.bloco(date=QUA, start_min=600, end_min=660, title='Normal')])
+        p = self.page
+        self.assertEqual(p.locator('.dia .bloco').count(), 1)
+        self.assertEqual(p.inner_text(f'.dia[data-data="{QUA}"] .bloco .bloco-titulo'), 'Normal')
+
+
+class TestSemCorteNemBarraSobrando(CalendarioBase):
+    """Barras de rolagem a mais no computador (18/12): a grade passava 4px da janela e o último bloco do dia ficava cortado."""
+
+    def sobras(self):
+        return self.page.evaluate("""() => { const h = document.documentElement, r = document.querySelector('.semana-rolagem');
+          return { largura: h.scrollWidth - h.clientWidth, grade: r.scrollHeight - r.clientHeight }; }""")
+
+    def test_a_agenda_cabe_na_largura_da_janela(self):
+        self.preparar(blocks=[self.bloco(date=SEG, start_min=480, end_min=540, title='A')])
+        self.assertEqual(self.sobras()['largura'], 0)
+
+    def test_bloco_curto_empurrado_para_depois_do_fim_do_dia_aparece_inteiro(self):
+        # 21:55–22:00 logo depois de um bloco que acaba 21:55, com o dia terminando 22:00: ele desce para depois do fim.
+        self.preparar(blocks=[self.bloco(date=SEX, start_min=1260, end_min=1315, title='Jogar'),
+                              self.bloco(date=SEX, start_min=1315, end_min=1320, title='Orar')])
+        p = self.page
+        self.assertEqual(self.sobras()['grade'], 0)
+        fundo_bloco = p.eval_on_selector(f'.dia[data-data="{SEX}"] .bloco:has-text("Orar")', 'e => e.getBoundingClientRect().bottom')
+        fundo_grade = p.eval_on_selector('.semana-rolagem', 'e => e.getBoundingClientRect().bottom')
+        self.assertLessEqual(fundo_bloco, fundo_grade)
+
+    def test_sem_bloco_depois_do_fim_a_grade_nao_ganha_espaco(self):
+        self.preparar(blocks=[self.bloco(date=SEX, start_min=1200, end_min=1260, title='Jogar')])
+        self.assertEqual(self.page.eval_on_selector('#sem-grade', 'e => e.style.paddingBottom'), '')
+
+
+class TestSemCorteNoCelular(TestSemCorteNemBarraSobrando):
+    LARGURA = 390
+
+    def test_bloco_curto_empurrado_para_depois_do_fim_do_dia_aparece_inteiro(self):
+        self.preparar(blocks=[self.bloco(date=SEG, start_min=1260, end_min=1315, title='Jogar'),
+                              self.bloco(date=SEG, start_min=1315, end_min=1320, title='Orar')])
+        p = self.page
+        self.assertEqual(self.sobras()['grade'], 0)
+        fundo_bloco = p.eval_on_selector('.bloco:has-text("Orar")', 'e => e.getBoundingClientRect().bottom')
+        fundo_grade = p.eval_on_selector('.semana-rolagem', 'e => e.getBoundingClientRect().bottom')
+        self.assertLessEqual(fundo_bloco, fundo_grade)
+
+    def test_sem_bloco_depois_do_fim_a_grade_nao_ganha_espaco(self):
+        self.preparar(blocks=[self.bloco(date=SEG, start_min=1200, end_min=1260, title='Jogar')])
+        self.assertEqual(self.page.eval_on_selector('#sem-grade', 'e => e.style.paddingBottom'), '')

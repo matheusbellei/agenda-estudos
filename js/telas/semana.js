@@ -1,10 +1,10 @@
 // Tela Semana: sete colunas (segunda a domingo) com faixas grandes.
 import { abrirModelos } from './modelos.js';
 import { registrarTela, irPara } from './casca.js';
-import { criar, elementoBloco, abrirBloco, ligarCabecaECorpo, idDoBloco, mudarEstado } from './bloco.js';
+import { criar, elementoBloco, abrirBloco, ligarCabecaECorpo, mudarEstado } from './bloco.js';
 import { abrirJanela } from './janela.js';
 import { diasDaSemana, somaDias, isoDe, horaTexto, rotuloSemana, rotuloDia, DIAS_CURTOS, inicioDaSemana } from '../regras/datas.js';
-import { blocosDoPeriodo, faixasDaSemana, limitesDoDia, posicionar, arrumarVertical, trechoVisivel, trechoLivreNoMinuto, inicioMaisUmaHora, trechosLivres, temBlocoAte, resumoDoDia, blocosParaMarcar, FIM_MADRUGADA } from '../regras/calendario.js';
+import { blocosNoPeriodo, faixasDaSemana, limitesDoDia, posicionar, arrumarVertical, trechoVisivel, trechoLivreNoMinuto, inicioMaisUmaHora, trechosLivres, temBlocoAte, resumoDoDia, blocosParaMarcar, FIM_MADRUGADA } from '../regras/calendario.js';
 
 // Altura de cada faixa da grade: os blocos são desenhados numa camada por cima, proporcionais à duração.
 const ALTURA_FAIXA = 132; // computador: sete colunas, cada hora com 66px
@@ -71,7 +71,7 @@ export function iniciarSemana({ estado }) {
 
   // Marcar o dia inteiro: cumprido, não cumprido ou de volta a planejado. Só os blocos mudam (cards e itens ficam como estão).
   function abrirMarcarDia(iso) {
-    const doDia = () => blocosDoPeriodo(estado.dados.commitments, estado.dados.blocks, iso, iso).filter((b) => b.date === iso);
+    const doDia = () => blocosNoPeriodo(estado.dados.blocks, iso, iso);
     const estadoDe = (bloco) => bloco.status || 'planned';
     const todos = doDia();
     // Dia uniforme (todos cumpridos, ou todos não cumpridos): a opção já abre preenchida e tocar de novo desfaz (tudo volta a planejado).
@@ -158,7 +158,7 @@ export function iniciarSemana({ estado }) {
     grade.style.gridTemplateColumns = modoDia ? '44px minmax(0, 1fr)' : '';
     (modoDia ? rodape : topo).append(modelos);
     const a = estado.ajustes();
-    const todos = blocosDoPeriodo(estado.dados.commitments, estado.dados.blocks, dias7[0], dias7[6]);
+    const todos = blocosNoPeriodo(estado.dados.blocks, dias7[0], dias7[6]);
     if (modoDia) desenharFaixaDeDias(dias7, hojeIso, todos); else faixaDeDias.replaceChildren();
     // Um bloco fora do período configurado alarga a grade da semana toda, para ele não ficar invisível.
     const limites = limitesDoDia(todos, a.day_start_min, a.day_end_min);
@@ -192,6 +192,8 @@ export function iniciarSemana({ estado }) {
     porDia[0].forEach((f, i) => {
       celulas.push(criar('div', { class: 'hora', style: `grid-column:1;grid-row:${i + r0}`, texto: horaTexto(f.start_min) }));
     });
+    // Quanto algum bloco passa do fim do dia (em px): ver o fim do desenho.
+    let sobraEmbaixo = 0;
     dias.forEach((iso, k) => {
       const c = k + 2; // coluna da grade
       const doDia = todos.filter((b) => b.date === iso);
@@ -248,6 +250,7 @@ export function iniciarSemana({ estado }) {
         const fimV = v.topo + v.altura;
         v.topo = piso; v.altura = Math.max(MINIMO_CURTO_PX, Math.min(fimV, pai.topo + pai.altura - 4) - piso);
       });
+      vertical.forEach((v) => { sobraEmbaixo = Math.max(sobraEmbaixo, v.topo + v.altura - linhas * alturaFaixa); });
       dispostos.forEach((b, n) => {
         const el = elementoBloco(b, { compacto: true });
         if (b.fundo) el.classList.add('bloco-fundo');
@@ -260,7 +263,7 @@ export function iniciarSemana({ estado }) {
         el.style.left = `calc(${recuo}px + (100% - ${recuo}px) * ${b.indice / b.total} + 6px)`;
         el.style.width = `calc((100% - ${recuo}px) / ${b.total} - 12px)`;
         el.style.zIndex = String(b.camada);
-        const original = doDia.find((x) => idDoBloco(x) === idDoBloco(b)) || b;
+        const original = doDia.find((x) => x.id === b.id) || b;
         ligarCabecaECorpo(el, original, {
           aoCorpo: (e) => {
             const alvo = horaNoPonto(camada, e.clientY, b.start_min);
@@ -281,6 +284,9 @@ export function iniciarSemana({ estado }) {
       celulas.push(coluna);
     });
     grade.replaceChildren(...celulas);
+    // Bloco curto que desce para depois do fim do dia (ex.: 23:55 logo depois de um que acaba 23:55): a grade ganha
+    // esse espaço embaixo. Sem isso ele ficava cortado e a grade ganhava uma barra de rolagem própria.
+    grade.style.paddingBottom = sobraEmbaixo > 0 ? `${Math.ceil(sobraEmbaixo)}px` : '';
     // Com o dia inteiro na grade, a semana de hoje abre perto da hora atual (só na primeira vez e no botão Hoje).
     if (rolarParaAgora && dias.includes(hojeIso)) {
       rolarParaAgora = false;

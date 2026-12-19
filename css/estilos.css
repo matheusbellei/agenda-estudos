@@ -396,6 +396,11 @@ span.anexo-nome { color: var(--espresso); text-decoration: none; }
 @media (min-width: 900px) {
   body:has(#tela-semana:not([hidden])) main { max-width: none; padding-inline: 12px; }
   .semana-grade { min-width: 0; grid-template-columns: 44px repeat(7, minmax(72px, 1fr)); }
+  /* Recua o mesmo tanto que o main (12px). Com os 16px do celular, passava 4px da janela e criava barras de rolagem na página. */
+  .semana-rolagem { margin-inline: -12px; padding-inline: 12px; }
+  /* A janela já diz "Agenda de Estudos": na Agenda, a barra do app fica só com o ☰ (escolha do Matheus, 18/12).
+     Só esconde: o nome continua ocupando o lugar, e a barra não muda de altura entre as telas. */
+  body:has(#tela-semana:not([hidden])) #cabecalho-titulo { visibility: hidden; }
 }
 .dia { display: contents; }
 .semana-canto, .hora { position: sticky; left: 0; z-index: 2; background: var(--creme); }
@@ -438,8 +443,6 @@ span.anexo-nome { color: var(--espresso); text-decoration: none; }
 .bloco-painel .chips .chip { min-height: 34px; }
 .repetir { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
 .repetir input { width: 20px; height: 20px; accent-color: var(--mocha); }
-.bloco-repeticao { display: grid; gap: 8px; background: var(--creme); border-radius: 10px; padding: 10px; }
-.dia-rep { min-width: 46px; justify-content: center; }
 .card-opcoes { display: grid; gap: 6px; }
 .card-opcao { justify-content: flex-start; text-align: left; overflow-wrap: anywhere; }
 .card-escolhido { display: flex; align-items: center; gap: 8px; background: var(--latte); border-radius: 10px; padding: 6px 6px 6px 12px; }
@@ -688,7 +691,7 @@ input[type="checkbox"] { accent-color: var(--mocha); }
 /* Grades de uma coluna: `1fr` sozinho cresce até o menor tamanho do conteúdo (texto sem quebra, campo com largura própria)
    e empurra a tela para os lados no celular. `minmax(0, 1fr)` deixa a coluna caber no espaço e o conteúdo encolher ou quebrar. */
 .tags-lista, .tag-bloco, .tag-subs, .grupos-icones, .nova-lista, .convite-quadro, .arquivo-lista, .arquivo-grupo, .arquivado, .arquivado-cartao,
-.escolha, .card-na-agenda, .novo-grupo, #card-anexos, .bloco-repeticao, .card-opcoes, .bloco-escopo, #busca-resultados, .resultado,
+.escolha, .card-na-agenda, .novo-grupo, #card-anexos, .card-opcoes, .bloco-escopo, #busca-resultados, .resultado,
 .bloco-area-estado, .bloco-no-lugar-caixa, .nota-form, .aj-painel, .notif-status, .notif-aparelhos, .notif-diagnostico, .modelos-lista, .modelo-item, .org-secao, .modelo-dia-form, .baralho-tela, .flash-lista, .sessao-resultado, .baralho-grupo, .baralho-filhos,
 .seletor-folha, .seletor-lista, .sg, .virada-lista { grid-template-columns: minmax(0, 1fr); }
 

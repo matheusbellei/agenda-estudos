@@ -149,7 +149,8 @@ class TestAgenda(UITest):
         self.login(); p = self.page
         self.assertEqual(p.locator('#visao').count(), 0)
         self.assertTrue(p.is_visible('#tela-semana'))
-        self.assertEqual(p.inner_text('#cabecalho-titulo'), 'Agenda')
+        # No computador o nome fica escondido na Agenda (a janela já diz "Agenda de Estudos"), mas continua lá.
+        self.assertEqual(p.text_content('#cabecalho-titulo'), 'Agenda')
 
     def test_nome_do_dia_na_semana_nao_muda_de_tela(self):
         self.login(); p = self.page
@@ -169,3 +170,35 @@ class TestAgenda(UITest):
         cores = p.evaluate("""() => [document.querySelector('.dia.hoje .faixa'), document.querySelector('.dia:not(.hoje) .faixa')]
           .map((e) => getComputedStyle(e).backgroundColor)""")
         self.assertEqual(cores[0], cores[1])
+
+
+class TestCabecalhoSemAgendaRepetida(UITest):
+    """No computador a janela já diz "Agenda de Estudos": na Agenda a barra do app fica só com o ☰ (escolha do Matheus, 18/12)."""
+
+    def test_computador_na_agenda_so_o_menu(self):
+        self.login(); p = self.page
+        self.assertTrue(p.is_visible('#menu-botao'))
+        self.assertFalse(p.is_visible('#cabecalho-titulo'))
+
+    def test_computador_nas_outras_telas_o_nome_continua(self):
+        self.login(); p = self.page
+        self.ir('quadro')
+        self.assertTrue(p.is_visible('#cabecalho-titulo'))
+        self.assertEqual(p.inner_text('#cabecalho-titulo'), 'Quadro')
+        self.ir('semana')
+        self.assertFalse(p.is_visible('#cabecalho-titulo'))
+
+    def test_barra_do_app_mantem_a_altura(self):
+        self.login(); p = self.page
+        na_agenda = p.eval_on_selector('#cabecalho', 'e => e.getBoundingClientRect().height')
+        self.ir('quadro')
+        self.assertEqual(p.eval_on_selector('#cabecalho', 'e => e.getBoundingClientRect().height'), na_agenda)
+
+
+class TestCabecalhoNoCelular(UITest):
+    LARGURA = 390
+
+    def test_celular_na_agenda_o_nome_continua(self):
+        self.login(); p = self.page
+        self.assertTrue(p.is_visible('#cabecalho-titulo'))
+        self.assertEqual(p.inner_text('#cabecalho-titulo'), 'Agenda')
