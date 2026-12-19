@@ -11,8 +11,7 @@ import { iniciarSessao } from './telas/flash-sessao.js';
 import { iniciarQuadro } from './telas/quadro.js';
 import { iniciarCard, abrirCard } from './telas/card.js';
 import { iniciarBloco, abrirBloco } from './telas/bloco.js';
-import { blocosDoPeriodo } from './regras/calendario.js';
-import { refDoBloco } from './regras/lembretes.js';
+import { blocosNoPeriodo } from './regras/calendario.js';
 import { sincronizar as sincronizarAparelho } from './notificacoes.js';
 import { iniciarSemana, mostrarSemana } from './telas/semana.js';
 import { iniciarBusca } from './telas/busca.js';
@@ -81,7 +80,8 @@ if ('serviceWorker' in navigator && !window.__TEST_STORE__) {
     if (!data || !/^\d{4}-\d{2}-\d{2}$/.test(data)) return;
     history.replaceState(null, '', location.pathname);
     mostrarSemana(data);
-    const bloco = ref && blocosDoPeriodo(estado.dados.commitments, estado.dados.blocks, data, data).find((b) => refDoBloco(b) === ref);
+    // Aviso de antes da migração, de um bloco que repetia ("v:<regra>"), não acha bloco: abre só o dia.
+    const bloco = ref && blocosNoPeriodo(estado.dados.blocks, data, data).find((b) => b.id === ref);
     if (bloco) abrirBloco(bloco);
   }
   navigator.serviceWorker?.addEventListener?.('message', (e) => { if (dentro && e.data?.tipo === 'abrir') abrirDoLink(e.data.url); });

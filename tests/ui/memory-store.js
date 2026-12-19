@@ -93,7 +93,13 @@
   // Como uma instrução do Postgres: ou entram todas as linhas, ou nenhuma.
   function checarNovas(t, novas) {
     const vistas = [...tabela(t)];
-    for (const l of novas) { checarLinha(t, l, vistas); vistas.push(l); }
+    for (const l of novas) {
+      // Chave estrangeira, como no banco: o bloco ligado a um baralho só entra se o baralho já existe.
+      if (t === 'blocks' && l.baralho_id != null && !tabela('baralhos').some((x) => x.id === l.baralho_id)) {
+        throw new Error('insert or update on table "blocks" violates foreign key constraint "blocks_baralho_id_fkey"');
+      }
+      checarLinha(t, l, vistas); vistas.push(l);
+    }
   }
 
   function cascataFlash(filtro) {

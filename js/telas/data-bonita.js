@@ -45,8 +45,8 @@ function abrirCamada(id, rotulo, aoTeclar) {
 }
 
 // ---- Pop-up de data: "qua, 25 de nov." em destaque, mês com setas, dias (domingo primeiro, hoje com contorno, escolhido
-// cheio). Tocar num dia só escolhe; OK confirma. "Hoje" e "Limpar" (campo opcional) já confirmam e fecham.
-export function abrirPopupData({ valor = null, hoje, min = null, opcional = false, rotulo = 'Selecionar data', aoConfirmar }) {
+// cheio). Tocar num dia só escolhe; OK confirma. "Hoje" já confirma e fecha.
+export function abrirPopupData({ valor = null, hoje, min = null, rotulo = 'Selecionar data', aoConfirmar }) {
   const { caixa, fechar } = abrirCamada('pop-data', rotulo);
   let escolhido = valor || null;
   let [ano, mes] = (escolhido || hoje).split('-').map(Number);
@@ -55,7 +55,6 @@ export function abrirPopupData({ valor = null, hoje, min = null, opcional = fals
   const anterior = criar('button', { type: 'button', class: 'cal-nav', 'aria-label': 'Mês anterior', texto: '‹' });
   const proximo = criar('button', { type: 'button', class: 'cal-nav', 'aria-label': 'Próximo mês', texto: '›' });
   const grade = criar('div', { class: 'cal-grade' });
-  const limpar = opcional ? criar('button', { type: 'button', class: 'pop-texto cal-limpar', id: 'pop-limpar', texto: 'Limpar' }) : null;
   const btnHoje = criar('button', { type: 'button', class: 'pop-texto cal-hoje', id: 'pop-hoje', texto: 'Hoje' });
   const cancelar = criar('button', { type: 'button', class: 'btn', id: 'pop-cancelar', texto: 'Cancelar' });
   const ok = criar('button', { type: 'button', class: 'btn btn-principal', id: 'pop-ok', texto: 'OK' });
@@ -63,7 +62,6 @@ export function abrirPopupData({ valor = null, hoje, min = null, opcional = fals
   const confirmar = (v) => { fechar(); aoConfirmar(v); };
   anterior.addEventListener('click', () => { mes -= 1; if (mes < 1) { mes = 12; ano -= 1; } desenharMes(); });
   proximo.addEventListener('click', () => { mes += 1; if (mes > 12) { mes = 1; ano += 1; } desenharMes(); });
-  limpar?.addEventListener('click', () => confirmar(''));
   btnHoje.addEventListener('click', () => confirmar(hoje));
   cancelar.addEventListener('click', fechar);
   ok.addEventListener('click', () => { if (escolhido) confirmar(escolhido); });
@@ -99,7 +97,7 @@ export function abrirPopupData({ valor = null, hoje, min = null, opcional = fals
     criar('div', { class: 'pop-mes' }, nomeDoMes, criar('span', { class: 'pop-setas' }, anterior, proximo)),
     grade,
     criar('div', { class: 'pop-rodape' },
-      criar('span', { class: 'pop-rodape-lado' }, ...(limpar ? [limpar] : []), btnHoje),
+      criar('span', { class: 'pop-rodape-lado' }, btnHoje),
       criar('span', { class: 'pop-rodape-lado' }, cancelar, ok)));
   desenharMes();
   (grade.querySelector('.cal-dia.ativo') || grade.querySelector('.cal-dia.hoje:not(:disabled)') || cancelar).focus({ preventScroll: true });
@@ -257,8 +255,8 @@ function desviarToque(campo, abrir) {
 }
 const rotuloDe = (campo, padrao) => campo.getAttribute('aria-label') || campo.closest('label')?.querySelector('span')?.textContent || padrao;
 
-// opcoes: hoje() → 'YYYY-MM-DD'; opcional (mostra "Limpar"); min ('YYYY-MM-DD' ou função). Devolve a caixa que substitui o input.
-export function melhorarData(input, { hoje, opcional = false, min = null } = {}) {
+// opcoes: hoje() → 'YYYY-MM-DD'; min ('YYYY-MM-DD' ou função). Devolve a caixa que substitui o input.
+export function melhorarData(input, { hoje, min = null } = {}) {
   if (input.dataset.melhorado) return input.closest('.data-caixa') || input;
   input.dataset.melhorado = '1';
   esconder(input);
@@ -275,7 +273,7 @@ export function melhorarData(input, { hoje, opcional = false, min = null } = {})
   };
   const gravar = vigiar(input, HTMLInputElement.prototype, atualizar);
   const abrir = () => abrirPopupData({
-    valor: input.value || null, hoje: hoje(), min: typeof min === 'function' ? min() : min, opcional, rotulo: rotuloDe(input, 'Data'),
+    valor: input.value || null, hoje: hoje(), min: typeof min === 'function' ? min() : min, rotulo: rotuloDe(input, 'Data'),
     aoConfirmar: (v) => { if (v !== input.value) gravar(v); },
   });
   btn.addEventListener('click', abrir);

@@ -1,7 +1,7 @@
 import json
 from harness import UITest
 
-TABELAS = ['categories', 'lists', 'cards', 'card_categories', 'items', 'attachments', 'commitments', 'blocks', 'occurrences', 'modelos', 'modelos_flash', 'baralhos', 'flashcards', 'flash_lados', 'flash_dias', 'settings']
+TABELAS = ['categories', 'lists', 'cards', 'card_categories', 'items', 'attachments', 'blocks', 'occurrences', 'modelos', 'modelos_flash', 'baralhos', 'flashcards', 'flash_lados', 'flash_dias', 'settings']
 
 
 class BackupBase(UITest):
@@ -19,7 +19,6 @@ class BackupBase(UITest):
             {'id': 'it2', 'card_id': 'card1', 'title': 'Capítulo 2'},
         ])
         self.seed('attachments', [{'id': 'an1', 'card_id': 'card1', 'kind': 'link', 'name': 'Site', 'url': 'https://exemplo.test'}])
-        self.seed('commitments', [{'id': 'com1', 'title': 'Aula', 'days': [2], 'start_min': 480, 'end_min': 540, 'valid_from': '2026-11-01'}])
         self.seed('blocks', [{'id': 'blo1', 'date': '2026-11-17', 'start_min': 600, 'end_min': 660, 'kind': 'study', 'card_id': 'card1', 'item_id': 'it1', 'title': 'Gramática'},
                              {'id': 'blo2', 'date': '2026-11-18', 'start_min': 600, 'end_min': 660, 'kind': 'study', 'card_id': 'card2', 'title': 'Revisão · Flashcards'}])
         self.seed('baralhos', [{'id': 'bar1', 'nome': 'Vocabulário'}])
@@ -53,7 +52,7 @@ class BackupBase(UITest):
 
 
 class TestBackup(BackupBase):
-    def test_exporta_arquivo_com_as_16_tabelas_e_sem_owner_id(self):
+    def test_exporta_arquivo_com_as_15_tabelas_e_sem_owner_id(self):
         self.abrir_com_dados()
         nome, bruto = self.exportar()
         self.assertEqual(nome, 'agenda-estudos-2026-11-16.json')
@@ -221,16 +220,6 @@ class TestRestaurarEmOutraConta(BackupBase):
         self.assertEqual(self.restaurar(bruto), RECUSA)
         self.assertEqual(self.contagens(), antes)
 
-    def test_bloco_do_mesmo_compromisso_e_dia_com_outro_id_recusa(self):
-        self.abrir_com_dados(); p = self.page
-        self.seed('blocks', [{'id': 'blo2', 'date': '2026-11-17', 'start_min': 480, 'end_min': 540, 'kind': 'commitment', 'commitment_id': 'com1', 'status': 'done'}])
-        _, bruto = self.exportar()
-        p.evaluate("() => window.__TEST_STORE__.remove('blocks', 'blo2')")
-        self.seed('blocks', [{'id': 'blo3', 'date': '2026-11-17', 'start_min': 480, 'end_min': 540, 'kind': 'commitment', 'commitment_id': 'com1', 'status': 'missed'}])
-        antes = self.contagens()
-        self.assertEqual(self.restaurar(bruto), RECUSA)
-        self.assertEqual(self.contagens(), antes)
-
     def test_texto_do_cartao_backup(self):
         self.abrir_com_dados()
         texto = self.page.inner_text('#aj-backup')
@@ -291,3 +280,53 @@ class TestModeloDeGrupoNoBackup(BackupBase):
         self.assertTrue(self.restaurar(json.dumps(dados).encode()).startswith('Restaurado:'))
         self.assertEqual(self.db()['modelos_flash'], [])
         self.assertEqual(len(self.db()['cards']), 2)
+
+
+REGRA = 'aaaaaaaa-1111-4111-8111-123456789abc'
+
+
+def id_do_dia(regra, data):
+    return regra[:24] + data.replace('-', '') + regra[32:]
+
+
+class TestBackupAntigo(BackupBase):
+    """Backup de antes do fim da repetição (dez/2026): tinha a tabela commitments e blocos ligados às regras."""
+
+    def antigo(self):
+        self.abrir_com_dados()
+        _, bruto = self.exportar()
+        dados = json.loads(bruto)
+        # Aula toda terça, 08:00–09:00, desde 01/11: 17/11 foi cumprida (gravada) e 24/11 foi excluída só naquele dia.
+        dados['tabelas']['commitments'] = [{'id': REGRA, 'title': 'Aula', 'category_id': 'cat1', 'days': [2], 'start_min': 480, 'end_min': 540,
+                                            'valid_from': '2026-11-01', 'valid_to': None, 'card_id': None, 'baralho_id': None, 'lembrete_min': 10}]
+        dados['tabelas']['blocks'] += [
+            {'id': 'feito', 'date': '2026-11-17', 'start_min': 480, 'end_min': 540, 'kind': 'commitment', 'title': 'Aula', 'commitment_id': REGRA, 'status': 'done'},
+            {'id': 'pulado', 'date': '2026-11-24', 'start_min': 480, 'end_min': 540, 'kind': 'commitment', 'title': 'Aula', 'commitment_id': REGRA, 'cancelled': True}]
+        self.page.evaluate("(ts) => ts.forEach((t) => { window.__memdb[t].length = 0; })", TABELAS)
+        return json.dumps(dados).encode()
+
+    def test_os_dias_que_repetiam_voltam_como_blocos_normais_ate_20_12(self):
+        bruto = self.antigo()
+        self.assertTrue(self.restaurar(bruto).startswith('Restaurado:'))
+        blocos = self.db()['blocks']
+        aulas = sorted((b['date'], b['id'], b['status'], b.get('cancelled') or False) for b in blocos if b['title'] == 'Aula')
+        terças = ['2026-11-03', '2026-11-10', '2026-12-01', '2026-12-08', '2026-12-15']   # 17/11 gravada, 24/11 pulada; 22/12 em diante não
+        esperado = sorted([(d, id_do_dia(REGRA, d), 'planned', False) for d in terças]
+                          + [('2026-11-17', 'feito', 'done', False), ('2026-11-24', 'pulado', 'planned', True)])
+        self.assertEqual(aulas, esperado)
+        novo = next(b for b in blocos if b['id'] == id_do_dia(REGRA, '2026-12-01'))
+        self.assertEqual((novo['category_id'], novo['lembrete_min'], novo['kind']), ('cat1', 10, 'commitment'))
+        self.assertTrue(all(b.get('commitment_id') is None for b in blocos))
+        self.assertEqual(self.db()['commitments'], [])
+        # De novo: nada duplica (os dias têm sempre o mesmo id).
+        antes = self.contagens()
+        self.restaurar(bruto)
+        self.assertEqual(self.contagens(), antes)
+
+    def test_bloco_ligado_a_baralho_restaura_numa_conta_vazia(self):
+        self.abrir_com_dados()
+        self.seed('blocks', [{'id': 'blo9', 'date': '2026-11-19', 'start_min': 600, 'end_min': 660, 'kind': 'commitment', 'title': 'Flashcards', 'baralho_id': 'bar1'}])
+        _, bruto = self.exportar()
+        self.page.evaluate("(ts) => ts.forEach((t) => { window.__memdb[t].length = 0; })", TABELAS)
+        self.assertTrue(self.restaurar(bruto).startswith('Restaurado:'))
+        self.assertEqual(next(b for b in self.db()['blocks'] if b['id'] == 'blo9')['baralho_id'], 'bar1')

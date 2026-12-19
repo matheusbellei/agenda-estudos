@@ -1,9 +1,10 @@
 from test_planejar import PlanejarBase
 from test_calendario import SEG, TER
 
-EXP = dict(id='cE', title='Expediente', days=[1, 2, 3, 4, 5], start_min=462, end_min=1050, valid_from=SEG)
-V_EXP = f'v:cE:{SEG}'
-EXP_DESC = dict(id='cD', title='Descansar', days=[1, 2, 3, 4, 5], start_min=540, end_min=960, valid_from=SEG)
+# Blocos longos de fundo (o "Expediente" de segunda, o "Descansar" de segunda).
+EXP = dict(id='cE', kind='commitment', title='Expediente', date=SEG, start_min=462, end_min=1050)
+V_EXP = 'cE'
+EXP_DESC = dict(id='cD', kind='commitment', title='Descansar', date=SEG, start_min=540, end_min=960)
 
 
 class TestSobreposicao(PlanejarBase):
@@ -17,7 +18,7 @@ class TestSobreposicao(PlanejarBase):
         return f'.dia[data-data="{dia}"] .bloco[data-bloco="{ident}"]'
 
     def test_semana_estudo_dentro_do_expediente_fica_por_cima_largura_inteira(self):
-        self.semear(blocos=[dict(id='bE', kind='commitment', title='Inglês', date=SEG, start_min=720, end_min=780)], commitments=[EXP])
+        self.semear(blocos=[dict(id='bE', kind='commitment', title='Inglês', date=SEG, start_min=720, end_min=780), EXP])
         exp, est = self.caixa(self.bloco_sel(V_EXP)), self.caixa(self.bloco_sel('bE'))
         self.assertAlmostEqual(est['x'], exp['x'], delta=2)
         self.assertAlmostEqual(est['width'], exp['width'], delta=2)
@@ -26,7 +27,7 @@ class TestSobreposicao(PlanejarBase):
         self.assertNotIn('bloco-fundo', self.page.get_attribute(self.bloco_sel('bE'), 'class'))
 
     def test_semana_mesmo_inicio_lado_a_lado_e_titulo_do_expediente_abre(self):
-        self.semear(blocos=[dict(id='bE', kind='commitment', title='Inglês', date=SEG, start_min=462, end_min=540)], commitments=[EXP])
+        self.semear(blocos=[dict(id='bE', kind='commitment', title='Inglês', date=SEG, start_min=462, end_min=540), EXP])
         p = self.page
         exp, est = self.caixa(self.bloco_sel(V_EXP)), self.caixa(self.bloco_sel('bE'))
         coluna = self.caixa(f'.dia[data-data="{SEG}"] .dia-blocos')
@@ -43,7 +44,7 @@ class TestSobreposicao(PlanejarBase):
         return b['x'] + b['width'] / 2, h['y'] + 3
 
     def test_formulario_nao_avisa_sobreposicao(self):
-        self.semear(commitments=[EXP])
+        self.semear(blocos=[dict(EXP, id='cE-ter', date=TER)])
         p = self.page
         p.click(f'.dia[data-data="{TER}"] .faixa[data-inicio="1080"]', position={'x': 3, 'y': 60})
         self.folha_aberta()
@@ -51,7 +52,7 @@ class TestSobreposicao(PlanejarBase):
         p.dispatch_event('#bloco-inicio', 'change')
         self.assertEqual(p.locator('#bloco-aviso').count(), 0)
         p.click('#bloco-salvar')
-        p.wait_for_function("window.__memdb.blocks.length === 1")
+        p.wait_for_function("window.__memdb.blocks.length === 2")
 
 
 AZUL = dict(id='azul', name='Azul', color='#3E6FB0')
@@ -98,8 +99,8 @@ class TestBlocoPequeno(PlanejarBase):
         self.assertAlmostEqual(h['y'] - m['y'], 30 * 1.1 - 4 + 4, delta=2)
 
     def test_bloco_curto_dentro_de_bloco_de_fundo_logo_antes_dele_nao_cobre_o_comeco(self):
-        self.semear(blocos=[dict(id='bM', kind='commitment', title='Oração ao acordar', date=SEG, start_min=535, end_min=540)], commitments=[EXP_DESC])
-        m, d = self.caixa('bM'), self.page.locator(f'.dia[data-data="{SEG}"] .bloco[data-bloco="v:cD:{SEG}"]').bounding_box()
+        self.semear(blocos=[dict(id='bM', kind='commitment', title='Oração ao acordar', date=SEG, start_min=535, end_min=540), EXP_DESC])
+        m, d = self.caixa('bM'), self.page.locator(f'.dia[data-data="{SEG}"] .bloco[data-bloco="cD"]').bounding_box()
         self.assertLessEqual(m['y'] + m['height'], d['y'] - 2)
 
     def test_bloco_sem_espaco_antes_empurra_o_seguinte_para_baixo(self):

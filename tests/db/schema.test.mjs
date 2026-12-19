@@ -591,3 +591,58 @@ test('criar grupo a partir de modelo: nível por nível, com ids escolhidos pelo
   // B não consegue pendurar nada nos grupos de A, nem com id escolhido.
   fails(() => as(B, `insert into baralhos (id, nome, pai_id) values ('aaaaaaaa-0000-4000-8000-000000000009', 'Invasor', '${s}')`), /row-level security/);
 });
+
+test('fim da repetição: cada dia vira bloco normal até 20/12/2026, os gravados ficam soltos e as regras saem (roda 2×)', () => {
+  const cat = id(as(A, `insert into categories(name) values ('Trabalho') returning id`));
+  const lista = id(as(A, `insert into lists(name,position) values ('Lista da repetição',9) returning id`));
+  const card = id(as(A, `insert into cards(title,list_id) values ('Card da repetição','${lista}') returning id`));
+  // Segunda e quarta, 08:00–09:00, desde 07/12, sem fim, com tag e lembrete.
+  const r1 = id(as(A, `insert into commitments(title,category_id,days,start_min,end_min,valid_from,lembrete_min)
+    values ('Trabalhar repetido','${cat}','{1,3}',480,540,'2026-12-07',10) returning id`));
+  // Estudo (com card), domingo, só em 13/12.
+  const r2 = id(as(A, `insert into commitments(title,days,start_min,end_min,valid_from,valid_to,card_id)
+    values ('Estudar repetido','{7}',600,660,'2026-12-13','2026-12-13','${card}') returning id`));
+  // Só começaria em janeiro: não vira nada.
+  as(A, `insert into commitments(title,days,start_min,end_min,valid_from) values ('Janeiro repetido','{1,2,3,4,5}',60,120,'2027-01-04')`);
+  // Do outro usuário: vira bloco dele.
+  as(B, `insert into commitments(title,days,start_min,end_min,valid_from) values ('Do B repetido','{5}',300,360,'2026-12-18')`);
+  // Dias já gravados da regra 1: 09/12 cumprido (com anotação) e 14/12 excluído só naquele dia (cancelado).
+  const feito = id(as(A, `insert into blocks(date,start_min,end_min,kind,title,category_id,commitment_id,status,diario)
+    values ('2026-12-09',480,540,'commitment','Trabalhar repetido','${cat}','${r1}','done','foi bem') returning id`));
+  as(A, `insert into blocks(date,start_min,end_min,kind,title,commitment_id,cancelled) values ('2026-12-14',480,540,'commitment','Trabalhar repetido','${r1}',true)`);
+
+  for (let vez = 0; vez < 2; vez += 1) psqlFile(DB, 'supabase/migracao-2026-12-fim-da-repeticao.sql');
+
+  const linhas = (titulo) => psql(DB, `select date || ':' || status || ':' || cancelled || ':' || kind || ':' || coalesce(category_id::text,'-')
+    || ':' || coalesce(lembrete_min::text,'-') || ':' || coalesce(card_id::text,'-') || ':' || owner_id from blocks where title = '${titulo}' order by date, cancelled`).split('\n');
+  assert.deepEqual(linhas('Trabalhar repetido'), [
+    `2026-12-07:planned:false:commitment:${cat}:10:-:${A}`,
+    `2026-12-09:done:false:commitment:${cat}:-:-:${A}`,   // o gravado fica como estava
+    `2026-12-14:planned:true:commitment:-:-:-:${A}`,       // o cancelado continua escondido, sem virar bloco novo
+    `2026-12-16:planned:false:commitment:${cat}:10:-:${A}`,
+  ]);   // 21/12 em diante: nada
+  assert.deepEqual(linhas('Estudar repetido'), [`2026-12-13:planned:false:study:-:-:${card}:${A}`]);
+  assert.deepEqual(linhas('Do B repetido'), [`2026-12-18:planned:false:commitment:-:-:-:${B}`]);
+  assert.equal(psql(DB, `select count(*) from blocks where title = 'Janeiro repetido'`), '0');
+  // O id do dia é o da regra com a data (igual ao que o app usa ao restaurar um backup antigo).
+  const idDoDia = (regra, data) => `${regra.slice(0, 24)}${data.replaceAll('-', '')}${regra.slice(32)}`;
+  assert.equal(psql(DB, `select id from blocks where title = 'Trabalhar repetido' and date = '2026-12-07'`), idDoDia(r1, '2026-12-07'));
+  assert.equal(psql(DB, `select id from blocks where title = 'Estudar repetido'`), idDoDia(r2, '2026-12-13'));
+  assert.equal(psql(DB, `select diario || ':' || coalesce(commitment_id::text, 'solto') from blocks where id = '${feito}'`), 'foi bem:solto');
+  assert.equal(psql(DB, 'select count(*) from commitments'), '0');
+  assert.equal(psql(DB, 'select count(*) from blocks where commitment_id is not null'), '0');
+  // Os blocos convertidos são do dono e o outro não os vê.
+  assert.equal(as(B, `select count(*) from blocks where title = 'Trabalhar repetido'`), '0');
+});
+
+test('fim da repetição: rodar de novo depois de uma execução pela metade termina o trabalho, sem duplicar', () => {
+  // Como se um app tivesse rodado só o primeiro passo (o dia já virou bloco, mas a regra ainda existe).
+  const r = id(as(A, `insert into commitments(title,days,start_min,end_min,valid_from,valid_to)
+    values ('Meio caminho','{3}',420,480,'2026-12-09','2026-12-16') returning id`));
+  const idDoDia = (regra, data) => `${regra.slice(0, 24)}${data.replaceAll('-', '')}${regra.slice(32)}`;
+  psql(DB, `insert into blocks(id,owner_id,date,start_min,end_min,kind,title,status,instead_note)
+    values ('${idDoDia(r, '2026-12-09')}','${A}','2026-12-09',420,480,'commitment','Meio caminho','planned','')`);
+  psqlFile(DB, 'supabase/migracao-2026-12-fim-da-repeticao.sql');
+  assert.equal(psql(DB, `select string_agg(date::text, ',' order by date) from blocks where title = 'Meio caminho'`), '2026-12-09,2026-12-16');
+  assert.equal(psql(DB, 'select count(*) from commitments'), '0');
+});

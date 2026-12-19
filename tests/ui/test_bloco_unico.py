@@ -90,14 +90,6 @@ class TestBlocoUnico(CalendarioBase):
         p.wait_for_function("window.__memdb.blocks[0].card_id === null")
         self.assertEqual(self.db()['blocks'][0]['kind'], 'commitment')
 
-    def test_repetir_com_card_grava_card_id_na_regra(self):
-        self.novo_bloco(lists=LISTAS, cards=[dict(id='c1', title='Francês', list_id='L1', position=1)]); p = self.page
-        p.fill('#bloco-card-busca', 'fran'); p.click('.card-opcao:has-text("Francês")')
-        p.check('#bloco-repetir')
-        p.click('#bloco-salvar')
-        p.wait_for_function("window.__memdb.commitments.length === 1")
-        self.assertEqual(self.db()['commitments'][0]['card_id'], 'c1')
-
     def test_configuracoes_sem_a_secao_bloco_sem_card(self):
         self.preparar(lists=LISTAS); p = self.page
         self.ir('ajustes')
@@ -105,31 +97,11 @@ class TestBlocoUnico(CalendarioBase):
         self.assertNotIn('Bloco sem card', p.inner_text('#tela-ajustes'))
 
 
-class TestRepetirDepoisDeCriado(CalendarioBase):
+class TestFolhaDoBlocoExistente(CalendarioBase):
     def abrir(self, bloco_id='b1', **extra):
         self.preparar(blocks=[self.bloco(id=bloco_id, date=TER, start_min=480, end_min=540, title='Pular corda', **extra)])
         self.page.click(f'[data-bloco="{bloco_id}"]')
         self.folha_aberta()
-
-    def test_compromisso_ja_salvo_pode_repetir_toda_semana(self):
-        self.abrir(); p = self.page
-        self.assertTrue(p.is_visible('#bloco-repetir'))
-        p.check('#bloco-repetir')
-        p.click('.dia-rep[data-dia="4"]')  # terça (do bloco) e quinta
-        p.click('#bloco-salvar')
-        p.wait_for_function("window.__memdb.commitments.length === 1")
-        r = self.db()['commitments'][0]
-        self.assertEqual((r['title'], sorted(r['days']), r['valid_from'], r['start_min'], r['end_min']), ('Pular corda', [2, 4], TER, 480, 540))
-        # O bloco que já existia vira o dia da regra: nada de duplicar a terça.
-        self.assertEqual([(b['id'], b['commitment_id']) for b in self.db()['blocks']], [('b1', r['id'])])
-        self.assertEqual(self.page.locator(f'.dia[data-data="{TER}"] .bloco').count(), 1)
-
-    def test_bloco_salvo_mantem_o_estado_ao_repetir(self):
-        self.abrir(status='done'); p = self.page
-        p.check('#bloco-repetir')
-        p.click('#bloco-salvar')
-        p.wait_for_function("window.__memdb.commitments.length === 1")
-        self.assertEqual(self.db()['blocks'][0]['status'], 'done')
 
     def test_abrir_compromisso_existente_nao_abre_o_teclado(self):
         self.abrir(); p = self.page

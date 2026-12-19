@@ -120,6 +120,15 @@ class TestCard(CardBase):
         self.salvar()
         self.assertEqual(self.db()['cards'][0]['due_date'], '2026-12-20')
 
+    def test_popup_nao_pula_ao_escolher_o_dia_num_campo_vazio(self):
+        self.preparar_card(); p = self.page; self.abrir()
+        p.click('.card-datas .chip-data'); p.wait_for_selector('#pop-data .pop', state='visible')
+        self.assertEqual(p.inner_text('#pop-data-valor'), 'Sem data')
+        antes = p.locator('#pop-data .pop').bounding_box()
+        p.click('#pop-data .cal-dia[data-v="2026-11-26"]')
+        depois = p.locator('#pop-data .pop').bounding_box()
+        self.assertEqual((round(antes['y']), round(antes['height'])), (round(depois['y']), round(depois['height'])))
+
     def test_tocar_fora_do_popup_fecha_sem_mudar(self):
         self.preparar_card(); p = self.page; self.abrir()
         p.click('.card-datas .chip-data'); p.wait_for_selector('#pop-data .pop', state='visible')

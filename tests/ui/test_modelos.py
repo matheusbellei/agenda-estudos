@@ -156,18 +156,14 @@ class TestLimparEOrganizar(ModelosBase):
         p.wait_for_function("window.__memdb.blocks.some(b => b.title === 'Do modelo seg' && b.date === '2026-11-20')")
         self.assertEqual(self.blocos('2026-11-20', '2026-11-20'), [('2026-11-20', 420, 'Do modelo seg', 'planned')])
 
-    def test_limpar_dia_tira_tambem_as_fixas_do_dia(self):
-        self.entrar(commitments=[{'id': 'F1', 'title': 'Trabalho', 'days': [3, 4], 'start_min': 540, 'end_min': 1080, 'valid_from': '2026-11-01', 'valid_to': None}],
-                    blocks=[B('2026-11-19', 480, titulo='Qui planejado')]); p = self.page
+    def test_limpar_dia_tira_os_planejados_inclusive_o_que_veio_de_uma_repeticao(self):
+        self.entrar(blocks=[B('2026-11-19', 480, titulo='Qui planejado'), B('2026-11-19', 540, titulo='Trabalho', commitment_id='F1')]); p = self.page
         self.abrir(); self.page.click('#org-aba-limpar')
         p.fill('#limpar-dia-escolha', '2026-11-19'); p.click('#limpar-dia')
         p.wait_for_selector('#modelo-aviso')
-        self.assertEqual(p.inner_text('#modelo-contagem'), 'Saem 1 planejado e 1 fixa.')
+        self.assertEqual(p.inner_text('#modelo-contagem'), 'Saem 2 planejados.')
         p.click('#modelo-confirmar')
-        p.wait_for_function("window.__memdb.blocks.some(b => b.commitment_id === 'F1' && b.date === '2026-11-19' && b.cancelled)")
-        dia = lambda d: [b for b in self.db()['blocks'] if b['date'] == d and not b.get('cancelled')]
-        self.assertEqual(dia('2026-11-19'), [])
-        self.assertFalse(any(b['commitment_id'] == 'F1' and b['date'] == '2026-11-18' for b in self.db()['blocks'] if b.get('commitment_id')))
+        p.wait_for_function("!window.__memdb.blocks.some(b => b.date === '2026-11-19')")
 
     def test_uma_semana_usa_a_lista_de_semanas_e_um_dia_o_calendario(self):
         self.entrar(blocks=[B('2026-11-24', 480, titulo='Prox planejado'), B('2026-11-19', 480, titulo='Qui planejado')]); p = self.page
@@ -195,9 +191,9 @@ class TestLimparEOrganizar(ModelosBase):
         self.assertIn('Semanas (1)', p.inner_text('#modelos-aba-semana'))
 
 
-class TestModeloSempreComFixas(ModelosBase):
-    def test_dia_so_com_fixa_salva_sem_perguntar_e_erro_some_ao_digitar(self):
-        self.entrar(commitments=[{'id': 'F1', 'title': 'Trabalho', 'days': [3, 4], 'start_min': 540, 'end_min': 1080, 'valid_from': '2026-11-01', 'valid_to': None}]); p = self.page
+class TestSalvarDia(ModelosBase):
+    def test_dia_com_bloco_que_veio_de_uma_repeticao_salva_sem_perguntar_e_erro_some_ao_digitar(self):
+        self.entrar(blocks=[B('2026-11-19', 540, titulo='Trabalho', commitment_id='F1', end_min=1080)]); p = self.page
         self.abrir(); self.page.click('#org-aba-salvar'); self.page.click('#org-salvar-dia')
         p.evaluate("() => { window.__perguntas = 0; window.confirm = () => { window.__perguntas += 1; return true; }; }")
         p.fill('#modelo-dia-escolha', '2026-11-19')
@@ -208,11 +204,12 @@ class TestModeloSempreComFixas(ModelosBase):
         p.click('#modelo-dia-salvar')
         p.wait_for_function("window.__memdb.modelos.length === 1")
         self.assertEqual(p.evaluate("window.__perguntas"), 0)
-        self.assertEqual(self.db()['modelos'][0]['blocos'][0]['title'], 'Trabalho')
+        item = self.db()['modelos'][0]['blocos'][0]
+        self.assertEqual((item['title'], item['start_min'], item['end_min']), ('Trabalho', 540, 1080))
+        self.assertNotIn('commitment_id', item)
 
 
 class TestLimparDaquiParaFrente(ModelosBase):
-    FIXA = {'id': 'F1', 'title': 'Inglês', 'days': [2, 4, 6], 'start_min': 1200, 'end_min': 1260, 'valid_from': '2026-11-01', 'valid_to': None}
 
     def abrir_frente(self):
         p = self.page
@@ -227,38 +224,28 @@ class TestLimparDaquiParaFrente(ModelosBase):
             if (b.get_attribute('aria-pressed') == 'true') != (i in ligados): b.click()
 
     def test_comeca_em_hoje_com_todos_os_dias_e_mostra_o_resumo(self):
-        self.entrar(commitments=[self.FIXA], blocks=[B('2026-11-20', 480, titulo='Avulso')]); p = self.abrir_frente()
+        self.entrar(blocks=[B('2026-11-20', 480, titulo='Avulso')]); p = self.abrir_frente()
         self.assertIn('Hoje', p.inner_text('#org-limpar-frente-caixa .chip-data'))
         self.assertEqual(p.locator('#org-limpar-frente-caixa .org-dia[aria-pressed="true"]').count(), 7)
         self.assertEqual(p.inner_text('#frente-limpar'), 'Limpar daqui para frente')
         self.assertIn('1 bloco planejado sai', p.inner_text('#frente-resumo'))
-        self.assertIn('1 compromisso para de repetir nesses dias (Inglês)', p.inner_text('#frente-resumo'))
+        self.assertNotIn('repetir', p.inner_text('#frente-resumo'))
         self.dias()
         self.assertTrue(p.locator('#frente-limpar').is_disabled())
 
-    def test_limpar_tercas_e_quintas_divide_a_fixa_e_tira_os_planejados(self):
-        self.entrar(commitments=[self.FIXA], blocks=[
+    def test_limpar_tercas_e_quintas_tira_so_os_planejados_desses_dias(self):
+        self.entrar(blocks=[
             B('2026-11-19', 480, titulo='Qui avulso'), B('2026-11-26', 480, titulo='Qui marcado', status='done'),
-            B('2026-11-21', 480, titulo='Sab avulso'), B('2026-11-17', 480, titulo='Ter passado')]); p = self.abrir_frente()
+            B('2026-11-21', 480, titulo='Sab avulso'), B('2026-11-17', 480, titulo='Ter passado'),
+            B('2026-11-24', 1200, titulo='Inglês', commitment_id='F1')]); p = self.abrir_frente()
         self.dias(2, 4)
         self.assertEqual(p.inner_text('#frente-limpar'), 'Limpar terças e quintas')
+        p.evaluate("() => { window.__perguntas = []; window.confirm = (m) => { window.__perguntas.push(m); return true; }; }")
         p.click('#frente-limpar')
         p.wait_for_selector('#modelos-janela', state='detached')
-        # A regra antiga sai; sábado segue numa regra nova a partir de hoje.
-        cs = self.db()['commitments']
-        self.assertEqual([(c['days'], c['valid_from'], c['valid_to'], c['title']) for c in cs], [([6], QUA, None, 'Inglês')])
-        # Os dias que já passaram viram blocos comuns, sem regra (ter/qui/sáb de 01/11 a 17/11).
-        ingles = sorted(b['date'] for b in self.db()['blocks'] if b['title'] == 'Inglês')
-        self.assertEqual(ingles, ['2026-11-03', '2026-11-05', '2026-11-07', '2026-11-10', '2026-11-12', '2026-11-14', '2026-11-17'])
-        self.assertTrue(all(b['commitment_id'] is None for b in self.db()['blocks'] if b['title'] == 'Inglês'))
-        titulos = sorted({b['title'] for b in self.db()['blocks'] if not b.get('cancelled')} - {'Inglês'})
+        self.assertEqual(p.evaluate('window.__perguntas'), ['Limpar terças e quintas? Isso não se desfaz sozinho.'])
+        titulos = sorted(b['title'] for b in self.db()['blocks'])
         self.assertEqual(titulos, ['Qui marcado', 'Sab avulso', 'Ter passado'])
-        # Na semana na tela: Inglês some na quinta e continua no sábado.
-        self.assertEqual(p.locator('.dia[data-data="2026-11-19"] .bloco', has_text='Inglês').count(), 0)
-        self.assertEqual(p.locator('.dia[data-data="2026-11-21"] .bloco', has_text='Inglês').count(), 1)
-        # A terça passada ficou como bloco comum: ao abrir, "Repetir toda semana" vem desmarcado.
-        p.click('.dia[data-data="2026-11-17"] .bloco:has-text("Inglês") .bloco-cabeca'); p.wait_for_selector('#folha-bloco')
-        self.assertFalse(p.is_checked('#bloco-repetir'))
 
     def test_sem_manter_marcados_tira_tambem_os_marcados(self):
         self.entrar(blocks=[B('2026-11-26', 480, titulo='Qui marcado', status='done')]); p = self.abrir_frente()
@@ -269,7 +256,7 @@ class TestLimparDaquiParaFrente(ModelosBase):
         p.wait_for_function("window.__memdb.blocks.length === 0")
 
     def test_data_de_inicio_pode_ser_trocada(self):
-        self.entrar(commitments=[self.FIXA]); p = self.abrir_frente()
+        self.entrar(); p = self.abrir_frente()
         p.fill('#frente-de', '2026-12-01')
         p.wait_for_function("document.querySelector('#org-limpar-frente-caixa .chip-data').innerText.includes('1 de dez.')")
         self.assertIn('a partir de terça-feira, 1 de dezembro', p.inner_text('#frente-resumo'))

@@ -177,7 +177,7 @@ export function iniciarTags({ estado }) {
     const ids = new Set([tag.id, ...subs.map((s) => s.id)]);
     const d = estado.dados;
     const cards = new Set(d.card_categories.filter((cc) => ids.has(cc.category_id)).map((cc) => cc.card_id)).size;
-    const blocos = d.blocks.filter((b) => ids.has(b.category_id)).length + d.commitments.filter((c) => ids.has(c.category_id)).length;
+    const blocos = d.blocks.filter((b) => ids.has(b.category_id) && !b.cancelled).length;
     const partes = [];
     if (subs.length) partes.push(`${plural(subs.length, 'subtag', 'subtags')} dentro dela também ${subs.length === 1 ? 'será excluída' : 'serão excluídas'}`);
     partes.push(cards ? `${plural(cards, 'card fica', 'cards ficam')} sem essa tag` : 'nenhum card usa essa tag');
