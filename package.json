@@ -1,0 +1,11 @@
+{
+  "name": "agenda-estudos",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "gerar-funcao": "node scripts/gerar-funcao.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.0"
+  }
+}

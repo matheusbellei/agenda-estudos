@@ -1,0 +1,8 @@
+node_modules/
+.superpowers/
+__pycache__/
+*.pyc
+# Nunca publicar: backup do app, export do Trello e arquivos de senha.
+.env*
+agenda-estudos-*.json
+*trello*.json
