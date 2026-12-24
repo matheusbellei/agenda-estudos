@@ -14,10 +14,17 @@ export function quemCompensou(b, blocks) {
   return blocks.find((x) => x.id === b.compensado_em && podeCompensar(x)) || null;
 }
 
+const maisAntigo = (a, b) => a.date.localeCompare(b.date) || a.start_min - b.start_min;
+
 // Compensados que ainda esperam uma resposta, do mais antigo ao mais novo.
 export function pendentes(blocks) {
-  return blocks.filter((b) => b.status === 'compensated' && !b.cancelled && !quemCompensou(b, blocks))
-    .sort((a, b) => a.date.localeCompare(b.date) || a.start_min - b.start_min);
+  return blocks.filter((b) => b.status === 'compensated' && !b.cancelled && !quemCompensou(b, blocks)).sort(maisAntigo);
+}
+
+// O caminho contrário: as tarefas que `b` compensa, da mais antiga à mais nova.
+export function compensadosPor(b, blocks) {
+  if (!podeCompensar(b)) return [];
+  return blocks.filter((x) => x.status === 'compensated' && !x.cancelled && x.compensado_em === b.id).sort(maisAntigo);
 }
 
 // A mensagem é uma linha do texto "O que aconteceu?": entra e sai sem mexer no que a pessoa já tinha escrito.
@@ -34,8 +41,7 @@ export function etiquetaDoBloco(b, blocks) {
     return quem.date === b.date ? `Compensado às ${horaTexto(quem.start_min)}` : `Compensado: ${diaCurto(quem.date)}`;
   }
   if (naoVaiRepor(b)) return NAO_VOU_REPOR;
-  if (!podeCompensar(b)) return '';
-  const compensados = blocks.filter((x) => x.status === 'compensated' && !x.cancelled && x.compensado_em === b.id);
+  const compensados = compensadosPor(b, blocks);
   if (!compensados.length) return '';
   return `Compensa ${compensados.length > 1 ? `${compensados.length} tarefas` : compensados[0].title || 'outro bloco'}`;
 }

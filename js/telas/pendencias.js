@@ -37,6 +37,19 @@ export function cartaoPendencia(resposta, { titulo = '', detalhe = '', idade = '
   return cartao;
 }
 
+// Na folha do bloco que compensou: quais tarefas ele compensa. Tocar numa delas abre o bloco dela.
+export function cartaoCompensa(compensados, aoAbrir) {
+  const n = compensados.length;
+  return criar('div', { class: 'pend' }, criar('b', { class: 'pend-titulo', texto: `Compensa ${n} ${n === 1 ? 'tarefa' : 'tarefas'}` }), ...compensados.map((b) => {
+    const linha = criar('button', { type: 'button', class: 'pend-linha pend-tarefa', 'data-compensado': b.id },
+      criar('span', { class: 'pend-marca', 'aria-hidden': 'true', texto: MARCAS.ok }),
+      criar('span', { class: 'pend-texto' }, criar('b', { texto: b.title || 'Bloco' }), criar('span', { texto: quandoFoi(b) })),
+      criar('span', { class: 'pend-marca', 'aria-hidden': 'true', texto: '›' }));
+    linha.addEventListener('click', () => aoAbrir(b));
+    return linha;
+  }));
+}
+
 // Redesenha a lista aberta quando os dados mudam (gravação daqui ou leitura de outro aparelho).
 let redesenhar = () => {};
 export const atualizarPendencias = () => redesenhar();
