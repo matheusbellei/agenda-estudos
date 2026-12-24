@@ -9,7 +9,7 @@
   --barra: #3B2416; --barra-texto: #FBF6EF; --barra-suave: #E8D3B9; --barra-realce: #6F4E37; --borda-campo: #D9BFA0;
   --verde-claro: #E6EDDC; --cumprido-texto: #2F4520; --rosa-claro: #F6E3DC; --nao-feito-texto: #6E2B18;
   --listra-a: #EEDDC6; --listra-b: #F5EBDD; --listra-verde: #D5E0C6; --listra-rosa: #EDCFC4;
-  --compensado: #B8901C; --amarelo-claro: #F8EDC9; --compensado-texto: #5A4308; --listra-amarela: #EFDDA0;
+  --compensado: #B8901C; --amarelo-claro: #F8EDC9; --compensado-texto: #5A4308; --listra-amarela: #EFDDA0; --etiqueta: rgba(255, 255, 255, .65);
   --sombra-rgb: 59, 36, 22; --latte-rgb: 232, 211, 185; --caramelo-rgb: 198, 139, 89;
 }
 :root[data-tema="escuro"] {
@@ -20,7 +20,7 @@
   --barra: #2A1C13; --barra-texto: #F3E6D6; --barra-suave: #CDB497; --barra-realce: #4A3426; --borda-campo: #5A4331;
   --verde-claro: #23301A; --cumprido-texto: #C9E2AA; --rosa-claro: #3D2119; --nao-feito-texto: #F4BBA6;
   --listra-a: #2E2117; --listra-b: #241912; --listra-verde: #2C3B20; --listra-rosa: #4A281D;
-  --compensado: #E3C25A; --amarelo-claro: #3A3016; --compensado-texto: #F3DE9C; --listra-amarela: #4A3C17;
+  --compensado: #E3C25A; --amarelo-claro: #3A3016; --compensado-texto: #F3DE9C; --listra-amarela: #4A3C17; --etiqueta: rgba(255, 255, 255, .13);
   --sombra-rgb: 0, 0, 0; --latte-rgb: 62, 44, 31; --caramelo-rgb: 198, 139, 89;
 }
 :root[data-tema="escuro"] .toastui-editor-defaultUI, :root[data-tema="escuro"] .toastui-editor-contents { background: var(--espuma); color: var(--espresso); }
@@ -1188,3 +1188,72 @@ span.org-arvore-seta { cursor: default; }
 .grupo-excluir-escolha[hidden] { display: none; }
 .grupo-excluir-escolha p { margin: 0; }
 .grupo-excluir-escolha .linha-botoes { flex-wrap: wrap; }
+
+/* ---- Pendências do Compensado: botão, lista "A compensar", cartão das respostas e a escolha no calendário ---- */
+#sem-pendencias, .cal-escolha { background: var(--amarelo-claro); color: var(--compensado-texto); border: 1px dashed var(--compensado); }
+#sem-pendencias { font-weight: 600; white-space: nowrap; }
+.cal-pend-n { min-width: 22px; padding: 1px 7px; border-radius: 999px; background: var(--compensado-texto); color: var(--amarelo-claro); font-size: 13px; text-align: center; }
+
+.pend-lista { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.pend { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px; border: 1px dashed var(--compensado); border-radius: 14px; background: var(--amarelo-claro); color: var(--compensado-texto); }
+.pend-nao { border-color: var(--nao-feito); background: var(--rosa-claro); color: var(--nao-feito-texto); }
+.pend-linha { display: flex; align-items: center; gap: 10px; }
+.pend-marca { flex: none; width: 16px; text-align: center; font-weight: 700; }
+.pend-texto { flex: 1; min-width: 0; display: grid; padding: 0; border: 0; background: none; text-align: left; overflow-wrap: anywhere; }
+.pend-texto span, .pend-idade { font-size: 13px; }
+.pend-mensagem { flex: 1; }
+.pend-respostas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.pend-respostas .btn { min-height: 46px; padding: 0 8px; border-radius: 12px; justify-content: center; font-weight: 600; }
+.pend-link { flex: none; min-height: 46px; padding: 0 4px; border: 0; background: none; font-size: 14px; font-weight: 500; text-decoration: underline; text-underline-offset: 2px; }
+.pend-texto:focus-visible, .pend-link:focus-visible { outline: 2px solid var(--caramelo); outline-offset: 2px; border-radius: 6px; }
+
+/* A lista: no celular, a folha de baixo de sempre; no computador, embaixo do botão, com o calendário à vista. */
+#pendencias-janela h3 { padding-bottom: 0; font-family: var(--fonte-titulo); font-size: 19px; }
+#pendencias-resumo { margin: -6px 4px 4px; }
+#pendencias-erro:empty { display: none; }
+#pendencias-fechar { justify-content: center; }
+@media (min-width: 701px) {
+  #pendencias-janela .menu-fundo { background: none; }
+  #pendencias-janela .menu-folha { top: var(--pend-topo); right: var(--pend-direita); bottom: auto; left: auto; width: 380px; max-height: calc(100vh - var(--pend-topo) - 16px); margin: 0; padding: 18px; border: 1px solid var(--linha); border-radius: 18px; box-shadow: 0 14px 34px rgba(var(--sombra-rgb), .25); }
+}
+
+/* O que o bloco diz no calendário: "Falta compensar", "Não vou repor", "Compensa …". */
+.bloco-etiqueta { flex: none; align-self: flex-start; box-sizing: border-box; max-width: 100%; margin-top: 2px; padding: 1px 8px; border-radius: 9px; background: var(--espuma); color: var(--espresso); font-size: 12px; font-weight: 500; line-height: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bloco-cumprido .bloco-etiqueta, .bloco-nao-feito .bloco-etiqueta, .bloco-compensado .bloco-etiqueta { background: var(--etiqueta); color: inherit; }
+
+/* Escolhendo quem compensou: a troca de dia ou de semana e a faixa ficam à vista ao rolar, embaixo da barra do app. */
+.escolhendo .cal-cabeca { position: sticky; top: var(--altura-barra); z-index: 19; padding-top: 8px; background: var(--creme); }
+.cal-escolha { display: flex; align-items: center; gap: 12px; padding: 4px 5px 4px 14px; border-radius: 10px; }
+.cal-escolha > [role=status] { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cal-escolha .btn { flex: none; border-color: var(--compensado); }
+.dia-blocos .bloco-escolha { cursor: pointer; }
+.dia-blocos .bloco-escolha:not(.bloco-curto) { padding-right: 36px; }
+.bloco-escolha .bloco-marca, .bloco-escolha .bloco-nota { display: none; }
+.bloco-bola { position: absolute; top: 8px; right: 10px; display: grid; place-items: center; box-sizing: border-box; width: 20px; height: 20px; border: 2px solid currentColor; border-radius: 50%; }
+.bloco-bola::after { content: ''; width: 8px; height: 8px; border-radius: 50%; }
+.bloco-escolha.escolhido .bloco-bola::after { background: currentColor; }
+@media (hover: hover) { .bloco-escolha:hover .bloco-bola::after { background: currentColor; } }
+.dia-blocos .bloco-curto .bloco-bola { position: static; order: 3; flex: none; width: 16px; height: 16px; margin-left: auto; }
+.bloco-fora { opacity: .4; pointer-events: none !important; }
+
+.cal-aviso { position: fixed; bottom: 24px; left: 50%; z-index: 31; display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: max-content; max-width: min(520px, calc(100vw - 32px)); padding: 2px 10px 2px 14px; border-radius: 12px; transform: translateX(-50%); background: var(--espresso); color: var(--espuma); font-size: 14px; line-height: 1.35; }
+.cal-aviso > span { flex: 1; min-width: 0; padding-block: 10px; overflow-wrap: anywhere; }
+
+/* Topo: no computador, a seta logo depois do título; no celular, como sempre foi (Hoje e a seta à direita). */
+@media (min-width: 701px) {
+  .cal-topo { flex-wrap: wrap; }
+  .cal-topo h2 { flex: 0 1 auto; margin-inline: 4px; }
+  #sem-hoje { margin-right: auto; }
+}
+@media (max-width: 700px) {
+  #sem-prox { order: 1; }
+  .cal-rodape { display: flex; gap: 8px; }
+  .cal-rodape .btn { flex: 1; width: auto; }
+  .cal-rodape #sem-pendencias { order: 1; flex: none; }
+  .escolhendo .cal-rodape { padding: 0; background: none; }
+  .cal-rodape .cal-escolha { flex: 1; padding: 12px 12px calc(14px + env(safe-area-inset-bottom)) 16px; border-width: 1px 0 0; border-radius: 0; }
+  .cal-escolha b { display: block; }
+  .cal-escolha span { font-size: 14px; }
+  .cal-rodape .cal-escolha .btn { flex: none; }
+  .cal-aviso { right: 16px; bottom: calc(82px + env(safe-area-inset-bottom)); left: 16px; width: auto; max-width: none; transform: none; }
+}

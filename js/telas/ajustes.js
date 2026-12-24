@@ -207,14 +207,18 @@ export function nomesLivres(linhas, existentes) {
   });
 }
 
-// Estudo no lugar: o "não feito" entra antes dele, porque os blocos vão em lotes e o banco exige que ele já exista.
+// Bloco que aponta para outro (estudo no lugar, compensado): o apontado entra antes, porque o banco confere cada linha ao gravar.
 // Vínculo com um bloco que não está no arquivo nem na conta, ou com uma revisão (tabela fora do backup), é deixado de fora.
 function blocosParaRestaurar(linhas, existentes) {
   const ids = new Set([...linhas, ...existentes].map((b) => b.id));
+  // `compensado_em` só vale em bloco compensado. Já o "no lugar de" um bloco que foi compensado não vale mais: sem ele, nunca há dois
+  // blocos apontando um para o outro (nenhum dos dois poderia entrar primeiro).
+  const compensados = new Set(linhas.filter((b) => b.status === 'compensated' && ids.has(b.compensado_em)).map((b) => b.id));
   const limpas = linhas.map((b) => ({ ...b,
     ...(b.revisao_id ? { revisao_id: null } : {}),
-    ...(b.no_lugar_de && !ids.has(b.no_lugar_de) ? { no_lugar_de: null } : {}) }));
-  return paisPrimeiro(limpas, 'no_lugar_de');
+    ...(b.compensado_em && !compensados.has(b.id) ? { compensado_em: null } : {}),
+    ...(b.no_lugar_de && (!ids.has(b.no_lugar_de) || compensados.has(b.no_lugar_de)) ? { no_lugar_de: null } : {}) }));
+  return paisPrimeiro(limpas, 'no_lugar_de', 'compensado_em');
 }
 
 // Os blocos apontam para tags, cards, itens e baralhos: entram por último.

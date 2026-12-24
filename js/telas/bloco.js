@@ -6,14 +6,17 @@ import { OPCOES_LEMBRETE, textoDoLembrete } from './notificacoes.js';
 import { emOrdem, categoriaParaBloco } from '../regras/tags.js';
 import { criarTagPeloBloco } from './tags.js';
 import { horaTexto, minutosDe } from '../regras/datas.js';
+import { NAO_VOU_REPOR, comMensagem, etiquetaDoBloco, quemCompensou, semMensagem, temMensagem } from '../regras/pendencias.js';
 import { colunasComCards, arvoreParaEscolher } from '../regras/vinculos.js';
 import { abrirSeletor } from './vincular.js';
+import { cartaoPendencia, quandoFoi } from './pendencias.js';
 import { registrarTextoNaoSalvo, pedirDescarte } from './folhas.js';
 import { melhorarData, melhorarHora } from './data-bonita.js';
 import { hojeDoApp } from './hoje-do-app.js';
 
 let estado = null;
 let abrirCardFn = () => {};
+let escolherBlocoFn = () => {};
 let camada = null;
 // Da folha aberta: se há texto digitado não salvo, e como fechar pelo fundo ou pelo Esc (perguntando antes).
 let temTextoAberto = () => false;
@@ -30,9 +33,10 @@ function criar(tag, atributos = {}, ...filhos) {
   return el;
 }
 
-export function iniciarBloco({ estado: e, abrirCard }) {
+export function iniciarBloco({ estado: e, abrirCard, escolherBloco }) {
   estado = e;
   abrirCardFn = abrirCard || abrirCardFn;
+  escolherBlocoFn = escolherBloco || escolherBlocoFn;
   camada = criar('div', { id: 'folha-bloco', class: 'menu-camada', hidden: '' });
   document.body.append(camada);
   document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !camada.hidden) fecharPeloFundo(); });
@@ -80,16 +84,21 @@ export function elementoBloco(bloco, { compacto = false } = {}) {
   const ehEstudoNoLugar = Boolean(pai && pai.status === 'missed' && pai.date === bloco.date);
   if (ehEstudoNoLugar) el.classList.add('bloco-estudo-no-lugar');
   if (status === 'missed' && estado?.dados.blocks.some((x) => x.no_lugar_de === bloco.id && !x.cancelled && x.date === bloco.date)) el.classList.add('bloco-substituido');
+  const blocos = estado?.dados.blocks || [];
+  const marca = quemCompensou(bloco, blocos) ? '✓' : MARCAS[status];
   el.append(
-    ...(MARCAS[status] ? [criar('span', { class: 'bloco-marca', 'aria-hidden': 'true', texto: MARCAS[status] })] : []),
+    ...(marca ? [criar('span', { class: 'bloco-marca', 'aria-hidden': 'true', texto: marca })] : []),
     criar('span', { class: 'bloco-cabeca' },
       criar('span', { class: 'bloco-hora', texto: hora }),
       criar('span', { class: 'bloco-titulo', texto: nome })),
   );
   if (ehEstudoNoLugar) el.append(criar('span', { class: 'bloco-etiqueta-no-lugar', texto: 'Estudo no lugar' }));
+  // Compensação: o que falta, onde foi compensado ou o que este bloco compensa. Só cabe a partir de uma hora.
+  const etiqueta = compacto && duracao >= 60 ? etiquetaDoBloco(bloco, blocos) : '';
+  if (etiqueta) el.append(criar('span', { class: 'bloco-etiqueta', texto: etiqueta }));
   // "O que aconteceu?" (não feito): texto abaixo do título no Hoje, só um ícone de nota na Semana.
   const nota = status === 'missed' ? oQueAconteceu(bloco) : '';
-  if (nota) {
+  if (nota && nota !== etiqueta) {
     if (compacto) el.append(criar('span', { class: 'bloco-nota', title: nota, 'aria-label': 'Tem anotação do que aconteceu', texto: '✎' }));
     else el.append(criar('span', { class: 'bloco-no-lugar', texto: nota }), criar('span', { class: 'bloco-nota', title: nota, 'aria-label': 'Tem anotação do que aconteceu', texto: '✎' }));
   }
@@ -102,11 +111,15 @@ export async function gravarBloco(est, bloco, patch) {
   return est.alterar('blocks', bloco.id, { ...patch, ...tipo });
 }
 
+// Mudar de estado solta o vínculo com o bloco que compensou este: marcar "Compensado" de novo começa pendente.
+const soltarVinculo = (bloco) => (bloco.compensado_em ? { compensado_em: null } : {});
+
 // Muda o estado do bloco. Só o próprio bloco muda: card, itens e baralho vinculados nunca são tocados.
 export async function mudarEstado(est, bloco, novo, { instead_note = '' } = {}) {
   // O texto de "o que aconteceu" nunca é apagado por mudança de estado: só é regravado em "não feito"
   // com um texto novo (num campo só: o antigo "por que não fez" passa a fazer parte dele).
-  const gravado = await gravarBloco(est, bloco, novo === 'missed' && instead_note.trim() ? { status: novo, instead_note: instead_note.trim(), motivo: '' } : { status: novo });
+  const gravado = await gravarBloco(est, bloco, { ...soltarVinculo(bloco),
+    ...(novo === 'missed' && instead_note.trim() ? { status: novo, instead_note: instead_note.trim(), motivo: '' } : { status: novo }) });
   return { bloco: gravado };
 }
 
@@ -322,7 +335,7 @@ export function abrirBloco(arg) {
   const botaoEstado = (id, texto, valor) => criar('button', { type: 'button', class: `btn estado-btn estado-${valor}`, id, 'aria-pressed': String(estadoAntes === valor), texto });
   const btnCumprido = botaoEstado('bloco-cumprido', 'Cumprido', 'done');
   const btnNaoFeito = botaoEstado('bloco-nao-feito', 'Não feito', 'missed');
-  // Compensado: vai ser feito em outro momento. Só marca (amarelo), sem texto.
+  // Compensado: vai ser feito em outro momento. Fica pendente até dizer qual bloco compensou ou que não vai repor.
   const btnCompensado = botaoEstado('bloco-compensado', 'Compensado', 'compensated');
   // Não feito: um campo só, opcional.
   const textoAntes = oQueAconteceu(arg);
@@ -341,18 +354,41 @@ export function abrirBloco(arg) {
   }));
   const caixaNoLugar = criar('div', { class: 'bloco-no-lugar-caixa', id: 'bloco-no-lugar-caixa' },
     campo('O que aconteceu?', noLugar), listaEstudos, btnEstudoNoLugar);
-  caixaNoLugar.hidden = estadoAntes !== 'missed';
+  const caixaPendencia = criar('div', { id: 'bloco-pendencia' });
   const areaEstado = criar('div', { class: 'bloco-area-estado' },
-    criar('div', { class: 'bloco-estado', role: 'group', 'aria-label': 'Estado do bloco' }, btnCumprido, btnNaoFeito, btnCompensado), caixaNoLugar);
+    criar('div', { class: 'bloco-estado', role: 'group', 'aria-label': 'Estado do bloco' }, btnCumprido, btnNaoFeito, btnCompensado), caixaPendencia, caixaNoLugar);
   areaEstado.hidden = novo;
   function mostrarEstado() {
+    // De volta a compensado, a pendência reabre: a mensagem "Não vou repor" sai do texto.
+    if (estadoEscolhido === 'compensated') noLugar.value = semMensagem(noLugar.value);
     for (const [b, v] of [[btnCumprido, 'done'], [btnNaoFeito, 'missed'], [btnCompensado, 'compensated']]) b.setAttribute('aria-pressed', String(estadoEscolhido === v));
-    caixaNoLugar.hidden = estadoEscolhido !== 'missed';
+    caixaNoLugar.hidden = estadoEscolhido !== 'missed' || noLugar.value.trim() === NAO_VOU_REPOR;
+    mostrarPendencia();
+  }
+  // "Não vou repor" é o não feito com a mensagem no texto. Como os botões de estado, só vale ao tocar em Salvar.
+  function mostrarPendencia() {
+    const naoVai = estadoEscolhido === 'missed' && temMensagem(noLugar.value);
+    const quem = quemCompensou(arg, estado.dados.blocks);
+    caixaPendencia.hidden = estadoEscolhido !== 'compensated' && !naoVai;
+    caixaPendencia.replaceChildren(cartaoPendencia(naoVai ? 'nao' : quem ? 'ok' : 'falta', {
+      titulo: naoVai ? '' : quem ? quem.title || 'Bloco' : 'Falta compensar',
+      detalhe: quem ? quandoFoi(quem) : '',
+      aoNaoRepor: () => { noLugar.value = comMensagem(noLugar.value); responder('missed'); },
+      aoDesfazer: () => responder('compensated'),
+      aoAbrir: () => { fecharBloco(); abrirBloco(quem); },
+      aoEscolher: escolherQuemCompensou,
+    }));
+  }
+  function responder(novo) {
+    estadoEscolhido = novo;
+    mostrarEstado();
+    caixaPendencia.querySelector('button').focus(); // o cartão foi trocado: quem usa o teclado continua nele
   }
   // Tocar no estado que já está escolhido desfaz: volta a planejado.
   btnCumprido.addEventListener('click', () => { estadoEscolhido = estadoEscolhido === 'done' ? 'planned' : 'done'; mostrarEstado(); });
   btnNaoFeito.addEventListener('click', () => { estadoEscolhido = estadoEscolhido === 'missed' ? 'planned' : 'missed'; mostrarEstado(); });
   btnCompensado.addEventListener('click', () => { estadoEscolhido = estadoEscolhido === 'compensated' ? 'planned' : 'compensated'; mostrarEstado(); });
+  mostrarEstado();
 
   const campoData = campo('Data', melhorarData(data, { hoje: () => hojeDoApp(estado) }));
   const erro = criar('div', { id: 'bloco-erro', class: 'erro', role: 'alert' });
@@ -417,7 +453,8 @@ export function abrirBloco(arg) {
     if (!estadoMudou()) return {};
     return {
       ...(estadoEscolhido !== estadoAntes ? { status: estadoEscolhido } : {}),
-      ...(estadoEscolhido === 'missed' ? { instead_note: noLugar.value.trim(), motivo: '' } : {}),
+      ...(estadoEscolhido === 'missed' || (estadoEscolhido === 'compensated' && temMensagem(textoAntes)) ? { instead_note: noLugar.value.trim(), motivo: '' } : {}),
+      ...soltarVinculo(arg),
     };
   };
   // Data, horário, tag, lembrete e vínculos, para saber se algo mudou desde que a folha abriu.
@@ -437,13 +474,21 @@ export function abrirBloco(arg) {
     };
   };
 
+  // Com card é estudo (conta no progresso do card); sem card é compromisso. O baralho é só vínculo.
+  const doCard = () => ({ card_id: cardId, baralho_id: baralhoId, item_id: null, kind: cardId ? 'study' : 'commitment' });
+  const gravarExistente = () => estado.alterar('blocks', arg.id, { ...valores(), date: data.value, ...doCard(), ...patchEstado() });
+
+  // Grava o que estiver na folha, como o Salvar, e vai ao calendário escolher o bloco que compensou este.
+  function escolherQuemCompensou() {
+    erro.textContent = validar();
+    if (!erro.textContent) executar(async () => escolherBlocoFn(temTextoAberto() ? await gravarExistente() : arg));
+  }
+
   salvar.addEventListener('click', () => {
     const problema = validar();
     if (problema) { erro.textContent = problema; return; }
     erro.textContent = '';
     const v = valores();
-    // Com card é estudo (conta no progresso do card); sem card é compromisso. O baralho é só vínculo.
-    const doCard = () => ({ card_id: cardId, baralho_id: baralhoId, item_id: null, kind: cardId ? 'study' : 'commitment' });
     const querCard = novo && !cardId && !baralhoId && Boolean(listaPadrao) && modoCard === 'perguntar' && criarCard.checked;
     // Cria o card antes do bloco. Se o bloco falhar depois, tentar de novo usa o card já criado.
     async function garantirCard() {
@@ -470,7 +515,7 @@ export function abrirBloco(arg) {
       });
       return;
     }
-    executar(() => estado.alterar('blocks', arg.id, { ...v, date: data.value, ...doCard(), ...patchEstado() }));
+    executar(gravarExistente);
   });
 
   excluir.addEventListener('click', () => {
@@ -527,7 +572,7 @@ export function ligarCabecaECorpo(el, bloco, { aoAbrir = () => abrirBloco(bloco)
   el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === el) aoAbrir(); });
 }
 
-// Clique (e Enter) abre a folha de edição; usado pelas telas Semana e Hoje.
+// Clique (e Enter) no bloco inteiro: abre a folha de edição ou chama `aoAbrir`.
 export function ligarAbertura(el, bloco, aoAbrir = () => abrirBloco(bloco)) {
   el.addEventListener('click', (e) => { e.stopPropagation(); aoAbrir(); });
   el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === el) aoAbrir(); });

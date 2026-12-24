@@ -95,3 +95,20 @@ export function gradeDoMes(ano, mes) {
   };
 }
 export const DIAS_DO_CALENDARIO = DIAS_EXT;
+
+// "qua, 16/12" e "qua, 16 de dez.": o dia da semana com a data, sem o ano.
+export function diaCurto(iso) {
+  const [, m, d] = partes(iso);
+  return `${DIAS_EXT[dataDe(iso).getDay()]}, ${d}/${m}`;
+}
+export function diaEMes(iso) {
+  const [, m, d] = partes(iso);
+  return `${DIAS_EXT[dataDe(iso).getDay()]}, ${d} de ${MESES[m - 1].slice(0, 3)}.`;
+}
+
+// Distância até hoje, em palavras: "hoje", "ontem", "há 3 dias", "amanhã", "em 3 dias".
+export function haQuantoTempo(iso, hoje) {
+  const dias = Math.round((dataDe(hoje) - dataDe(iso)) / 86400000);
+  if (Math.abs(dias) < 2) return { 0: 'hoje', 1: 'ontem', '-1': 'amanhã' }[dias];
+  return dias > 0 ? `há ${dias} dias` : `em ${-dias} dias`;
+}
