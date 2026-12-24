@@ -25,6 +25,14 @@ const AJUDA = {
 const contar = (c) => [c.novos ? `${c.novos} ${c.novos === 1 ? 'novo' : 'novos'}` : '', c.revisar ? `${c.revisar} para revisar` : '']
   .filter(Boolean).join(' · ') || 'Nada para hoje';
 
+// Opção do formulário: caixinha com o texto ao lado.
+function opcaoDoForm(id, texto, ligada, aoMudar) {
+  const input = criar('input', { type: 'checkbox', id });
+  input.checked = ligada;
+  input.addEventListener('change', aoMudar);
+  return { input, linha: criar('label', { class: 'flash-opcao' }, input, texto) };
+}
+
 // Criar ou editar um flashcard de um baralho ou de um card.
 // Frente e verso usam o editor das Anotações só com Negrito, Itálico e Lista; a resposta do "digitar" é uma linha simples.
 const BARRA_FLASH = [['bold', 'italic'], ['ul']];
@@ -39,33 +47,47 @@ export function abrirFormularioFlash(estado, { baralhoId = null, cardId = null, 
   });
   const grupoTipo = criar('div', { id: 'flash-tipo', class: 'flash-modo', role: 'radiogroup', 'aria-label': 'Como responder' }, ...botoesTipo);
 
-  // Alternativas: uma linha por alternativa; a bolinha marca a certa. De 2 a 6.
+  // Alternativas: uma linha por alternativa; a bolinha marca a certa (ou as certas, com a opção ligada). De 2 a 6.
   const ehAlt = flashcard?.tipo === 'alternativas';
   let alts = ehAlt
-    ? [{ texto: flashcard.verso || '', certa: true }, ...(flashcard.alternativas || []).map((t) => ({ texto: t, certa: false }))]
+    ? [...[flashcard.verso || '', ...(flashcard.certas || [])].map((t) => ({ texto: t, certa: true })), ...(flashcard.alternativas || []).map((t) => ({ texto: t, certa: false }))]
     : [{ texto: '', certa: true }, { texto: '', certa: false }, { texto: '', certa: false }, { texto: '', certa: false }];
   const listaAlts = criar('div', { class: 'alt-lista', id: 'flash-alternativas' });
   const maisAlt = criar('button', { type: 'button', class: 'btn alt-mais', id: 'flash-alt-mais', texto: '+ Adicionar alternativa' });
-  const campoAlts = criar('div', { class: 'campo' }, criar('span', { texto: ROTULO_VERSO.alternativas }), listaAlts, maisAlt,
-    criar('p', { class: 'suave alt-dica', texto: 'De 2 a 6 alternativas, uma certa.' }));
+  const variasCertas = opcaoDoForm('flash-varias-certas', 'Mais de uma alternativa certa', quantasCertas() > 1, () => {
+    if (!variasCertas.input.checked) soEstaCerta(alts.findIndex((a) => a.certa));
+    desenharAlts();
+  });
+  const dicaAlts = criar('p', { class: 'suave alt-dica' });
+  const campoAlts = criar('div', { class: 'campo' }, criar('span', { texto: ROTULO_VERSO.alternativas }), variasCertas.linha, listaAlts, maisAlt, dicaAlts);
+  function quantasCertas() { return alts.filter((a) => a.certa).length; }
+  function soEstaCerta(i) { alts.forEach((a, j) => { a.certa = j === i; }); }
   function desenharAlts(focar) {
+    const varias = variasCertas.input.checked;
     listaAlts.replaceChildren(...alts.map((a, i) => {
-      const certa = criar('button', { type: 'button', class: 'alt-certa', role: 'radio', 'aria-checked': String(a.certa), 'aria-label': `Alternativa ${i + 1} é a certa`, title: 'Marcar como a certa', texto: a.certa ? '✓' : '' });
-      certa.addEventListener('click', () => { alts = alts.map((x, j) => ({ ...x, certa: j === i })); desenharAlts(); });
+      const certa = criar('button', { type: 'button', class: 'alt-certa', role: varias ? 'checkbox' : 'radio', 'aria-checked': String(a.certa),
+        'aria-label': `Alternativa ${i + 1} é ${varias ? '' : 'a '}certa`, title: `Marcar como ${varias ? '' : 'a '}certa`, texto: a.certa ? '✓' : '' });
+      certa.addEventListener('click', () => {
+        if (!varias) soEstaCerta(i);
+        else if (!a.certa || quantasCertas() > 1) a.certa = !a.certa; // nunca fica sem nenhuma certa
+        desenharAlts();
+        listaAlts.querySelectorAll('.alt-certa')[i].focus(); // a linha foi redesenhada: quem usa o teclado continua nela
+      });
       const campo = criar('input', { type: 'text', class: 'alt-texto', maxlength: '300', autocomplete: 'off', 'aria-label': `Alternativa ${i + 1}`, placeholder: a.certa ? 'Alternativa certa' : 'Alternativa errada' });
       campo.value = a.texto;
       campo.addEventListener('input', () => { alts[i].texto = campo.value; });
       const tirar = criar('button', { type: 'button', class: 'alt-tirar', 'aria-label': `Tirar alternativa ${i + 1}`, title: 'Tirar', texto: '×' });
       tirar.disabled = alts.length <= 2;
       tirar.addEventListener('click', () => {
-        const eraCerta = alts[i].certa;
         alts = alts.filter((_, j) => j !== i);
-        if (eraCerta) alts[0].certa = true;
+        if (!quantasCertas()) alts[0].certa = true;
         desenharAlts();
       });
       return criar('div', { class: `alt-linha${a.certa ? ' certa' : ''}` }, certa, campo, tirar);
     }));
     maisAlt.hidden = alts.length >= 6;
+    dicaAlts.textContent = !varias ? 'De 2 a 6 alternativas, uma certa.'
+      : quantasCertas() > 1 ? `${quantasCertas()} certas marcadas. Ao estudar, o cartão avisa.` : 'Toque na bolinha de cada alternativa certa.';
     if (focar) listaAlts.querySelectorAll('.alt-texto')[alts.length - 1]?.focus();
   }
   maisAlt.addEventListener('click', () => { alts.push({ texto: '', certa: false }); desenharAlts(true); });
@@ -76,33 +98,39 @@ export function abrirFormularioFlash(estado, { baralhoId = null, cardId = null, 
   const caixaDica = criar('div', { class: 'flash-editor notas-editor' });
   const caixaVerso = criar('div', { class: 'flash-editor notas-editor' });
   // "Digitar": uma ou mais respostas exatas (todas obrigatórias, na ordem). A 1ª vai no verso; as outras, em `alternativas`.
+  // Com a opção ligada, cada uma tem um texto antes (`antes`, na mesma ordem), que já aparece escrito ao estudar.
   const ehDigitar = flashcard?.tipo === 'digitar';
-  let resps = ehDigitar ? [flashcard.verso || '', ...(flashcard.alternativas || [])] : [''];
+  let resps = (ehDigitar ? [flashcard.verso || '', ...(flashcard.alternativas || [])] : ['']).map((certa, i) => ({ certa, antes: (ehDigitar && flashcard.antes?.[i]) || '' }));
+  const comAntes = opcaoDoForm('flash-com-antes', 'Escrever algo antes das respostas', resps.some((r) => r.antes), () => desenharResps());
   const listaResps = criar('div', { class: 'resp-lista', id: 'flash-respostas' });
   const maisResp = criar('button', { type: 'button', class: 'btn alt-mais', id: 'flash-resp-mais', texto: '+ Adicionar resposta' });
   const dicaResps = criar('p', { class: 'suave alt-dica' });
   function desenharResps(focar) {
-    listaResps.replaceChildren(...resps.map((v, i) => {
-      const campo = criar('input', { type: 'text', class: 'resp-texto', maxlength: i ? '300' : '2000', autocomplete: 'off', spellcheck: 'false', 'aria-label': `Resposta ${i + 1}` });
+    const ligado = comAntes.input.checked;
+    listaResps.replaceChildren(...resps.map((r, i) => {
+      const campo = criar('input', { type: 'text', class: 'resp-texto', maxlength: i ? '300' : '2000', autocomplete: 'off', spellcheck: 'false', 'aria-label': `Resposta ${i + 1}`, ...(ligado ? { placeholder: 'Resposta exata' } : {}) });
       if (i === 0) campo.id = 'flash-resposta';
-      campo.value = v;
-      campo.addEventListener('input', () => { resps[i] = campo.value; });
+      campo.value = r.certa;
+      campo.addEventListener('input', () => { r.certa = campo.value; });
+      const antes = criar('input', { type: 'text', class: 'resp-antes', maxlength: '300', autocomplete: 'off', 'aria-label': `Texto antes da resposta ${i + 1}`, placeholder: 'Texto antes da resposta' });
+      antes.value = r.antes;
+      antes.addEventListener('input', () => { r.antes = antes.value; });
       const tirar = criar('button', { type: 'button', class: 'alt-tirar', 'aria-label': `Tirar resposta ${i + 1}`, title: 'Tirar', texto: '×' });
       tirar.disabled = resps.length <= 1;
       tirar.addEventListener('click', () => { resps = resps.filter((_, j) => j !== i); desenharResps(); });
-      return criar('div', { class: 'resp-linha' }, criar('span', { class: 'resp-num', 'aria-hidden': 'true', texto: String(i + 1) }), campo, tirar);
+      return criar('div', { class: 'resp-linha' }, criar('span', { class: 'resp-num', 'aria-hidden': 'true', texto: String(i + 1) }), ligado ? criar('div', { class: 'resp-par' }, antes, campo) : campo, tirar);
     }));
     maisResp.hidden = resps.length >= MAX_RESPOSTAS;
-    dicaResps.textContent = resps.length > 1
-      ? 'Ao estudar, aparece um campo para cada resposta, nesta ordem. Só vale acerto se todas estiverem certas.'
+    dicaResps.textContent = ligado ? `O texto de cima já aparece escrito ao estudar. Você digita só a resposta.${resps.length > 1 ? ' Só vale acerto se todas estiverem certas.' : ''}`
+      : resps.length > 1 ? 'Ao estudar, aparece um campo para cada resposta, nesta ordem. Só vale acerto se todas estiverem certas.'
       : `Pode ter até ${MAX_RESPOSTAS} respostas; ao estudar, cada uma ganha o seu campo.`;
-    if (focar) listaResps.querySelectorAll('.resp-texto')[resps.length - 1]?.focus();
+    if (focar) listaResps.lastElementChild.querySelector('input').focus();
   }
-  maisResp.addEventListener('click', () => { resps.push(''); desenharResps(true); });
+  maisResp.addEventListener('click', () => { resps.push({ certa: '', antes: '' }); desenharResps(true); });
   desenharResps();
   const rotuloVerso = criar('span');
   const campoVerso = criar('div', { class: 'campo' }, rotuloVerso, caixaVerso);
-  const campoResposta = criar('div', { class: 'campo' }, criar('span', { texto: 'Respostas exatas' }), listaResps, maisResp, dicaResps);
+  const campoResposta = criar('div', { class: 'campo' }, criar('span', { texto: 'Respostas exatas' }), comAntes.linha, listaResps, maisResp, dicaResps);
   const previa = criar('div', { id: 'flash-previa', class: 'flash-previa' });
   const campoPrevia = criar('div', { class: 'campo' }, criar('span', { texto: 'Prévia' }), previa);
   const erro = criar('div', { class: 'erro', id: 'flash-erro', role: 'alert' });
@@ -126,8 +154,8 @@ export function abrirFormularioFlash(estado, { baralhoId = null, cardId = null, 
   cancelar.addEventListener('click', fechar);
 
   const textoDe = (ed) => limparSaidaDoEditor(ed.markdown());
-  const textoVerso = () => (tipo.value === 'digitar' ? (resps[0] || '')
-    : tipo.value === 'alternativas' ? (alts.find((a) => a.certa)?.texto || '') : textoDe(verso));
+  const escritas = (certa) => alts.filter((a) => a.certa === certa).map((a) => a.texto.trim()).filter(Boolean);
+  const textoVerso = () => (tipo.value === 'digitar' ? resps[0].certa : tipo.value === 'alternativas' ? escritas(true)[0] || '' : textoDe(verso));
   function atualizar() {
     rotuloVerso.textContent = ROTULO_VERSO[tipo.value];
     ajuda.textContent = AJUDA[tipo.value];
@@ -151,14 +179,20 @@ export function abrirFormularioFlash(estado, { baralhoId = null, cardId = null, 
   salvar.addEventListener('click', async () => {
     if (ocupado) return;
     const textoDica = textoDe(dica).trim();
+    // Linha toda vazia sai (a 1ª fica: sem ela, a validação pede a resposta); assim o texto antes continua na posição da resposta dele.
+    const linhas = resps.map((r) => ({ certa: r.certa.trim(), antes: comAntes.input.checked ? r.antes.trim() : '' })).filter((r, i) => !i || r.certa || r.antes);
+    const antes = tipo.value === 'digitar' && linhas.some((r) => r.antes) ? linhas.map((r) => r.antes) : [];
+    const outrasCertas = tipo.value === 'alternativas' ? escritas(true).slice(1) : [];
     const dados = { tipo: tipo.value, frente: textoDe(frente).trim(), verso: textoVerso().trim(),
       // A dica só vai quando tem texto (ou para apagar a que havia): sem ela, salvar funciona num banco ainda sem a coluna.
+      // O texto antes e as outras certas também.
       ...(textoDica || flashcard?.dica ? { dica: textoDica } : {}),
+      ...(antes.length || flashcard?.antes?.length ? { antes } : {}),
+      ...(outrasCertas.length || flashcard?.certas?.length ? { certas: outrasCertas } : {}),
       // Só o "Escolher alternativa" guarda as erradas; trocar de tipo limpa a lista. (Os outros tipos nem mandam o campo.)
       // "Escolher alternativa" guarda as erradas; "Digitar" guarda as respostas a partir da 2ª. Trocar de tipo limpa a lista.
       ...(tipo.value === 'alternativas' || flashcard?.alternativas?.length || (tipo.value === 'digitar' && resps.length > 1)
-        ? { alternativas: tipo.value === 'alternativas' ? alts.filter((a) => !a.certa).map((a) => a.texto.trim()).filter(Boolean)
-          : tipo.value === 'digitar' ? resps.slice(1).map((t) => t.trim()).filter(Boolean) : [] } : {}) };
+        ? { alternativas: tipo.value === 'alternativas' ? escritas(false) : tipo.value === 'digitar' ? linhas.slice(1).map((r) => r.certa) : [] } : {}) };
     const problema = validarFlashcard(dados);
     if (problema) { erro.textContent = problema; return; }
     const ladoVerso = flashcard && estado.dados.flash_lados.find((l) => l.flashcard_id === flashcard.id && l.lado === 'verso');

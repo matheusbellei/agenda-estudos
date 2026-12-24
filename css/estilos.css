@@ -1257,3 +1257,35 @@ span.org-arvore-seta { cursor: default; }
   .cal-rodape .cal-escolha .btn { flex: none; }
   .cal-aviso { right: 16px; bottom: calc(82px + env(safe-area-inset-bottom)); left: 16px; width: auto; max-width: none; transform: none; }
 }
+
+/* ---- Flashcards: texto antes das respostas e mais de uma alternativa certa ---- */
+.flash-opcao { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.campo .flash-opcao input { flex: none; width: 20px; height: 20px; margin: 0 3px; padding: 0; accent-color: var(--caramelo); cursor: pointer; }
+/* No formulário: o texto antes em cima e a resposta embaixo, como uma peça só. */
+.resp-par { display: grid; grid-template-columns: minmax(0, 1fr); }
+.resp-par .resp-antes { min-height: 40px; border-bottom-style: dashed; border-radius: 10px 10px 0 0; background: var(--creme); font-weight: 600; }
+.resp-par .resp-texto { border-top: 0; border-radius: 0 0 10px 10px; }
+/* No estudo: o texto antes já escrito, em cima do campo. */
+.sessao-digitados:has(.com-antes) { gap: 12px; }
+.sessao-digitar:has(.com-antes) { align-items: flex-end; }
+.sessao-digitado-linha.com-antes { row-gap: 6px; }
+.sessao-digitado-linha:not(:has(.resp-num)) { grid-template-columns: minmax(0, 1fr); }
+.sessao-digitado-linha.com-antes .sessao-digitado { grid-column: -2 / -1; }
+.sessao-antes { font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
+.sessao-resultado { overflow-wrap: anywhere; }
+.sessao-resp-linha > :last-child { min-width: 0; }
+/* Mais de uma certa: o aviso, a caixinha de cada alternativa e a certa que faltou marcar. */
+.sessao-aviso { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; padding: 10px 12px; border: 1px dashed var(--compensado); border-radius: 10px; background: var(--amarelo-claro); color: var(--compensado-texto); }
+.sessao-aviso > i { flex: none; font-size: 22px; }
+.sessao-aviso.conferido span { visibility: hidden; } /* o pedido some, mas guarda o lugar: as alternativas não pulam */
+.sessao-alts.varias .sessao-alt { grid-template-columns: 30px minmax(0, 1fr) auto; }
+.sessao-alts.varias .sessao-alt:not(:disabled) .sessao-alt-marca { display: grid; place-items: center; box-sizing: border-box; width: 22px; height: 22px; border: 2px solid var(--texto-suave); border-radius: 6px; font-size: 14px; line-height: 1; }
+.sessao-alt[aria-pressed="true"]:not(:disabled) { border-color: var(--caramelo); background: var(--latte); }
+.sessao-alt[aria-pressed="true"]:not(:disabled) .sessao-alt-letra { background: var(--espuma); }
+.sessao-alts.varias .sessao-alt[aria-pressed="true"]:not(:disabled) .sessao-alt-marca { border-color: var(--espresso); background: var(--espresso); color: var(--espuma); }
+.sessao-alt[aria-pressed="true"]:not(:disabled) .sessao-alt-marca::before { content: '✓'; }
+.sessao-alt.faltou { border: 1px dashed var(--cumprido); color: var(--cumprido-texto); }
+.sessao-alt.faltou .sessao-alt-letra { background: var(--verde-claro); }
+.sessao-alt.faltou .sessao-alt-marca { font-size: 14px; font-weight: 600; }
+#sessao-alt-conferir { justify-self: start; margin-top: 6px; }
+#sessao-alt-conferir:disabled { border: 1px dashed var(--borda-campo); background: transparent; color: var(--texto-suave); cursor: default; }
