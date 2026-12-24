@@ -13,7 +13,7 @@ import { iniciarCard, abrirCard } from './telas/card.js';
 import { iniciarBloco, abrirBloco } from './telas/bloco.js';
 import { blocosNoPeriodo } from './regras/calendario.js';
 import { sincronizar as sincronizarAparelho } from './notificacoes.js';
-import { iniciarSemana, mostrarSemana } from './telas/semana.js';
+import { iniciarSemana, mostrarSemana, escolherBloco } from './telas/semana.js';
 import { iniciarBusca } from './telas/busca.js';
 import { isoDe } from './regras/datas.js';
 import { haTextoNaoSalvo } from './telas/folhas.js';
@@ -42,7 +42,7 @@ if ('serviceWorker' in navigator && !window.__TEST_STORE__) {
   iniciarSessao({ estado });
   iniciarQuadro({ estado, abrirCard });
   iniciarCard({ estado, store });
-  iniciarBloco({ estado, abrirCard });
+  iniciarBloco({ estado, abrirCard, escolherBloco });
   iniciarSemana({ estado, abrirCard });
   iniciarBusca({ estado, abrirCard, mostrarDia: mostrarSemana });
   let dentro = false;

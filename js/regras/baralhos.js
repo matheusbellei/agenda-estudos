@@ -101,13 +101,15 @@ export function filhosAoExcluirGrupo(baralhos, grupoId) {
 }
 
 // Ordem de gravação na restauração do backup: o grupo antes do que está dentro dele (o banco exige o pai antes).
-export function paisPrimeiro(baralhos, campo = 'pai_id') {
+// `campos`: os vínculos que apontam para outra linha da mesma tabela.
+export function paisPrimeiro(baralhos, ...campos) {
+  if (!campos.length) campos = ['pai_id'];
   const ids = new Set(baralhos.map((b) => b.id));
   const saida = [];
   const feitos = new Set();
   let resto = [...baralhos];
   while (resto.length) {
-    const prontos = resto.filter((b) => !b[campo] || !ids.has(b[campo]) || feitos.has(b[campo]));
+    const prontos = resto.filter((b) => campos.every((c) => !b[c] || !ids.has(b[c]) || feitos.has(b[c])));
     if (!prontos.length) { saida.push(...resto); break; } // ciclo: grava o que sobrou como veio
     prontos.forEach((b) => { saida.push(b); feitos.add(b.id); });
     resto = resto.filter((b) => !feitos.has(b.id));

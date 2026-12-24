@@ -1,9 +1,11 @@
 // Tela Semana: sete colunas (segunda a domingo) com faixas grandes.
 import { abrirModelos } from './modelos.js';
 import { registrarTela, irPara } from './casca.js';
-import { criar, elementoBloco, abrirBloco, ligarCabecaECorpo, mudarEstado } from './bloco.js';
+import { criar, elementoBloco, abrirBloco, gravarBloco, ligarAbertura, ligarCabecaECorpo, mudarEstado } from './bloco.js';
+import { abrirPendencias, atualizarPendencias } from './pendencias.js';
 import { abrirJanela } from './janela.js';
-import { diasDaSemana, somaDias, isoDe, horaTexto, rotuloSemana, rotuloDia, DIAS_CURTOS, inicioDaSemana } from '../regras/datas.js';
+import { diasDaSemana, somaDias, isoDe, horaTexto, rotuloSemana, rotuloDia, DIAS_CURTOS, diaCurto, inicioDaSemana } from '../regras/datas.js';
+import { pendentes, podeCompensar } from '../regras/pendencias.js';
 import { blocosNoPeriodo, faixasDaSemana, limitesDoDia, posicionar, arrumarVertical, trechoVisivel, trechoLivreNoMinuto, inicioMaisUmaHora, trechosLivres, temBlocoAte, resumoDoDia, blocosParaMarcar, FIM_MADRUGADA } from '../regras/calendario.js';
 
 // Altura de cada faixa da grade: os blocos são desenhados numa camada por cima, proporcionais à duração.
@@ -18,6 +20,13 @@ const RECUO_PX = 14;
 let semanaPedida = null;
 export function mostrarSemana(iso) {
   semanaPedida = iso;
+  irPara('semana');
+}
+
+// Escolhendo, no calendário, quem compensou este bloco (id); null = uso normal.
+let escolhendo = null;
+export function escolherBloco(bloco) {
+  escolhendo = bloco.id;
   irPara('semana');
 }
 
@@ -46,13 +55,43 @@ export function iniciarSemana({ estado }) {
   const modelos = criar('button', { type: 'button', class: 'btn btn-caramelo', id: 'semana-modelos', 'aria-label': 'Organizar a semana' },
     criar('i', { class: 'ti ti-adjustments-horizontal', 'aria-hidden': 'true' }), ' Organizar');
   modelos.addEventListener('click', () => abrirModelos({ estado, segunda: inicioDaSemana(referencia) }));
-  const topo = criar('div', { class: 'cal-topo' }, ant, titulo, hoje, prox, modelos);
+  const topo = criar('div', { class: 'cal-topo' }, ant, titulo, prox, hoje);
   const faixaDeDias = criar('div', { class: 'cal-dias', id: 'sem-dias', role: 'group', 'aria-label': 'Dias da semana' });
   const rodape = criar('div', { class: 'cal-rodape' });
 
+  // Pendências do Compensado: o botão com a contagem, a faixa que aparece enquanto escolhe e o aviso com "Desfazer".
+  const quantas = criar('span', { class: 'cal-pend-n' });
+  const pendencias = criar('button', { type: 'button', class: 'btn', id: 'sem-pendencias' }, criar('span', { 'aria-hidden': 'true', texto: '↻' }), 'A compensar', quantas);
+  pendencias.addEventListener('click', () => abrirPendencias({ estado, ancora: pendencias, escolher: escolherBloco }));
+  const escolhaTexto = criar('div', { role: 'status' });
+  const escolhaCancelar = criar('button', { type: 'button', class: 'btn', id: 'sem-escolha-cancelar', texto: 'Cancelar' });
+  const faixaEscolha = criar('div', { class: 'cal-escolha', id: 'sem-escolha' }, escolhaTexto, escolhaCancelar);
+  const cancelarEscolha = () => { escolhendo = null; desenhar(); };
+  escolhaCancelar.addEventListener('click', cancelarEscolha);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && escolhendo && !secao.hidden) cancelarEscolha(); });
+
+  const avisoTexto = criar('span');
+  const avisoDesfazer = criar('button', { type: 'button', class: 'pend-link', id: 'sem-aviso-desfazer', texto: 'Desfazer' });
+  const aviso = criar('div', { class: 'cal-aviso', id: 'sem-aviso', role: 'status', hidden: '' }, avisoTexto, avisoDesfazer);
+  let avisoRelogio = 0;
+  let desfazer = null;
+  function avisar(texto, aoDesfazer = null) {
+    clearTimeout(avisoRelogio);
+    desfazer = aoDesfazer;
+    avisoTexto.textContent = texto;
+    avisoDesfazer.hidden = !aoDesfazer;
+    aviso.hidden = !texto;
+    if (texto) avisoRelogio = setTimeout(avisar, 8000, '');
+  }
+  avisoDesfazer.addEventListener('click', async () => {
+    const voltar = desfazer;
+    avisar('');
+    try { await voltar(); } catch (err) { avisar(err.message || 'Não foi possível desfazer.'); }
+  });
+
   const grade = criar('div', { class: 'semana-grade', id: 'sem-grade' });
   secao.replaceChildren(criar('div', { class: 'cal-layout' },
-    criar('div', { class: 'cal-principal' }, topo, faixaDeDias, criar('div', { class: 'semana-rolagem' }, grade), rodape)));
+    criar('div', { class: 'cal-principal' }, criar('div', { class: 'cal-cabeca' }, topo, faixaDeDias), criar('div', { class: 'semana-rolagem' }, grade), aviso, rodape)));
   estreito.addEventListener('change', () => { if (!secao.hidden) desenhar(); });
 
   // Camada de blocos de cada dia -> o que é preciso para achar a hora de um ponto tocado no corpo de um bloco.
@@ -67,6 +106,39 @@ export function iniciarSemana({ estado }) {
     const min = Math.max(d.inicio, piso, Math.floor(bruto / d.fatia) * d.fatia);
     const hora = inicioMaisUmaHora(min, d.doDia, d.fim);
     return hora && { date: d.date, ...hora };
+  }
+
+  // Enquanto escolhe, o bloco inteiro é um botão (sem cabeça e corpo); quem não pode compensar fica apagado.
+  function prepararEscolha(el, bloco, alvo) {
+    if (!podeCompensar(bloco)) {
+      el.classList.add('bloco-fora');
+      el.setAttribute('aria-disabled', 'true');
+      el.removeAttribute('tabindex');
+      return;
+    }
+    el.classList.add('bloco-escolha');
+    el.setAttribute('aria-label', `Escolher ${bloco.title || 'bloco'}, ${horaTexto(bloco.start_min)}–${horaTexto(bloco.end_min)}`);
+    el.append(criar('span', { class: 'bloco-bola', 'aria-hidden': 'true' }));
+    ligarAbertura(el, bloco, () => escolher(bloco, alvo, el));
+  }
+
+  let gravandoEscolha = false;
+  async function escolher(bloco, alvo, el) {
+    if (gravandoEscolha) return;
+    gravandoEscolha = true;
+    el.classList.add('escolhido');
+    const antes = alvo.compensado_em ?? null;
+    try {
+      await gravarBloco(estado, alvo, { compensado_em: bloco.id });
+      escolhendo = null;
+      desenhar();
+      avisar(`${bloco.title || 'Este bloco'} compensa ${alvo.title || 'o outro bloco'}.`, () => gravarBloco(estado, alvo, { compensado_em: antes }));
+    } catch (err) {
+      el.classList.remove('escolhido');
+      avisar(err.message || 'Não foi possível salvar.');
+    } finally {
+      gravandoEscolha = false;
+    }
   }
 
   // Marcar o dia inteiro: cumprido, não cumprido ou de volta a planejado. Só os blocos mudam (cards e itens ficam como estão).
@@ -156,7 +228,21 @@ export function iniciarSemana({ estado }) {
     secao.classList.toggle('modo-dia', modoDia);
     grade.classList.toggle('semana-grade-dia', modoDia);
     grade.style.gridTemplateColumns = modoDia ? '44px minmax(0, 1fr)' : '';
-    (modoDia ? rodape : topo).append(modelos);
+    // A escolha só vale enquanto o bloco continua compensado (outro aparelho pode ter resolvido).
+    const alvo = estado.dados.blocks.find((b) => b.id === escolhendo && b.status === 'compensated') || null;
+    if (!alvo) escolhendo = null;
+    secao.classList.toggle('escolhendo', Boolean(alvo));
+    const faltam = pendentes(estado.dados.blocks).length;
+    quantas.textContent = String(faltam);
+    pendencias.hidden = Boolean(alvo) || !faltam;
+    modelos.hidden = Boolean(alvo);
+    faixaEscolha.hidden = !alvo;
+    if (alvo) {
+      secao.style.setProperty('--altura-barra', `${document.querySelector('#cabecalho').offsetHeight}px`);
+      escolhaTexto.replaceChildren(criar('b', { texto: `${modoDia ? 'Toque' : 'Clique'} no bloco que compensou` }), ' ',
+        criar('span', { texto: `${alvo.title || 'Bloco'}, ${diaCurto(alvo.date)}` }));
+    }
+    (modoDia ? rodape : topo).append(pendencias, modelos, faixaEscolha);
     const a = estado.ajustes();
     const todos = blocosNoPeriodo(estado.dados.blocks, dias7[0], dias7[6]);
     if (modoDia) desenharFaixaDeDias(dias7, hojeIso, todos); else faixaDeDias.replaceChildren();
@@ -201,6 +287,7 @@ export function iniciarSemana({ estado }) {
       const marcar = criar('button', { type: 'button', class: 'dia-marcar', 'data-data': iso, title: 'Marcar o dia inteiro', 'aria-label': `Marcar o dia inteiro: ${rotuloDia(iso)}` },
         criar('i', { class: 'ti ti-checks', 'aria-hidden': 'true' }));
       marcar.addEventListener('click', (ev) => { ev.stopPropagation(); abrirMarcarDia(iso); });
+      marcar.hidden = Boolean(alvo);
       const nome = criar('div', { class: 'dia-nome', style: `grid-column:${c};grid-row:1` },
         criar('span', { texto: DIAS_CURTOS[dias7.indexOf(iso)] }), criar('b', { texto: String(Number(iso.slice(8))) }),
         criar('span', { class: 'dia-barra', role: 'img', 'aria-label': resumo.texto }, criar('i', { style: `width:${resumo.pct}%` })),
@@ -213,6 +300,8 @@ export function iniciarSemana({ estado }) {
       const ocupados = vertical.map((v) => ({ topo: v.topo, fim: v.topo + v.altura }));
       porDia[k].forEach((f, i) => {
         const faixa = criar('div', { class: 'faixa', 'data-inicio': String(f.start_min), style: `grid-column:${c};grid-row:${i + r0}` });
+        coluna.append(faixa);
+        if (alvo) return; // escolhendo: horário livre não cria bloco
         // Todo vão de 20 min ou mais fica pontilhado: tocar nele cria ou agenda ali.
         // Um bloco pequeno, mais alto que o horário dele, pode invadir o vão: o "Livre" fica só na parte que sobra (ou some).
         trechosLivres(f.blocos, f.start_min, f.end_min).forEach((l) => {
@@ -234,7 +323,6 @@ export function iniciarSemana({ estado }) {
           const trecho = trechoLivreNoMinuto(doDia, minuto, inicio, fim);
           if (trecho) abrirBloco({ novo: true, date: iso, start_min: trecho.start_min, end_min: Math.min(trecho.end_min, trecho.start_min + 60) });
         });
-        coluna.append(faixa);
       });
       // Cada bloco é um cartão, da hora de início à de fim. Sobrepostos: fundo embaixo, lado a lado ou cascata.
       const camada = criar('div', { class: 'dia-blocos', style: `grid-column:${c};grid-row:${r0} / span ${linhas}` });
@@ -264,10 +352,11 @@ export function iniciarSemana({ estado }) {
         el.style.width = `calc((100% - ${recuo}px) / ${b.total} - 12px)`;
         el.style.zIndex = String(b.camada);
         const original = doDia.find((x) => x.id === b.id) || b;
-        ligarCabecaECorpo(el, original, {
+        if (alvo) prepararEscolha(el, original, alvo);
+        else ligarCabecaECorpo(el, original, {
           aoCorpo: (e) => {
-            const alvo = horaNoPonto(camada, e.clientY, b.start_min);
-            if (alvo) abrirBloco({ novo: true, ...alvo });
+            const hora = horaNoPonto(camada, e.clientY, b.start_min);
+            if (hora) abrirBloco({ novo: true, ...hora });
           },
         });
         camada.append(el);
@@ -306,5 +395,5 @@ export function iniciarSemana({ estado }) {
     if (!secao.hidden) desenhar();
   });
   registrarTela('semana', { mostrar: () => { if (semanaPedida) { referencia = semanaPedida; diaSel = semanaPedida; semanaPedida = null; } desenhar(); } });
-  estado.aoMudar(() => { if (!secao.hidden) desenhar(); });
+  estado.aoMudar(() => { if (!secao.hidden) desenhar(); atualizarPendencias(); });
 }

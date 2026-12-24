@@ -353,6 +353,8 @@ alter table public.blocks add column if not exists diario text not null default 
 alter table public.blocks add column if not exists motivo text not null default '';  -- não feito: o porquê
 -- Estudo feito no lugar de um bloco não feito: aponta para o bloco não feito (some se ele for apagado).
 alter table public.blocks add column if not exists no_lugar_de uuid references public.blocks(id) on delete set null;
+-- Pendências do Compensado: o bloco compensado aponta para o bloco que o compensou (se for apagado, a pendência volta).
+alter table public.blocks add column if not exists compensado_em uuid references public.blocks(id) on delete set null;
 
 -- Tempos do modo foco (minutos) e som/vibração com o app aberto.
 alter table public.settings add column if not exists foco_min int not null default 25;
@@ -703,6 +705,12 @@ create policy "bloco aponta para o que é meu" on public.blocks as restrictive f
   using (true)
   with check ((no_lugar_de is null or public.e_meu_bloco(no_lugar_de))
     and (revisao_id is null or exists (select 1 from public.revisoes r where r.id = revisao_id and r.owner_id = (select auth.uid()))));
+
+-- Pendências do Compensado (migracao-2026-12-pendencias-do-compensado.sql): só aponta para um bloco da própria conta.
+drop policy if exists "bloco compensado por um bloco meu" on public.blocks;
+create policy "bloco compensado por um bloco meu" on public.blocks as restrictive for all to authenticated
+  using (true)
+  with check (compensado_em is null or public.e_meu_bloco(compensado_em));
 
 -- Anexos: até 20 MB por arquivo.
 do $$ begin
