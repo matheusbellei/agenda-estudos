@@ -1205,7 +1205,9 @@ span.org-arvore-seta { cursor: default; }
 .pend-respostas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .pend-respostas .btn { min-height: 46px; padding: 0 8px; border-radius: 12px; justify-content: center; font-weight: 600; }
 .pend-link { flex: none; min-height: 46px; padding: 0 4px; border: 0; background: none; font-size: 14px; font-weight: 500; text-decoration: underline; text-underline-offset: 2px; }
-.pend-texto:focus-visible, .pend-link:focus-visible { outline: 2px solid var(--caramelo); outline-offset: 2px; border-radius: 6px; }
+.pend-titulo { font-weight: 600; }
+.pend-tarefa { min-height: 44px; padding: 10px 0 0; border: 0; border-top: 1px dashed var(--compensado); background: none; text-align: left; }
+.pend-texto:focus-visible, .pend-link:focus-visible, .pend-tarefa:focus-visible { outline: 2px solid var(--caramelo); outline-offset: 2px; border-radius: 6px; }
 
 /* A lista: no celular, a folha de baixo de sempre; no computador, embaixo do botão, com o calendário à vista. */
 #pendencias-janela h3 { padding-bottom: 0; font-family: var(--fonte-titulo); font-size: 19px; }

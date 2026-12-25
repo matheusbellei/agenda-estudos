@@ -6,10 +6,10 @@ import { OPCOES_LEMBRETE, textoDoLembrete } from './notificacoes.js';
 import { emOrdem, categoriaParaBloco } from '../regras/tags.js';
 import { criarTagPeloBloco } from './tags.js';
 import { horaTexto, minutosDe } from '../regras/datas.js';
-import { NAO_VOU_REPOR, comMensagem, etiquetaDoBloco, quemCompensou, semMensagem, temMensagem } from '../regras/pendencias.js';
+import { NAO_VOU_REPOR, comMensagem, compensadosPor, etiquetaDoBloco, quemCompensou, semMensagem, temMensagem } from '../regras/pendencias.js';
 import { colunasComCards, arvoreParaEscolher } from '../regras/vinculos.js';
 import { abrirSeletor } from './vincular.js';
-import { cartaoPendencia, quandoFoi } from './pendencias.js';
+import { cartaoCompensa, cartaoPendencia, quandoFoi } from './pendencias.js';
 import { registrarTextoNaoSalvo, pedirDescarte } from './folhas.js';
 import { melhorarData, melhorarHora } from './data-bonita.js';
 import { hojeDoApp } from './hoje-do-app.js';
@@ -365,17 +365,25 @@ export function abrirBloco(arg) {
     caixaNoLugar.hidden = estadoEscolhido !== 'missed' || noLugar.value.trim() === NAO_VOU_REPOR;
     mostrarPendencia();
   }
+  // Vai para outro bloco a partir desta folha; com algo digitado, pergunta antes.
+  function abrirOutro(b) {
+    const ir = () => { fecharBloco(); abrirBloco(b); };
+    if (temTextoAberto()) pedirDescarte(painel, ir); else ir();
+  }
+  // Se este bloco compensa tarefas, mostra quais. Se é compensado, o que falta ou quem o compensou.
   // "Não vou repor" é o não feito com a mensagem no texto. Como os botões de estado, só vale ao tocar em Salvar.
   function mostrarPendencia() {
     const naoVai = estadoEscolhido === 'missed' && temMensagem(noLugar.value);
     const quem = quemCompensou(arg, estado.dados.blocks);
-    caixaPendencia.hidden = estadoEscolhido !== 'compensated' && !naoVai;
+    const compensa = compensadosPor({ ...arg, status: estadoEscolhido }, estado.dados.blocks);
+    caixaPendencia.hidden = estadoEscolhido !== 'compensated' && !naoVai && !compensa.length;
+    if (compensa.length) { caixaPendencia.replaceChildren(cartaoCompensa(compensa, abrirOutro)); return; }
     caixaPendencia.replaceChildren(cartaoPendencia(naoVai ? 'nao' : quem ? 'ok' : 'falta', {
       titulo: naoVai ? '' : quem ? quem.title || 'Bloco' : 'Falta compensar',
       detalhe: quem ? quandoFoi(quem) : '',
       aoNaoRepor: () => { noLugar.value = comMensagem(noLugar.value); responder('missed'); },
       aoDesfazer: () => responder('compensated'),
-      aoAbrir: () => { fecharBloco(); abrirBloco(quem); },
+      aoAbrir: () => abrirOutro(quem),
       aoEscolher: escolherQuemCompensou,
     }));
   }
@@ -559,12 +567,12 @@ export function abrirBloco(arg) {
 // Blocos com menos de 4 h são só cabeça: qualquer toque abre (um estudo de 2 h é tocado para marcar cumprido).
 const CORPO_MIN = 240;
 
-// Cabeça (hora + título) abre o bloco; tocar no corpo, abaixo da cabeça, chama `aoCorpo(evento)` — usado para
+// Cabeça (hora, título e a etiqueta, se houver) abre o bloco; tocar no corpo, abaixo da cabeça, chama `aoCorpo(evento)` — usado para
 // criar ou agendar algo naquele horário por cima de um compromisso longo. Enter sempre abre.
 export function ligarCabecaECorpo(el, bloco, { aoAbrir = () => abrirBloco(bloco), aoCorpo }) {
   el.addEventListener('click', (e) => {
     e.stopPropagation();
-    const cabeca = el.querySelector('.bloco-cabeca');
+    const cabeca = el.querySelector('.bloco-etiqueta') || el.querySelector('.bloco-cabeca');
     const noCorpo = bloco.end_min - bloco.start_min >= CORPO_MIN && cabeca && e.clientY > cabeca.getBoundingClientRect().bottom
       && !e.target.closest('.bloco-alca');
     if (noCorpo) aoCorpo(e, bloco); else aoAbrir();
