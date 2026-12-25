@@ -1167,10 +1167,14 @@ span.org-arvore-seta { cursor: default; }
   .data-curta { display: inline; }
 }
 
-/* "Digitar" com várias respostas: lista numerada no formulário e um campo por resposta no estudo. */
+/* "Digitar": no formulário, uma linha por resposta com o texto antes ao lado (a coluna dele acompanha o texto mais comprido); no estudo, um campo por resposta. */
 .resp-lista { display: grid; gap: 8px; }
-.resp-linha { display: grid; grid-template-columns: 26px minmax(0, 1fr) 32px; align-items: center; gap: 8px; }
-.resp-linha .resp-texto { min-height: 40px; width: 100%; }
+.resp-linha { display: grid; grid-template-columns: clamp(28%, calc(var(--antes, 0) * .8ch + 26px), 44%) minmax(0, 1fr) 32px; align-items: start; gap: 8px; }
+.resp-cabeca { margin-bottom: -4px; }
+.resp-cabeca span { font-size: 12px; color: var(--texto-suave); }
+.resp-linha textarea { display: block; min-height: 44px; resize: none; field-sizing: content; }
+.resp-linha .resp-antes { border-style: dashed; background: var(--creme); font-weight: 600; }
+.resp-linha .alt-tirar { margin-top: 6px; }
 .resp-num { width: 26px; height: 26px; border-radius: 50%; border: 1px dashed var(--borda-campo); display: grid; place-items: center; font-size: 12px; color: var(--texto-suave); }
 .sessao-digitados { flex: 1; min-width: 0; display: grid; gap: 8px; }
 .sessao-digitar input { width: 100%; }
@@ -1262,11 +1266,14 @@ span.org-arvore-seta { cursor: default; }
 
 /* ---- Flashcards: texto antes das respostas e mais de uma alternativa certa ---- */
 .flash-opcao { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
-.campo .flash-opcao input { flex: none; width: 20px; height: 20px; margin: 0 3px; padding: 0; accent-color: var(--caramelo); cursor: pointer; }
-/* No formulário: o texto antes em cima e a resposta embaixo, como uma peça só. */
-.resp-par { display: grid; grid-template-columns: minmax(0, 1fr); }
-.resp-par .resp-antes { min-height: 40px; border-bottom-style: dashed; border-radius: 10px 10px 0 0; background: var(--creme); font-weight: 600; }
-.resp-par .resp-texto { border-top: 0; border-radius: 0 0 10px 10px; }
+/* Caixinha com as cores do app (a do navegador é cinza no tema escuro). */
+.campo .flash-opcao input { appearance: none; flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin: 0 6px; padding: 0; border: 2px solid var(--texto-suave); border-radius: 6px; background: var(--creme); color: var(--sobre-caramelo); font-size: 14px; font-weight: 700; line-height: 1; cursor: pointer; }
+.campo .flash-opcao input:checked { border-color: var(--caramelo); background: var(--caramelo); }
+.campo .flash-opcao input:checked::before { content: '✓'; }
+.campo .flash-opcao input:focus { outline: none; }
+.campo .flash-opcao input:focus-visible { outline: 2px solid var(--caramelo); outline-offset: 2px; }
+.flash-dica-rotulo i, #flash-dica-abrir i { color: var(--caramelo); font-size: 17px; }
+.campo > .flash-dica-rotulo { display: flex; align-items: center; gap: 5px; }
 /* No estudo: o texto antes já escrito, em cima do campo. */
 .sessao-digitados:has(.com-antes) { gap: 12px; }
 .sessao-digitar:has(.com-antes) { align-items: flex-end; }
