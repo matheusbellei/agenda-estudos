@@ -97,14 +97,17 @@ export function resposta(flashcard, lado) {
 }
 
 // "Digitar" com várias respostas: a 1ª fica no verso; as outras, em `alternativas`. Todas obrigatórias, na ordem.
+// `antes` (na mesma ordem): o texto que já aparece escrito antes de cada uma; não é digitado nem conferido.
 export const MAX_RESPOSTAS = 6;
-export function respostasDoDigitar(flashcard) {
+export function camposDoDigitar(flashcard) {
   return [flashcard.verso, ...(flashcard.alternativas || [])]
-    .map((t) => semMarcacao(String(t || ''), { escapes: false }).trim()).filter(Boolean);
+    .map((t, i) => ({ antes: String(flashcard.antes?.[i] ?? '').trim(), certa: semMarcacao(String(t || ''), { escapes: false }).trim() }))
+    .filter((c) => c.certa);
 }
+export const respostasDoDigitar = (flashcard) => camposDoDigitar(flashcard).map((c) => c.certa);
 export function confereDigitados(digitados, flashcard) {
-  const certas = respostasDoDigitar(flashcard);
-  const itens = certas.map((certa, i) => confereDigitado(digitados[i] ?? '', { verso: certa }));
+  const certas = camposDoDigitar(flashcard);
+  const itens = certas.map((c, i) => ({ ...confereDigitado(digitados[i] ?? '', { verso: c.certa }), antes: c.antes }));
   const acertos = itens.filter((i) => i.acertou).length;
   return { acertou: acertos === certas.length, acertos, total: certas.length, itens };
 }
@@ -131,7 +134,7 @@ export function dicaDoLado(flashcard, lado) {
   return lado === 'frente' ? String(flashcard?.dica ?? '').trim() : '';
 }
 
-export function validarFlashcard({ tipo, frente, verso, alternativas = [] }) {
+export function validarFlashcard({ tipo, frente, verso, alternativas = [], antes = [], certas = [] }) {
   const f = String(frente || ''); const v = String(verso || '');
   if (!f.trim()) return 'Escreva a frente.';
   if (f.length > 2000 || v.length > 2000) return 'Use até 2000 letras em cada lado.';
@@ -142,7 +145,7 @@ export function validarFlashcard({ tipo, frente, verso, alternativas = [] }) {
     if (fechadas.length !== abertas || fechadas.some((m) => !m[1].trim())) return 'Há uma lacuna sem fechar ou vazia.';
     return null;
   }
-  if (tipo === 'alternativas') return validarAlternativas(v, alternativas);
+  if (tipo === 'alternativas') return validarAlternativas(v, certas, alternativas);
   if (!v.trim()) return tipo === 'digitar' ? 'Escreva a resposta exata.' : 'Escreva o verso.';
   if (tipo === 'digitar' && /\n/.test(v.trim())) return 'A resposta exata precisa ser de uma linha só.';
   if (tipo === 'digitar') {
@@ -150,6 +153,9 @@ export function validarFlashcard({ tipo, frente, verso, alternativas = [] }) {
     if (extras.length + 1 > MAX_RESPOSTAS) return `Use até ${MAX_RESPOSTAS} respostas.`;
     if (extras.some((t) => /\n/.test(t))) return 'Cada resposta precisa ser de uma linha só.';
     if (extras.some((t) => t.length > 300)) return 'Use até 300 letras em cada resposta.';
+    const semResposta = antes.find((t, i) => i && t.trim() && !String(alternativas[i - 1] ?? '').trim());
+    if (semResposta) return `Escreva a resposta de "${semResposta.trim()}".`;
+    if (antes.some((t) => t.trim().length > 300)) return 'Use até 300 letras no texto antes de cada resposta.';
   }
   return null;
 }
@@ -216,29 +222,41 @@ export function cardsComFlash({ cards = [], flashcards = [], baralhos = [] }, op
     .sort((a, b) => String(a.title).localeCompare(String(b.title), 'pt-BR', { sensitivity: 'base' }));
 }
 
-// "Escolher alternativa": a certa fica no verso; as erradas, em `alternativas`. De 2 a 6 no total, sem repetir.
+// "Escolher alternativa": a certa fica no verso (se houver mais de uma, as outras em `certas`); as erradas, em `alternativas`.
+// De 2 a 6 no total, sem repetir.
 const MAX_ALTERNATIVAS = 6;
 const chaveAlt = (t) => String(t).trim().toLocaleLowerCase('pt-BR');
-const erradasDe = (alternativas) => (alternativas || []).map((t) => String(t).trim()).filter(Boolean);
-function validarAlternativas(certa, alternativas) {
+const preenchidas = (textos) => (textos || []).map((t) => String(t).trim()).filter(Boolean);
+function validarAlternativas(certa, outrasCertas, alternativas) {
   if (!certa.trim()) return 'Escreva a alternativa certa.';
-  const erradas = erradasDe(alternativas);
+  const erradas = preenchidas(alternativas);
   if (!erradas.length) return 'Escreva pelo menos uma alternativa errada.';
-  const todas = [certa.trim(), ...erradas];
+  const todas = [certa.trim(), ...preenchidas(outrasCertas), ...erradas];
   if (todas.length > MAX_ALTERNATIVAS) return `Use até ${MAX_ALTERNATIVAS} alternativas.`;
   if (todas.some((t) => t.length > 300)) return 'Use até 300 letras em cada alternativa.';
   if (new Set(todas.map(chaveAlt)).size !== todas.length) return 'Há alternativas repetidas.';
   return null;
 }
 
-// Alternativas na ordem do estudo: sorteada a cada vez (Fisher–Yates), com a certa marcada.
+// As certas, na ordem em que foram escritas.
+export const certasDe = (flashcard) => preenchidas([flashcard.verso, ...(flashcard.certas || [])]);
+
+// Alternativas na ordem do estudo: sorteada a cada vez (Fisher–Yates), com as certas marcadas.
 export function opcoesDeAlternativas(flashcard, aleatorio = Math.random) {
-  const opcoes = [{ texto: String(flashcard.verso).trim(), certa: true }, ...erradasDe(flashcard.alternativas).map((texto) => ({ texto, certa: false }))];
+  const opcoes = [...certasDe(flashcard).map((texto) => ({ texto, certa: true })),
+    ...preenchidas(flashcard.alternativas).map((texto) => ({ texto, certa: false }))];
   for (let i = opcoes.length - 1; i > 0; i -= 1) {
     const j = Math.floor(aleatorio() * (i + 1));
     [opcoes[i], opcoes[j]] = [opcoes[j], opcoes[i]];
   }
   return opcoes;
+}
+
+// Com mais de uma certa: só é acerto com todas as certas marcadas e nenhuma errada. `marcadas`: posições (Set) em `opcoes`.
+export function confereMarcadas(opcoes, marcadas) {
+  const total = opcoes.filter((o) => o.certa).length;
+  const acertos = opcoes.filter((o, i) => o.certa && marcadas.has(i)).length;
+  return { acertou: acertos === total && marcadas.size === total, acertos, total };
 }
 
 // Baralhos e grupos podem ter o mesmo nome em grupos diferentes (Espanhol › Verbos e Inglês › Verbos);

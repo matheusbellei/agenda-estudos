@@ -4,7 +4,7 @@ import { registrarTela, irPara } from './casca.js';
 import { criar } from './bloco.js';
 import { hojeDoApp } from './hoje-do-app.js';
 import { marcacaoParaHtml } from '../regras/marcacao.js';
-import { filaDaSessao, filaDoGrupo, limitesDe, responder, pergunta, resposta, confereDigitados, respostasDoDigitar, opcoesDeAlternativas, dicaDoLado } from '../regras/flash.js';
+import { filaDaSessao, filaDoGrupo, limitesDe, responder, pergunta, resposta, confereDigitados, camposDoDigitar, opcoesDeAlternativas, confereMarcadas, certasDe, dicaDoLado } from '../regras/flash.js';
 
 let iniciar = null;
 
@@ -42,16 +42,18 @@ export function iniciarSessao({ estado }) {
   const dicaTexto = criar('div', { class: 'sessao-dica-texto' });
   const dicaEl = criar('div', { id: 'sessao-dica', class: 'sessao-dica', hidden: '' }, criar('i', { class: 'ti ti-bulb', 'aria-hidden': 'true' }), dicaTexto);
   const respostaEl = criar('div', { id: 'sessao-resposta', class: 'sessao-resposta', hidden: '' });
-  // "Digitar": um campo por resposta (o 1º mantém o id). Enter passa para o próximo; no último, confere.
+  // "Digitar": um campo por resposta (o 1º mantém o id), com o texto que vem antes dela já escrito em cima. Enter passa para o próximo; no último, confere.
   const listaDigitados = criar('div', { class: 'sessao-digitados' });
   const conferir = criar('button', { type: 'button', class: 'btn btn-principal', id: 'sessao-conferir', texto: 'Conferir' });
   const caixaDigitar = criar('div', { class: 'sessao-digitar' }, listaDigitados, conferir);
   const campos = () => [...listaDigitados.querySelectorAll('.sessao-digitado')];
-  function montarDigitados(n) {
-    listaDigitados.classList.toggle('varios', n > 1);
-    listaDigitados.replaceChildren(...Array.from({ length: n }, (_, i) => {
+  function montarDigitados(itens) {
+    const varios = itens.length > 1;
+    listaDigitados.classList.toggle('varios', varios);
+    listaDigitados.replaceChildren(...itens.map(({ antes }, i) => {
+      const nome = varios ? `Resposta ${i + 1}` : 'Resposta';
       const campo = criar('input', { type: 'text', class: 'sessao-digitado', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false',
-        placeholder: n > 1 ? `Resposta ${i + 1}` : 'Digite a resposta', 'aria-label': n > 1 ? `Resposta ${i + 1}` : 'Resposta' });
+        placeholder: varios && !antes ? nome : 'Digite a resposta', 'aria-label': antes ? `${antes} ${nome}` : nome });
       if (i === 0) campo.id = 'sessao-digitado';
       campo.addEventListener('keydown', (e) => {
         if (e.key !== 'Enter') return;
@@ -59,7 +61,9 @@ export function iniciarSessao({ estado }) {
         const prox = campos()[i + 1];
         if (prox) prox.focus(); else fazerConferencia();
       });
-      return n > 1 ? criar('div', { class: 'sessao-digitado-linha' }, criar('span', { class: 'resp-num', 'aria-hidden': 'true', texto: String(i + 1) }), campo) : campo;
+      if (!varios && !antes) return campo;
+      return criar(antes ? 'label' : 'div', { class: `sessao-digitado-linha${antes ? ' com-antes' : ''}` },
+        ...(varios ? [criar('span', { class: 'resp-num', 'aria-hidden': 'true', texto: String(i + 1) })] : []), ...(antes ? [criar('b', { class: 'sessao-antes', texto: antes })] : []), campo);
     }));
   }
   const resultado = criar('div', { id: 'sessao-resultado', class: 'sessao-resultado', hidden: '' });
@@ -99,7 +103,8 @@ export function iniciarSessao({ estado }) {
     html(perguntaEl, pergunta(item.flashcard, item.lado));
     dicaBotao.hidden = !dicaDoLado(item.flashcard, item.lado); dicaEl.hidden = true; dicaTexto.replaceChildren();
     respostaEl.hidden = true; respostaEl.replaceChildren();
-    caixaDigitar.hidden = !ehDigitar; montarDigitados(ehDigitar ? Math.max(1, respostasDoDigitar(item.flashcard).length) : 1);
+    const aDigitar = ehDigitar ? camposDoDigitar(item.flashcard) : [];
+    caixaDigitar.hidden = !ehDigitar; montarDigitados(aDigitar.length ? aDigitar : [{ antes: '' }]);
     resultado.hidden = true; continuar.hidden = true; digitarResultado = null;
     mostrar.hidden = ehDigitar || ehAlt; botoes.hidden = true; erro.textContent = '';
     caixaAlts.hidden = !ehAlt; caixaAlts.replaceChildren();
@@ -107,30 +112,53 @@ export function iniciarSessao({ estado }) {
     if (ehDigitar) campos()[0].focus();
   }
 
-  // "Escolher alternativa": tocar numa alternativa já responde. Depois: a certa fica verde, a escolhida errada fica rosa.
+  // "Escolher alternativa": com uma certa, tocar já responde. Com mais de uma, o cartão avisa quantas são: marca-se e toca-se em Conferir.
+  // Depois: as certas ficam verdes (a que não foi marcada diz "Faltou") e a marcada errada fica rosa.
   function desenharAlternativas(flashcard) {
     const opcoes = opcoesDeAlternativas(flashcard);
+    const total = opcoes.filter((o) => o.certa).length;
+    const varias = total > 1;
+    const marcadas = new Set();
+    const aviso = criar('div', { class: 'sessao-aviso' }, criar('i', { class: 'ti ti-checks', 'aria-hidden': 'true' }),
+      criar('div', {}, criar('b', { texto: `${total} alternativas certas.` }), criar('span', { texto: ` Marque as ${total} e toque em Conferir.` })));
+    const conferirAlts = criar('button', { type: 'button', class: 'btn btn-principal', id: 'sessao-alt-conferir' });
     const botoesAlt = opcoes.map((o, i) => {
-      const b = criar('button', { type: 'button', class: 'sessao-alt', 'data-certa': String(o.certa) },
+      const b = criar('button', { type: 'button', class: 'sessao-alt', 'data-certa': String(o.certa), ...(varias ? { 'aria-pressed': 'false' } : {}) },
         criar('b', { class: 'sessao-alt-letra', texto: String.fromCharCode(65 + i) }), criar('span', { texto: o.texto }), criar('i', { class: 'sessao-alt-marca', 'aria-hidden': 'true' }));
       b.addEventListener('click', () => {
         if (digitarResultado) return;
-        digitarResultado = { acertou: o.certa };
-        botoesAlt.forEach((x, j) => {
-          x.disabled = true;
-          const certa = opcoes[j].certa; const escolhida = x === b;
-          x.classList.add(certa ? 'certa' : escolhida ? 'errada' : 'apagada');
-          x.querySelector('.sessao-alt-marca').textContent = certa ? '✓' : escolhida ? '✕' : '';
-        });
-        const certaTexto = opcoes.find((x) => x.certa).texto;
-        resultado.replaceChildren(
-          criar('b', { class: o.certa ? 'sessao-certo' : 'sessao-errado', texto: o.certa ? 'Acertou' : 'Errou' }),
-          ...(o.certa ? [] : [criar('div', {}, criar('span', { class: 'suave', texto: 'Certa: ' }), criar('span', { texto: certaTexto }))]));
-        resultado.hidden = false; continuar.hidden = false; continuar.focus();
+        if (!marcadas.delete(i)) marcadas.add(i);
+        if (!varias) { revelarAlternativas(); return; }
+        b.setAttribute('aria-pressed', String(marcadas.has(i)));
+        contarMarcadas();
       });
       return b;
     });
-    caixaAlts.replaceChildren(...botoesAlt);
+    function contarMarcadas() {
+      const n = marcadas.size;
+      conferirAlts.disabled = !n || n > total;
+      conferirAlts.textContent = !n ? 'Conferir' : n > total ? `São só ${total}: desmarque ${n - total}` : `Conferir · ${n} de ${total}`;
+    }
+    function revelarAlternativas() {
+      const { acertou, acertos } = confereMarcadas(opcoes, marcadas);
+      digitarResultado = { acertou };
+      botoesAlt.forEach((x, j) => {
+        x.disabled = true;
+        const { certa } = opcoes[j]; const escolhida = marcadas.has(j); const faltou = varias && certa && !escolhida;
+        x.classList.add(faltou ? 'faltou' : certa ? 'certa' : escolhida ? 'errada' : 'apagada');
+        x.querySelector('.sessao-alt-marca').textContent = faltou ? 'Faltou' : certa ? '✓' : escolhida ? '✕' : '';
+      });
+      aviso.classList.add('conferido'); conferirAlts.remove();
+      const certas = new Intl.ListFormat('pt-BR').format(certasDe(flashcard));
+      resultado.replaceChildren(
+        criar('b', { class: acertou ? 'sessao-certo' : 'sessao-errado', texto: acertou ? 'Acertou' : varias ? `Errou · ${acertos} de ${total}` : 'Errou' }),
+        ...(acertou ? [] : [criar('div', {}, criar('span', { class: 'suave', texto: varias ? 'Certas: ' : 'Certa: ' }), criar('span', { texto: certas }))]));
+      resultado.hidden = false; continuar.hidden = false; continuar.focus();
+    }
+    conferirAlts.addEventListener('click', revelarAlternativas);
+    contarMarcadas();
+    caixaAlts.classList.toggle('varias', varias);
+    caixaAlts.replaceChildren(...(varias ? [aviso, ...botoesAlt, conferirAlts] : botoesAlt));
   }
 
   function revelar() {
@@ -183,7 +211,8 @@ export function iniciarSessao({ estado }) {
     } else {
       resultado.replaceChildren(cabeca, ...c.itens.map((it, i) => criar('div', { class: 'sessao-resp-linha' },
         criar('span', { class: it.acertou ? 'sessao-certo' : 'sessao-errado', 'aria-label': it.acertou ? 'certa' : 'errada', texto: it.acertou ? '✓' : '✕' }),
-        criar('span', {}, `${i + 1}. `, ...(it.acertou ? [it.certa] : [...voce(it), criar('span', { class: 'suave', texto: ' · Certa: ' }), it.certa])))));
+        it.antes ? criar('div', {}, criar('b', { texto: it.antes }), ...(it.acertou ? [` ${it.certa}`] : [criar('div', {}, ...voce(it)), criar('div', {}, criar('span', { class: 'suave', texto: 'Certa: ' }), it.certa)]))
+          : criar('span', {}, `${i + 1}. `, ...(it.acertou ? [it.certa] : [...voce(it), criar('span', { class: 'suave', texto: ' · Certa: ' }), it.certa])))));
     }
     resultado.hidden = false; continuar.hidden = false; continuar.focus();
   }

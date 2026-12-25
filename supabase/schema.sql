@@ -686,6 +686,11 @@ create policy "apagar o meu" on public.modelos_flash for delete to authenticated
 -- Dica do flashcard (migracao-2026-12-dica-no-flashcard.sql): texto opcional que abre ao tocar em "Dica" no estudo.
 alter table public.flashcards add column if not exists dica text not null default '';
 
+-- Texto antes das respostas e mais de uma alternativa certa (migracao-2026-12-texto-antes-e-varias-certas.sql).
+-- `antes`: "Digitar", na mesma ordem das respostas (a do verso, depois as de `alternativas`). `certas`: "Escolher alternativa", as outras certas além da do verso.
+alter table public.flashcards add column if not exists antes text[] not null default '{}';
+alter table public.flashcards add column if not exists certas text[] not null default '{}';
+
 -- ============ Melhorias da revisão (migracao-2026-12-melhorias-da-revisao.sql) ============
 -- "Adiar 10 min": um por bloco e dia. Usar o mesmo link de novo só muda o horário.
 delete from public.adiamentos a using public.adiamentos b

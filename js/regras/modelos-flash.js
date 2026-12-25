@@ -82,15 +82,19 @@ export function infoDoNo(no, marcados, flashcards = []) {
   return estadoDoNo(no, marcados) === 'parte' ? `${marcadosAqui} de ${total}` : total;
 }
 
-// O esqueleto do que está marcado, com os ajustes de cada grupo e baralho; com os flashcards se pedir
-// (só o conteúdo: tipo, frente, verso e alternativas — nada do progresso). Card marcado vira baralho com o nome
+// O conteúdo de um flashcard (nada do progresso), para o modelo e para a cópia. A dica, o texto antes das respostas e as
+// outras certas só vão quando existem: sem eles, a gravação funciona mesmo num banco ainda sem essas colunas.
+const conteudoDe = (f) => ({ tipo: f.tipo || 'basico', frente: f.frente, verso: f.verso ?? '', alternativas: [...(f.alternativas || [])],
+  ...(f.dica ? { dica: f.dica } : {}), ...(f.antes?.length ? { antes: [...f.antes] } : {}), ...(f.certas?.length ? { certas: [...f.certas] } : {}) });
+
+// O esqueleto do que está marcado, com os ajustes de cada grupo e baralho; com os flashcards se pedir. Card marcado vira baralho com o nome
 // dele e os ajustes padrão; o card em si não muda.
 export function montarEstrutura({ baralhos = [], cards = [], flashcards = [] }, grupoId, marcados, { comFlashcards = false } = {}) {
   const porId = new Map(baralhos.map((b) => [b.id, b]));
   const raiz = porId.get(grupoId) || {};
   const conteudo = (no) => doNo(no, flashcards)
     .sort((a, b) => String(a.criado_em || '').localeCompare(String(b.criado_em || '')))
-    .map((f) => ({ tipo: f.tipo, frente: f.frente, verso: f.verso ?? '', alternativas: [...(f.alternativas || [])], ...(f.dica ? { dica: f.dica } : {}) }));
+    .map(conteudoDe);
   const montar = (nos) => {
     const vao = nos.filter((n) => estadoDoNo(n, marcados) !== 'nada');
     const usados = new Set(vao.filter((n) => !n.card).map((n) => chaveDoNome(n.nome)));
@@ -144,10 +148,7 @@ export function planoDeCriacao(estrutura, { nome, paiId = null }, novoId) {
         : { id, nome: n.nome, e_grupo: false, pai_id: pai, fator: n.fator ?? 2.5, novos_dia: n.novos_dia ?? 20, revisoes_dia: n.revisoes_dia ?? 200 });
       if (n.grupo) andar(n.filhos, id, nivel + 1);
       else {
-        for (const f of n.flashcards || []) {
-          // A dica só vai quando tem: sem ela, a gravação funciona mesmo num banco ainda sem a coluna.
-          flashcards.push({ baralho_id: id, card_id: null, tipo: f.tipo || 'basico', frente: f.frente, verso: f.verso ?? '', alternativas: [...(f.alternativas || [])], ...(f.dica ? { dica: f.dica } : {}) });
-        }
+        for (const f of n.flashcards || []) flashcards.push({ baralho_id: id, card_id: null, ...conteudoDe(f) });
       }
     }
   })(estrutura?.filhos, raizId, 1);
