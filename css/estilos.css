@@ -276,7 +276,7 @@ body.sem-rolagem { overflow: hidden; }
 /* Seção "Na agenda": cada botão com a explicação ao lado */
 .card-na-agenda { display: grid; gap: 10px; }
 .card-na-agenda:has(#card-estado-fixa:empty) { display: none; }
-.editor-simples { width: 100%; min-height: 120px; resize: vertical; background: var(--espuma); border: 1px solid var(--borda-campo); border-radius: 10px; padding: 10px 12px; font-family: var(--fonte); }
+.editor-simples { width: 100%; min-height: 120px; field-sizing: content; resize: vertical; background: var(--espuma); border: 1px solid var(--borda-campo); border-radius: 10px; padding: 10px 12px; font-family: var(--fonte); }
 .editor-simples:focus { outline: 2px solid var(--caramelo); }
 .grupo { margin-bottom: 14px; }
 .grupo-nome { margin-bottom: 6px; color: var(--mocha); }

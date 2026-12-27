@@ -25,6 +25,7 @@ function textoPlano(md) {
       .replace(/^\s*#{1,6}\s+/, '')
       .replace(/^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/, ''))
     .join(' ')
+    .replace(/<br\s*\/?>/gi, ' ') // linha em branco guardada pelo editor visual
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
     // Só marcas em par somem; `2*3` ou `window.__x` ficam como estão. A marca não pode colar em letra/dígito por fora.
     .replace(/(`+)(.+?)\1/g, '$2')
