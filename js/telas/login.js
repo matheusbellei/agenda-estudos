@@ -1,5 +1,7 @@
 // Tela de entrada: a semana atual com o dia de hoje marcado e o botão de mostrar a senha.
 import { isoDe, diasDaSemana } from '../regras/datas.js';
+import { visualAtual } from '../tema.js';
+import { desenhoDoTopo } from '../enfeites.js';
 
 const SIGLAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 
@@ -23,6 +25,10 @@ export function prepararLogin() {
   document.querySelector('#login-dia').textContent = textoDoDia(agora);
   document.querySelector('#login-semana').replaceChildren(...diasDaSemana(hoje).map((iso, i) =>
     item(iso === hoje ? 'hoje' : iso < hoje ? 'passou' : '', SIGLAS[i], String(Number(iso.slice(8))))));
+
+  // Faixa ilustrada do tema (no Café ela não aparece).
+  const v = visualAtual();
+  document.querySelector('#login-arte').innerHTML = desenhoDoTopo(v.tema, v.desenho, { diaDaSemana: agora.getDay() });
 
   const senha = document.querySelector('#login-senha');
   const ver = document.querySelector('#login-ver-senha');

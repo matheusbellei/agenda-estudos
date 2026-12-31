@@ -7,7 +7,9 @@ import { inicioDaSemana, isoDe } from '../regras/datas.js';
 import { planoDeImportacao } from '../regras/trello.js';
 import { blocosSemRepeticao } from '../regras/repeticao-antiga.js';
 import { TABELAS } from '../estado.js';
-import { temaAtual, aplicarTema } from '../tema.js';
+import { temaAtual, aplicarTema, visualAtual, aplicarVisual } from '../tema.js';
+import { TEMAS, DESENHOS } from '../temas-lista.js';
+import { desenhoDoTopo } from '../enfeites.js';
 
 const PALETA = [
   '#6F4E37', '#C68B59', '#B5543A', '#D9822B', '#C9A227', '#8A9A3B', '#5B7A3A', '#2F7D6D',
@@ -284,8 +286,44 @@ export function iniciarAjustes({ estado, store }) {
     }));
   const marcarTema = () => tema.querySelectorAll('[data-tema]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tema === temaAtual())));
   marcarTema();
-  const cartaoTema = criar('div', { class: 'cartao', id: 'aj-aparencia' }, criar('h2', { texto: 'Aparência' }), tema,
-    criar('p', { class: 'suave', texto: 'Automático segue o tema do celular ou do computador. A escolha fica guardada neste aparelho.' }));
+  // Tema, cor e (nos Azulejos) desenho: valem na hora. Cada cartão mostra um pedaço do próprio tema, na cor escolhida.
+  const temas = criar('div', { id: 'aj-temas', class: 'aj-temas', role: 'group', 'aria-label': 'Tema' });
+  const desenhos = criar('div', { id: 'aj-desenhos', class: 'aj-desenhos', role: 'group', 'aria-label': 'Desenho' });
+  const cores = criar('div', { id: 'aj-cores', class: 'aj-cores', role: 'group', 'aria-label': 'Cor' });
+  const corGuardada = {}; // a última cor vista em cada tema, para voltar a ela ao comparar temas
+  const amostra = (v) => {
+    const el = criar('span', { class: 'aj-amostra', 'aria-hidden': 'true', ...(v.cor ? { 'data-visual': v.tema, 'data-cor': v.cor, 'data-desenho': v.desenho || '' } : {}) });
+    el.innerHTML = desenhoDoTopo(v.tema, v.desenho || 'petala', { diaDaSemana: new Date().getDay() });
+    return el;
+  };
+  function marcarVisual() {
+    const v = visualAtual();
+    corGuardada[v.tema] = v.cor;
+    const escolher = (nova, filhos, ativo, marca) => {
+      const b = criar('button', { type: 'button', 'aria-pressed': String(ativo), ...marca }, ...filhos);
+      b.addEventListener('click', () => {
+        const dentro = b.parentElement;
+        aplicarVisual(nova);
+        marcarVisual();
+        [...dentro.children].find((x) => Object.keys(marca).every((k) => x.getAttribute(k) === marca[k]))?.focus({ preventScroll: true });
+      });
+      return b;
+    };
+    temas.replaceChildren(...[{ id: 'cafe', nome: 'Café', cores: [['']] }, ...TEMAS].map((t) => {
+      const nova = { tema: t.id, cor: corGuardada[t.id] || t.cores[0][0], desenho: v.desenho };
+      return escolher(nova, [amostra(nova), criar('span', { texto: t.nome })], t.id === v.tema, { 'data-visual-opcao': t.id });
+    }));
+    const lista = TEMAS.find((t) => t.id === v.tema)?.cores || [];
+    cores.replaceChildren(...lista.map(([id, nome, [a, b, c]]) => escolher({ ...v, cor: id },
+      [criar('i', { class: 'aj-cor', 'aria-hidden': 'true', style: `background:conic-gradient(${a} 0 50%, ${b} 0 75%, ${c} 0)` }), criar('span', { texto: nome })], id === v.cor, { 'data-cor-opcao': id })));
+    desenhos.replaceChildren(...(v.tema === 'azulejo' ? DESENHOS : []).map(([id, nome]) => escolher({ ...v, desenho: id }, [amostra({ ...v, desenho: id }), criar('span', { texto: nome })], id === v.desenho, { 'data-desenho-opcao': id })));
+    for (const el of [desenhos, cores]) { el.hidden = !el.children.length; el.previousElementSibling.hidden = el.hidden; }
+  }
+  const rotulo = (texto) => criar('p', { class: 'aj-rotulo', texto });
+  const cartaoTema = criar('div', { class: 'cartao', id: 'aj-aparencia' }, criar('h2', { texto: 'Aparência' }),
+    rotulo('Tema'), temas, rotulo('Desenho'), desenhos, rotulo('Cor'), cores, rotulo('Claro ou escuro'), tema,
+    criar('p', { class: 'suave', texto: 'Automático segue o celular ou o computador. As escolhas ficam guardadas neste aparelho.' }));
+  marcarVisual();
   const fcNovos = criar('input', { id: 'aj-flash-card-novos', type: 'number', min: '0', max: '999', inputmode: 'numeric' });
   const fcRevisoes = criar('input', { id: 'aj-flash-card-revisoes', type: 'number', min: '0', max: '9999', inputmode: 'numeric' });
   const fcFator = criar('input', { id: 'aj-flash-card-fator', type: 'number', min: '1.3', max: '5', step: '0.1', inputmode: 'decimal' });

@@ -42,7 +42,7 @@ A publishable key é pública por natureza. Nunca coloque a *secret key* nem a s
 1. Crie um repositório **público** no GitHub (ex.: `agenda-estudos`).
 2. Publique o código no branch `main`, de um destes jeitos:
    - **Com git** (recomendado): na pasta do projeto, `git push` para o branch `main` do repositório. O git respeita o `.gitignore` e não envia pastas internas nem caches de teste.
-   - **Pelo site do GitHub** (**Add file → Upload files**): envie **somente** `index.html`, `manifest.webmanifest`, `sw.js`, as pastas `css/`, `js/`, `vendor/`, `icones/` e `supabase/`, o `README.md` e o `docs/DECISOES.md`. Não arraste a pasta inteira: o upload pelo site ignora o `.gitignore` e levaria pastas ocultas (como `.superpowers/` e `.git/`) e caches dos testes (`__pycache__`). Sem `css/`, `js/` e `vendor/` a tela fica em branco.
+   - **Pelo site do GitHub** (**Add file → Upload files**): envie **somente** `index.html`, `manifest.webmanifest`, `sw.js`, as pastas `css/`, `js/`, `temas/`, `vendor/`, `icones/` e `supabase/`, o `README.md` e o `docs/DECISOES.md`. Não arraste a pasta inteira: o upload pelo site ignora o `.gitignore` e levaria pastas ocultas (como `.superpowers/` e `.git/`) e caches dos testes (`__pycache__`). Sem `css/`, `js/`, `temas/` e `vendor/` a tela fica em branco.
 3. Em **Settings → Pages**, escolha **Deploy from a branch**, branch `main`, pasta `/ (root)` e salve. O GitHub Pages publica o que está em `main`.
 4. Em 1 a 2 minutos o app fica em `https://SEU-USUARIO.github.io/agenda-estudos/`.
 5. No Supabase, em **Authentication → URL Configuration**, coloque esse endereço em **Site URL**.
