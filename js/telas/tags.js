@@ -196,10 +196,11 @@ export function iniciarTags({ estado }) {
       erro, criar('div', { class: 'linha-botoes' }, confirmar, cancelar));
   }
 
+  const corDaTag = (tag) => (/^#[0-9a-f]{6}$/i.test(tag.color || '') ? tag.color : '#6F4E37');
   function bolinha(tag) {
     const b = criar('span', { class: 'tag-bolinha', 'aria-hidden': 'true' },
       criar('i', { class: `ti ti-${/^[a-z0-9-]{1,40}$/.test(tag.icon || '') ? tag.icon : 'tag'}` }));
-    const cor = /^#[0-9a-f]{6}$/i.test(tag.color || '') ? tag.color : '#6F4E37';
+    const cor = corDaTag(tag);
     b.style.background = cor;
     b.style.color = corDoTexto(cor.toUpperCase());
     return b;
@@ -236,7 +237,7 @@ export function iniciarTags({ estado }) {
     }
     lista.replaceChildren(...maes.map((t) => {
       const subs = todas.filter((c) => c.parent_id === t.id).sort(porNome);
-      const bloco = criar('div', { class: `cartao tag-bloco${t.archived ? ' tag-arquivada' : ''}`, 'data-tag': t.id },
+      const bloco = criar('div', { class: `cartao tag-bloco${t.archived ? ' tag-arquivada' : ''}`, 'data-tag': t.id, style: `--cor: ${corDaTag(t)}` },
         criar('div', { class: 'tag-topo' }, bolinha(t), criar('span', { class: 'tag-nome', texto: t.name }), ...marcas(t), ...acoes(t)),
         ...(t.archived ? [criar('div', { class: 'suave', texto: 'Arquivada' })] : []),
         criar('div', { class: 'tag-subs' }, ...subs.map((s) => criar('div', { class: `tag-linha sub-linha${s.archived ? ' tag-arquivada' : ''}`, 'data-tag': s.id },
