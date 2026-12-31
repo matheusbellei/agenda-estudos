@@ -211,15 +211,17 @@ function doLadrilho() {
   return { svg: `${cabecalho(96, 96)}${s}</svg>`, l: 56, a: 56 };
 }
 
-// ---- Formas: sol atrás dos morros. Sumi-ê: galho de ameixeira em tinta, com as flores à parte (na cor da tag).
+// ---- Formas: sol atrás dos morros. Sumi-ê: galho de ameixeira em tinta, com as flores na cor da tag.
 const FORMAS = `${cabecalho(96, 40)}<circle cx='60' cy='21' r='16' opacity='.55'/><path d='M8 40C24 22 38 32 54 27C70 22 80 13 96 17V40z' opacity='.5'/><path d='M34 40C48 29 62 37 76 33C86 30 91 31 96 27V40z'/></svg>`;
 function flor(x, y, s) {
   let o = '';
   for (let i = 0; i < 5; i++) { const a = ((-90 + 72 * i) * Math.PI) / 180; o += `M${(x + s * 0.72 * Math.cos(a) - s * 0.55).toFixed(1)} ${(y + s * 0.72 * Math.sin(a)).toFixed(1)}a${(s * 0.55).toFixed(1)} ${(s * 0.55).toFixed(1)} 0 1 0 ${(s * 1.1).toFixed(1)} 0a${(s * 0.55).toFixed(1)} ${(s * 0.55).toFixed(1)} 0 1 0 -${(s * 1.1).toFixed(1)} 0z`; }
   return o;
 }
-const GALHO = `${cabecalho(96, 44)}<path d='M96 4C84 7 78 13 68 15C56 17 48 22 38 24C28 26 20 26 10 32C20 30 30 30 39 28C50 26 58 21 69 20C80 18 88 14 96 13zM69 17C66 25 62 28 57 35C64 31 69 26 73 18zM48 23C45 16 40 13 35 8C38 16 41 21 45 26zM82 11C82 20 85 25 86 33C90 25 88 18 88 9z'/></svg>`;
-const FLORES = `${cabecalho(96, 44)}<path d='${[[13, 31, 6.6], [57, 35, 6.2], [36, 9, 6.2], [73, 13, 5.2], [87, 34, 4]].map((f) => flor(...f)).join('')}'/></svg>`;
+const FLORES = [[13, 31, 6.6], [57, 35, 6.2], [36, 9, 6.2], [73, 13, 5.2], [87, 34, 4]]; // x, y e tamanho
+const GALHO = `${cabecalho(96, 44)}<path d='M96 4C84 7 78 13 68 15C56 17 48 22 38 24C28 26 20 26 10 32C20 30 30 30 39 28C50 26 58 21 69 20C80 18 88 14 96 13zM69 17C66 25 62 28 57 35C64 31 69 26 73 18zM48 23C45 16 40 13 35 8C38 16 41 21 45 26zM82 11C82 20 85 25 86 33C90 25 88 18 88 9z' opacity='.4'/><path d='${FLORES.map((f) => flor(...f)).join('')}'/></svg>`;
+// A máscara tem uma cor só: estas manchas pintam a cor da tag em volta de cada flor, e o resto fica na cor da tinta.
+const manchas = FLORES.map(([x, y, s]) => `radial-gradient(${((s * 145) / 96).toFixed(1)}% ${((s * 145) / 44).toFixed(1)}% at ${((x * 100) / 96).toFixed(1)}% ${((y * 100) / 44).toFixed(1)}%, var(--cor, var(--sol)) 99%, transparent)`).join(', ');
 const PINCEL = `${cabecalho(300, 8, " preserveAspectRatio='none'")}<path d='M0 3.4C20 .6 60 1.6 110 1.2C170 .7 230 .4 300 2.2L292 3.4L298 4.6C240 5.4 180 5 120 6C70 6.8 30 7.6 4 6.4L10 5z'/></svg>`;
 
 const saida = [];
@@ -233,7 +235,8 @@ for (const [tema, d] of Object.entries(PIXEL)) {
 }
 for (const desenho of ['petala', 'estrela', 'escama', 'ladrilho']) { const f = desenho === 'ladrilho' ? doLadrilho() : doAzulejo(desenho); bloco(`[data-desenho="${desenho}"]`, { estampa: uri(f.svg), 'estampa-t': tamanho(f) }); }
 bloco('[data-visual="formas"]', { estampa: uri(FORMAS), 'estampa-t': '96px 40px', 'estampa-p-t': '53px 22px' });
-bloco('[data-visual="sumi"]', { estampa: uri(GALHO), 'estampa-t': '96px 44px', 'estampa-p-t': '52px 24px', flores: uri(FLORES), alto: uri(PINCEL) });
+bloco('[data-visual="sumi"]', { estampa: uri(GALHO), 'estampa-t': '96px 44px', 'estampa-p-t': '52px 24px', alto: uri(PINCEL) });
+bloco('[data-visual="sumi"] :is(.bloco, .tag-bloco, .baralho-item)', { flores: manchas });
 const arquivo = new URL('../css/temas-estampas.css', import.meta.url);
 writeFileSync(arquivo, `/* Desenhos pequenos dos temas, como máscaras (só a forma). Arquivo gerado por scripts/gerar-estampas.mjs: mude lá, não aqui. */\n${saida.join('\n')}\n`);
 console.log('css/temas-estampas.css', saida.join('\n').length, 'letras');

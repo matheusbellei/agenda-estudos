@@ -85,64 +85,64 @@
    Cada tema só escolhe, por variáveis: --forma e --forma-t (qual desenho e o tamanho), --lado e --chao (distância da direita e de baixo),
    --tom (a cor) e --forca (a opacidade). */
 @supports (mask-composite: intersect) {
-  [data-visual] :is(.dia-blocos .bloco, .tag-bloco, .baralho-item) { isolation: isolate; }
-  [data-visual] :is(.tag-bloco, .baralho-item) { position: relative; --tom: var(--cor, var(--caramelo)); --forca: .3; }
-  [data-visual] :is(.dia-blocos .bloco:not(.bloco-fundo, .bloco-substituido, :has(> .bloco-nota)), .tag-bloco:not(.tag-arquivada), .baralho-item)::after,
-  [data-visual="sumi"] :is(.dia-blocos .bloco:not(.bloco-fundo, .bloco-substituido, :has(> .bloco-nota)), .tag-bloco:not(.tag-arquivada), .baralho-item)::before {
-    content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; background: var(--tom, currentColor); opacity: var(--forca, .24);
-    mask: var(--forma, var(--estampa)) right var(--lado, 0px) bottom var(--chao, 0px) / var(--forma-t, var(--estampa-t)) no-repeat; }
-  /* Blocos de uma linha e baralhos levam o desenho pequeno (nos baralhos ele cabe embaixo do botão Estudar, longe do texto). */
+  [data-visual] :is(.dia-blocos .bloco:not(.bloco-fundo, .bloco-substituido), .tag-bloco:not(.tag-arquivada), .baralho-item)::after {
+    --onde: calc(100% - var(--lado, 0px)) calc(100% - var(--chao, 0px)); pointer-events: none; opacity: var(--forca, .24);
+    background: var(--flores, none) var(--tom, currentColor); background-position: var(--onde); background-size: var(--forma-t, var(--estampa-t)); background-repeat: no-repeat;
+    mask: var(--forma, var(--estampa)) var(--onde) / var(--forma-t, var(--estampa-t)) no-repeat; }
+  /* Tags e baralhos: no canto de baixo, atrás de tudo (nos baralhos, pequeno, para caber embaixo do botão Estudar). */
+  [data-visual] :is(.tag-bloco, .baralho-item) { position: relative; isolation: isolate; --tom: var(--cor, var(--caramelo)); --forca: .3; }
+  [data-visual] :is(.tag-bloco, .baralho-item)::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; }
   [data-visual] :is(.bloco-curto, .baralho-item)::after { --forma: var(--estampa-p, var(--estampa)); --forma-t: var(--estampa-p-t, var(--estampa-t)); }
+
+  /* Agenda, bloco só com horário e título: o desenho ocupa o espaço que sobra embaixo do texto.
+     Quando não sobra o bastante (--alt), ele quebra para fora do bloco e some: nunca fica por baixo do texto. */
+  [data-visual] .dia-blocos .bloco { --px: 14px; --py: 10px; --alt: 38px; }
+  [data-visual] .dia-blocos .bloco-uma-hora { --alt: 33px; --sobe: -8px; }
+  [data-visual] .dia-blocos .bloco:not(.bloco-curto):has(> .bloco-cabeca:last-child) { flex-wrap: wrap; }
+  [data-visual] .dia-blocos .bloco:not(.bloco-curto) > .bloco-cabeca:last-child { width: 100%; }
+  [data-visual] .dia-blocos .bloco:not(.bloco-curto):has(> .bloco-cabeca:last-child)::after { content: ''; order: 2; flex: 1 0 var(--alt); width: calc(100% + 2 * var(--px)); margin: var(--sobe, 0px) calc(-1 * var(--px)) calc(-1 * var(--py)); }
+  /* Bloco de uma linha, ainda por fazer (sem o sinal do lado): a mesma ideia, à direita do título (--vaga). */
+  [data-visual] .dia-blocos .bloco-curto { --vaga: 58px; }
+  [data-visual] .dia-blocos .bloco-curto:has(> .bloco-cabeca:only-child) { flex-wrap: wrap; }
+  [data-visual] .dia-blocos .bloco-curto > .bloco-cabeca:only-child { flex: 1 1 auto; max-width: 100%; height: 100%; }
+  [data-visual] .dia-blocos .bloco-curto:has(> .bloco-cabeca:only-child)::after { content: ''; flex: 0 0 var(--vaga); height: 100%; margin-right: calc(-1 * var(--px)); }
+
   /* Em pixel, o castelo e os livros ficam de pé no chão do bloco, e o dragão voa um pouco acima. */
-  :is([data-visual="castelo"], [data-visual="biblioteca"]) :is(.bloco, .tag-bloco, .baralho-item) { --lado: 12px; }
-  :is([data-visual="castelo"], [data-visual="biblioteca"]) .bloco-planejado { --chao: 4px; }
-  [data-visual="reino"] :is(.bloco, .tag-bloco, .baralho-item) { --lado: 12px; --chao: 9px; }
+  :is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) :is(.bloco, .tag-bloco, .baralho-item) { --lado: 12px; }
+  :is([data-visual="castelo"], [data-visual="biblioteca"]) .bloco-planejado:not(.bloco-uma-hora) { --chao: 4px; }
+  [data-visual="castelo"] .dia-blocos .bloco-curto { --vaga: 68px; }
+  [data-visual="biblioteca"] .dia-blocos .bloco-curto { --vaga: 62px; }
+  [data-visual="reino"] :is(.bloco:not(.bloco-uma-hora, .bloco-curto), .tag-bloco) { --chao: 8px; --alt: 42px; }
   [data-visual="reino"] .bloco-curto { --chao: 3px; }
   [data-visual="reino"] .baralho-item { --chao: 1px; }
   /* Azulejos: as peças cobrem o canto e somem em direção ao texto. */
-  [data-visual="azulejo"] :is(.dia-blocos .bloco:not(.bloco-fundo, .bloco-substituido, :has(> .bloco-nota)), .tag-bloco:not(.tag-arquivada), .baralho-item)::after {
-    mask: var(--estampa) right bottom / var(--estampa-t), radial-gradient(var(--canto, 130px 84px) at 100% 100%, #000 34%, transparent); mask-composite: intersect; }
-  [data-visual="azulejo"] .bloco { --canto: 130px 110px; }
-  [data-visual="azulejo"] .bloco-curto { --canto: 96px 110px; }
-  [data-visual="azulejo"] .tag-bloco { --canto: 130px 62px; }
-  [data-visual="azulejo"] .baralho-item { --canto: 130px 56px; }
+  [data-visual="azulejo"] :is(.dia-blocos .bloco:not(.bloco-fundo, .bloco-substituido), .tag-bloco:not(.tag-arquivada), .baralho-item)::after {
+    mask: var(--estampa) right bottom / var(--estampa-t), radial-gradient(var(--canto, 130px 62px) at 100% 100%, #000 34%, transparent); mask-composite: intersect; }
+  [data-visual="azulejo"] .bloco { --canto: 130px 100%; }
+  [data-visual="azulejo"] .bloco-curto { --canto: 90px 200%; --vaga: 76px !important; }
   /* Minimalistas: na cor da tag. No Sumi-ê, o galho é de tinta e só as flores levam a cor. */
   [data-visual="formas"] .bloco-cat { --tom: var(--cor); --forca: .4; }
-  [data-visual="sumi"] .bloco { --chao: 4px; }
-  [data-visual="sumi"] :is(.bloco, .tag-bloco, .baralho-item)::after { --tom: var(--tinta); }
-  [data-visual="sumi"] :is(.bloco, .tag-bloco, .baralho-item)::before { --forma: var(--flores); --tom: var(--cor, var(--sol)); --forca: .75; }
-  [data-visual="sumi"] :is(.baralho-item, .bloco-curto)::before { --forma-t: var(--estampa-p-t); }
-  /* Celular, bloco de uma linha: o desenho só entra se sobrar espaço depois do título (sem espaço, ele quebra para fora do bloco e some). */
+  [data-visual="formas"] .dia-blocos .bloco-uma-hora::after { --forma-t: 72px 30px; }
+  [data-visual="sumi"] :is(.dia-blocos .bloco, .tag-bloco, .baralho-item) { --tom: var(--tinta); --forca: .75; }
+  [data-visual="sumi"] .dia-blocos .bloco { --alt: 46px; --sobe: -6px; --chao: 2px; }
+  [data-visual="sumi"] .dia-blocos .bloco-uma-hora { --alt: 33px; --sobe: -8px; }
+  [data-visual="sumi"] .dia-blocos .bloco-uma-hora::after { --forma-t: 66px 30px; }
+
+  /* Bloco com etiqueta (Falta compensar...): no celular vai o desenho pequeno, ao lado dela. */
   @media (max-width: 700px) {
-    [data-visual] .dia-blocos .bloco-curto { flex-wrap: wrap; --vaga: 58px; }
-    [data-visual="castelo"] .dia-blocos .bloco-curto { --vaga: 68px; }
-    [data-visual="biblioteca"] .dia-blocos .bloco-curto { --vaga: 62px; }
-    [data-visual="azulejo"] .dia-blocos .bloco-curto { --vaga: 76px; }
-    /* Uma hora: o desenho baixa até ficar todo embaixo da linha do título. Com etiqueta, vai o pequeno, ao lado dela. */
-    [data-visual="azulejo"] .bloco-uma-hora { --canto: 130px 62px; }
-    [data-visual="reino"] .bloco-uma-hora { --chao: 4px; }
-    [data-visual="formas"] .bloco-uma-hora::after { --forma-t: 72px 30px; }
-    [data-visual="sumi"] .bloco-uma-hora::after, [data-visual="sumi"] .bloco-uma-hora::before { --forma-t: 66px 30px; }
-    [data-visual] .bloco:has(> .bloco-etiqueta)::after { --forma: var(--estampa-p, var(--estampa)); --forma-t: var(--estampa-p-t, var(--estampa-t)); }
-    [data-visual="sumi"] .bloco:has(> .bloco-etiqueta)::before { --forma-t: var(--estampa-p-t); }
-    [data-visual="azulejo"] .bloco:has(> .bloco-etiqueta) { --canto: 84px 50px; }
-    [data-visual] .bloco-etiqueta { max-width: calc(100% - 64px); }
-    [data-visual] .dia-blocos .bloco-curto .bloco-cabeca { flex: 1 1 auto; max-width: 100%; height: 100%; }
-    [data-visual] .dia-blocos .bloco-curto.bloco-planejado::after, [data-visual="sumi"] .dia-blocos .bloco-curto.bloco-planejado::before { position: static; order: 2; flex: 0 0 var(--vaga); height: 100%; margin-right: -14px; }
-    [data-visual="sumi"] .dia-blocos .bloco-curto.bloco-planejado::before { margin-right: -66px; }
-    [data-visual] .dia-blocos .bloco-curto:not(.bloco-planejado)::after, [data-visual="sumi"] .dia-blocos .bloco-curto:not(.bloco-planejado)::before { content: none; }
+    [data-visual] .dia-blocos .bloco:has(> .bloco-etiqueta:last-child)::after { content: ''; position: absolute; right: 0; bottom: 0; width: 66px; height: 28px; --chao: 0px; --canto: 66px 40px; --forma: var(--estampa-p, var(--estampa)); --forma-t: var(--estampa-p-t, var(--estampa-t)); }
+    [data-visual] .dia-blocos .bloco-etiqueta { max-width: calc(100% - 64px); }
   }
-  /* No computador as colunas são estreitas: os blocos de uma linha ou com etiqueta ficam sem desenho, e os de uma hora levam o pequeno. */
+  /* No computador as colunas são estreitas: os blocos de uma linha ficam sem desenho, e os de uma hora levam o pequeno. */
   @media (min-width: 701px) {
-    [data-visual] .dia-blocos .bloco:is(.bloco-curto, :has(> .bloco-etiqueta))::after, [data-visual="sumi"] .dia-blocos .bloco:is(.bloco-curto, :has(> .bloco-etiqueta))::before { display: none; }
-    [data-visual] .bloco-uma-hora::after { --forma: var(--estampa-p, var(--estampa)); --forma-t: var(--estampa-p-t, var(--estampa-t)); }
-    [data-visual="sumi"] .bloco-uma-hora::before { --forma-t: var(--estampa-p-t); }
-    [data-visual="azulejo"] .bloco { --canto: 116px 84px; }
-    [data-visual="azulejo"] .bloco-uma-hora { --canto: 100px 46px; }
+    [data-visual] .dia-blocos .bloco { --px: 12px; --py: 9px; }
+    [data-visual] .dia-blocos .bloco-curto:has(> .bloco-cabeca:only-child)::after { display: none; }
+    [data-visual] .dia-blocos .bloco.bloco-uma-hora { --alt: 26px; --sobe: -2px; }
+    [data-visual] .dia-blocos .bloco.bloco-uma-hora::after { --forma: var(--estampa-p, var(--estampa)); --forma-t: var(--estampa-p-t, var(--estampa-t)); }
   }
   @media (min-width: 701px) and (max-width: 1100px) {
-    [data-visual] .bloco::after { --forma: var(--estampa-p, var(--estampa)); --forma-t: var(--estampa-p-t, var(--estampa-t)); }
-    [data-visual="sumi"] .bloco::before { --forma-t: var(--estampa-p-t); }
+    [data-visual] .dia-blocos .bloco.bloco { --alt: 28px; }
+    [data-visual] .dia-blocos .bloco.bloco::after { --forma: var(--estampa-p, var(--estampa)); --forma-t: var(--estampa-p-t, var(--estampa-t)); }
   }
 }
 /* Tags: a marca de cada tag tem a forma do tema (escudo, ovo de dragão, livro, peça de azulejo, folha e carimbo). */
