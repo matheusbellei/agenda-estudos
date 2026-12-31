@@ -4,8 +4,10 @@ import { registrarTela, irPara } from './casca.js';
 import { criar, elementoBloco, abrirBloco, gravarBloco, ligarAbertura, ligarCabecaECorpo, mudarEstado } from './bloco.js';
 import { abrirPendencias, atualizarPendencias } from './pendencias.js';
 import { abrirJanela } from './janela.js';
-import { diasDaSemana, somaDias, isoDe, horaTexto, rotuloSemana, rotuloDia, DIAS_CURTOS, diaCurto, inicioDaSemana } from '../regras/datas.js';
+import { diasDaSemana, somaDias, isoDe, horaTexto, rotuloSemana, rotuloDia, DIAS_CURTOS, diaCurto, inicioDaSemana, MESES } from '../regras/datas.js';
 import { pendentes, podeCompensar } from '../regras/pendencias.js';
+import { visualAtual } from '../tema.js';
+import { desenhoDoTopo } from '../enfeites.js';
 import { blocosNoPeriodo, faixasDaSemana, limitesDoDia, posicionar, arrumarVertical, trechoVisivel, trechoLivreNoMinuto, inicioMaisUmaHora, trechosLivres, temBlocoAte, resumoDoDia, blocosParaMarcar, FIM_MADRUGADA } from '../regras/calendario.js';
 
 // Altura de cada faixa da grade: os blocos são desenhados numa camada por cima, proporcionais à duração.
@@ -29,6 +31,9 @@ export function escolherBloco(bloco) {
   escolhendo = bloco.id;
   irPara('semana');
 }
+
+// "28 dez": cabe numa linha entre as setas do celular.
+const semanaCurta = (iso) => `${Number(iso.slice(8))} ${MESES[Number(iso.slice(5, 7)) - 1].slice(0, 3)}`;
 
 const TEXTO_MARCAR = { done: 'cumpridos', missed: 'não cumpridos', planned: 'planejados' };
 
@@ -89,9 +94,24 @@ export function iniciarSemana({ estado }) {
     try { await voltar(); } catch (err) { avisar(err.message || 'Não foi possível desfazer.'); }
   });
 
+  // Topo ilustrado dos temas: o dia e quanto dele já foi cumprido. No Café, o CSS não o mostra.
+  const heroiArte = criar('div', { class: 'heroi-arte', 'aria-hidden': 'true' });
+  const heroiDia = criar('b');
+  const heroiResumo = criar('span');
+  const heroi = criar('div', { class: 'heroi', id: 'sem-heroi' }, heroiArte, criar('div', { class: 'heroi-placa' }, heroiDia, heroiResumo));
+  function desenharHeroi(iso, hojeIso) {
+    const v = visualAtual();
+    if (v.tema === 'cafe') { heroiArte.replaceChildren(); return; }
+    const r = resumoDoDia(blocosNoPeriodo(estado.dados.blocks, iso, iso), { passado: iso < hojeIso });
+    const [semana] = rotuloDia(iso).split('-');
+    heroiDia.textContent = `${semana[0].toUpperCase()}${semana.slice(1).split(',')[0]}, ${Number(iso.slice(8))}`;
+    heroiResumo.textContent = r.texto;
+    heroiArte.innerHTML = desenhoDoTopo(v.tema, v.desenho, { feito: r.pct / 100, diaDaSemana: new Date(`${iso}T12:00`).getDay() });
+  }
+
   const grade = criar('div', { class: 'semana-grade', id: 'sem-grade' });
   secao.replaceChildren(criar('div', { class: 'cal-layout' },
-    criar('div', { class: 'cal-principal' }, criar('div', { class: 'cal-cabeca' }, topo, faixaDeDias), criar('div', { class: 'semana-rolagem' }, grade), aviso, rodape)));
+    criar('div', { class: 'cal-principal' }, heroi, criar('div', { class: 'cal-cabeca' }, topo, faixaDeDias), criar('div', { class: 'semana-rolagem' }, grade), aviso, rodape)));
   estreito.addEventListener('change', () => { if (!secao.hidden) desenhar(); });
 
   // Camada de blocos de cada dia -> o que é preciso para achar a hora de um ponto tocado no corpo de um bloco.
@@ -224,7 +244,9 @@ export function iniciarSemana({ estado }) {
     const hojeIso = isoDe(new Date());
     const modoDia = estreito.matches;
     const dias = modoDia ? [diaSel] : dias7;
-    titulo.textContent = modoDia ? rotuloDia(diaSel) : rotuloSemana(dias7);
+    // No celular, com o topo ilustrado à vista (ele já diz o dia), o título mostra a semana.
+    titulo.replaceChildren(...(modoDia ? [criar('span', { class: 'titulo-dia', texto: rotuloDia(diaSel) }), criar('span', { class: 'titulo-semana', texto: `${semanaCurta(dias7[0])} a ${semanaCurta(dias7[6])}` })] : [rotuloSemana(dias7)]));
+    desenharHeroi(modoDia ? diaSel : hojeIso, hojeIso);
     secao.classList.toggle('modo-dia', modoDia);
     grade.classList.toggle('semana-grade-dia', modoDia);
     grade.style.gridTemplateColumns = modoDia ? '44px minmax(0, 1fr)' : '';

@@ -1,0 +1,251 @@
+/* Formas, letras e desenhos dos temas. Tudo aqui depende de [data-visual] no <html>: sem ele, vale o Café (só estilos.css).
+   As cores ficam em temas-cores.css; os desenhos em vetor, em js/enfeites.js; as cenas em pixel, na pasta temas/. */
+
+/* ===== Letras e cantos de cada tema ===== */
+:root[data-visual] { --altura-topo: 148px; --peso-titulo: 400; --t-barra: 20px; --t-titulo: 19px; --t-nome: 17px; --t-grande: 25px; --t-perg: 28px; --t-letreiro: 16px; }
+:root[data-visual="azulejo"][data-desenho="petala"] { --fonte-titulo: 'Young Serif', Georgia, serif; --r8: 9px 3px; --r10: 12px 4px; --r12: 14px 4px; --r14: 16px 4px; --r16: 26px 6px; --rp: 14px 5px; --raio: 20px 5px; --rfolha: 28px 6px 0 0; }
+:root[data-visual="azulejo"][data-desenho="estrela"] { --fonte-titulo: 'El Messiri', Georgia, serif; --peso-titulo: 600; --r8: 9px 9px 3px 3px; --r10: 12px 12px 4px 4px; --r12: 14px 14px 4px 4px; --r14: 16px 16px 4px 4px; --r16: 28px 28px 6px 6px; --rp: 14px 14px 5px 5px; --raio: 22px 22px 5px 5px; --rfolha: 32px 32px 0 0; }
+:root[data-visual="azulejo"][data-desenho="escama"] { --fonte-titulo: 'Gabriela', Georgia, serif; --r8: 3px 3px 9px 9px; --r10: 4px 4px 12px 12px; --r12: 4px 4px 14px 14px; --r14: 4px 4px 16px 16px; --r16: 6px 6px 28px 28px; --rp: 5px 5px 14px 14px; --raio: 5px 5px 22px 22px; --rfolha: 6px 6px 0 0; }
+:root[data-visual="azulejo"][data-desenho="ladrilho"] { --fonte-titulo: 'Jost', system-ui, sans-serif; --peso-titulo: 600; --r8: 0 0 9px 0; --r10: 0 0 13px 0; --r12: 0 0 15px 0; --r14: 0 0 18px 0; --r16: 0 0 30px 0; --rp: 0 0 13px 0; --raio: 0 0 24px 0; --rfolha: 0 30px 0 0; }
+:root[data-visual="formas"] { --fonte-titulo: 'Outfit', system-ui, sans-serif; --r8: 12px; --r10: 16px; --r12: 18px; --r14: 18px; --r16: 26px; --raio: 24px; --rfolha: 28px 28px 0 0; }
+:root[data-visual="sumi"] { --fonte-titulo: 'Shippori Mincho', Georgia, serif; --peso-titulo: 500; --r8: 2px 7px 3px 6px; --r10: 3px 10px 4px 9px; --r12: 3px 11px 4px 10px; --r14: 3px 12px 4px 11px; --r16: 4px 16px 5px 14px; --rp: 4px 14px 6px 12px; --raio: 4px 14px 5px 12px; --rfolha: 5px 18px 0 0; }
+:root:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) { --fonte-titulo: 'Jersey 10', system-ui, sans-serif; --letreiro: var(--fonte-titulo); --t-barra: 27px; --t-titulo: 26px; --t-nome: 24px; --t-grande: 34px; --t-perg: 34px; --t-letreiro: 24px;
+  --r8: 3px; --r10: 4px; --r12: 4px; --r14: 4px; --r16: 8px; --rp: 4px; --raio: 6px; --rc: 4px; --rfolha: 8px 8px 0 0; }
+:root[data-visual="castelo"] { --letreiro: 'Jacquard 24', Georgia, serif; --t-barra: 30px; }
+
+[data-visual] :is(h1, h2, #cabecalho-titulo, .coluna-nome, #card-titulo, .pop-valor, #pendencias-janela h3) { font-weight: var(--peso-titulo); letter-spacing: 0; }
+[data-visual] h2 { font-size: var(--t-titulo); }
+[data-visual] h1, [data-visual] .sessao-titulo { font-size: var(--t-grande); line-height: 1.15; }
+[data-visual] #cabecalho-titulo { font-size: var(--t-barra); line-height: 32px; font-family: var(--letreiro, var(--fonte-titulo)); }
+[data-visual] #card-titulo, [data-visual] .cal-topo h2, [data-visual] #pendencias-janela h3 { font-size: var(--t-titulo); line-height: 1.15; }
+[data-visual] .coluna-nome { font-size: var(--t-nome); line-height: 1.15; }
+[data-visual] .pop-valor { font-size: var(--t-grande); }
+[data-visual] :is(.login-marca h1) { font-family: var(--letreiro, var(--fonte-titulo)); font-size: calc(var(--t-grande) + 8px); }
+[data-visual] :is(.cal-dia-botao b, .dia-nome b, .login-semana li b) { font-family: var(--fonte-titulo); font-weight: var(--peso-titulo); font-size: var(--t-nome); line-height: 24px; }
+[data-visual] :is(.btn-principal, .btn-caramelo) { font-family: var(--fonte-titulo); font-weight: var(--peso-titulo); font-size: var(--t-letreiro); line-height: 1.3; }
+[data-visual] :is(.baralho-item, .flash-card-item, .pend, .baralho-grupo-linha) .btn-principal { padding-block: 7px; }
+
+/* A letra do desenho Estrela nasce alta: um respiro em cima centraliza o texto nos botões. */
+[data-desenho="estrela"] :is(.btn-principal, .btn-caramelo) { padding-top: 13px; padding-bottom: 7px; }
+@media (max-width: 359px) { [data-visual] .cal-rodape .btn { padding-inline: 8px; gap: 4px; } [data-visual] .cal-rodape .btn:not(.btn-caramelo) { font-size: 14px; } [data-visual] { --t-letreiro: min(20px, 1.3em); } }
+
+/* ===== Peças comuns ===== */
+[data-visual] .btn-principal { background: var(--caramelo); border-color: transparent; color: var(--sobre-caramelo); }
+@media (hover: hover) { [data-visual] .btn-principal:hover { background: var(--caramelo); filter: brightness(1.1); border-color: transparent; } }
+[data-visual] .btn { border-color: var(--linha); }
+[data-visual] .btn.perigo { border-color: var(--nao-feito); }
+[data-visual] :is(.cartao-check.feito) { color: var(--cumprido); }
+[data-visual] #menu .menu-contador { background: var(--barra-texto); color: var(--barra); }
+[data-visual] .card-progresso .barra-mini { background: var(--barra-realce); }
+[data-visual] .card-progresso .barra-mini > span { background: var(--barra-texto); }
+[data-visual] #menu { z-index: 1; }
+[data-visual] .dia.hoje .dia-nome b { background: var(--caramelo); color: var(--sobre-caramelo); }
+[data-visual] .bloco-sem-categoria:not(.bloco-fundo) { color: var(--espresso); }
+[data-visual] .madrugada { background: var(--espuma); }
+[data-visual] .notas-editor .toastui-editor-defaultUI { overflow: clip; }
+[data-visual] .notas-editor .toastui-editor-defaultUI-toolbar { border-radius: 0; }
+[data-visual] .resultado-titulo { font-weight: var(--peso-titulo); font-size: var(--t-nome); line-height: 1.2; }
+[data-visual] ::selection { background: rgba(var(--caramelo-rgb), .3); }
+
+/* Beirada decorada embaixo da barra, em todas as telas menos na Agenda (lá o desenho é o próprio topo). */
+[data-visual] :is(#cabecalho, .card-cabecalho)::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; pointer-events: none; }
+[data-visual] #cabecalho::after { z-index: 0; }
+[data-visual="azulejo"] .card-cabecalho::after { height: 3px; background: var(--extra); }
+#cabecalho-enfeite { display: none; }
+[data-visual="azulejo"] #cabecalho-enfeite { display: block; position: absolute; left: 0; right: 0; top: 100%; height: 24px; overflow: hidden; pointer-events: none; background: var(--heroi); }
+[data-visual="azulejo"] #cabecalho-enfeite svg { width: 200%; height: 48px; transform: scale(.5); transform-origin: 0 0; }
+[data-visual="castelo"] :is(#cabecalho, .card-cabecalho)::after { height: 8px; background: repeating-linear-gradient(90deg, var(--barra) 0 14px, transparent 14px 24px); }
+[data-visual="reino"] :is(#cabecalho, .card-cabecalho)::after { height: 10px; background: conic-gradient(from -45deg at 50% 100%, transparent 0 0), linear-gradient(135deg, var(--barra) 50%, transparent 50%) 0 0 / 10px 10px, linear-gradient(-135deg, var(--barra) 50%, transparent 50%) 0 0 / 10px 10px; border-top: 2px solid var(--corda); }
+[data-visual="biblioteca"] :is(#cabecalho, .card-cabecalho)::after { height: 6px; background: linear-gradient(var(--corda) 0 2px, #6B452C 2px 4px, #3A2419 4px); }
+[data-visual="formas"] :is(#cabecalho, .card-cabecalho)::after { height: 10px; background: radial-gradient(circle at 50% 0, var(--barra) 9px, transparent 9.6px) 0 0 / 24px 10px; }
+[data-visual="sumi"] :is(#cabecalho, .card-cabecalho)::after { height: 7px; margin: 0 12px; background: var(--tinta); opacity: .8; clip-path: polygon(0 45%, 6% 12%, 22% 26%, 41% 8%, 63% 22%, 84% 10%, 100% 38%, 91% 52%, 70% 62%, 48% 54%, 27% 78%, 9% 66%); }
+[data-visual]:is([data-visual="formas"], [data-visual="sumi"]) #menu { border-bottom: 1px solid var(--linha); }
+[data-visual] .card-corpo { padding-top: 24px; }
+[data-visual] main { padding-top: 26px; }
+[data-visual="azulejo"] main { padding-top: 40px; }
+
+/* Temas em pixel: cantos em degrau (onde o navegador sabe fazer; nos outros, canto pequeno) e sombra embaixo da peça. */
+@supports (corner-shape: notch) {
+  :is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) :is(button, .btn, .chip, .cartao, .cartao-card, .coluna, .bloco, .livre, input, select, textarea, .menu-folha, .pop, .chip-data, .data-btn, .escolha-botao, .escolha-lista, .sel-lista, .madrugada, .item, .anexo, .pend, .quadro-tags, .tag-bolinha, .cal-escolha, .login-form, .login-palco, .login-semana li, .sessao-alt, .sessao-alt-letra, .filtro-ativo, .modelo-abas, .org-abas, .aj-abas, .aj-amostra, .folha-card, .cal-pend-n, .fq-caixa, .agora span, .heroi-placa, .sessao-quadro) { corner-shape: notch; }
+  :is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) :is(.relogio, .relogio *) { corner-shape: round; }
+}
+:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) :is(.btn, .cal-dia-botao, .cartao-card, .chips-escolha button) { box-shadow: inset 0 -4px 0 rgba(20, 10, 30, .14); }
+:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) :is(.btn-principal, .btn-caramelo) { box-shadow: inset 0 -4px 0 rgba(20, 10, 30, .3); }
+:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .btn-texto { box-shadow: none; }
+:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .dia-blocos .bloco-planejado:not(.bloco-fundo) { box-shadow: inset 0 -4px 0 rgba(20, 10, 30, .18); }
+:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) :is(.coluna, .modelo-abas, .org-abas) { box-shadow: inset 0 4px 0 rgba(20, 10, 30, .08); }
+:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .agora::after { content: ''; position: absolute; right: 2px; top: -17px; width: 32px; height: 32px; background: var(--icone-agora) 0 0 / 32px; image-rendering: pixelated; }
+:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .dia-barra { height: 6px; }
+:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .fq-caixa { border-radius: 2px; }
+/* Quadro: cada lista tem no alto a marca do tema. */
+:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .coluna { border-top: 4px solid var(--corda); }
+[data-visual="azulejo"] .coluna { border-top: 5px solid var(--petala); }
+[data-visual="formas"] .coluna { border-top: 0; }
+[data-visual="sumi"] .coluna { border-top: 2px solid var(--tinta); }
+
+/* Minimalistas: blocos planejados em cor suave, com um ponto na cor da tag. */
+:is([data-visual="formas"], [data-visual="sumi"]) .dia-blocos .bloco-cat:not(.bloco-fundo) { background: color-mix(in srgb, var(--cor) 20%, var(--espuma)); color: var(--espresso); border-color: transparent !important; }
+:is([data-visual="formas"], [data-visual="sumi"])[data-tema="escuro"] .dia-blocos .bloco-cat:not(.bloco-fundo) { background: color-mix(in srgb, var(--cor) 34%, var(--espuma)); }
+:is([data-visual="formas"], [data-visual="sumi"]) .bloco-cat:not(.bloco-fundo) .bloco-titulo::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 7px; border-radius: 50%; background: var(--cor); }
+:is([data-visual="formas"], [data-visual="sumi"]) .dia-blocos .bloco-sobre.bloco-cat { border-color: color-mix(in srgb, var(--cor) 60%, var(--espuma)) !important; }
+
+/* ===== Topo ilustrado: Agenda e entrada ===== */
+.heroi, .titulo-semana, .login-arte { display: none; }
+[data-visual] .heroi { display: block; position: relative; flex: none; height: var(--altura-topo); overflow: hidden; background: var(--heroi, var(--creme)); color: var(--topo-texto); }
+.heroi-arte, .heroi-arte svg, .login-arte svg, .aj-amostra svg { position: absolute; inset: 0; }
+.arte-larga { width: 100%; height: 100%; }
+.arte-canto { left: auto !important; right: 0; width: 390px; height: 148px; }
+.arte-selo { inset: auto auto 6px 14px !important; width: 26px; height: 26px; }
+.heroi-placa { position: absolute; left: 16px; bottom: 26px; display: flex; flex-direction: column; font-size: 14px; line-height: 20px; }
+.heroi-placa b { font-family: var(--fonte-titulo); font-weight: var(--peso-titulo); font-size: 26px; line-height: 32px; }
+[data-visual="sumi"] .heroi-placa { bottom: 34px; }
+[data-visual="azulejo"] .heroi-arte { top: 52px; }
+[data-visual="azulejo"] .heroi::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 52px; background: var(--barra); }
+[data-visual="azulejo"] .heroi-placa { left: 0; top: 52px; bottom: 0; width: 196px; box-sizing: border-box; padding: 12px 16px; justify-content: center; background: var(--barra); color: var(--barra-texto); }
+[data-desenho="petala"] .heroi-placa { border-radius: 0 0 48px 0; }
+[data-desenho="estrela"] .heroi-placa { border-radius: 0 40px 40px 0; }
+[data-desenho="escama"] .heroi-placa { padding-right: 24px; -webkit-mask: radial-gradient(circle at 0 50%, #000 12px, transparent 12.5px) calc(100% + 12px) 0 / 24px 24px repeat-y, linear-gradient(#000 0 0) 0 0 / calc(100% - 12px) 100% no-repeat; mask: radial-gradient(circle at 0 50%, #000 12px, transparent 12.5px) calc(100% + 12px) 0 / 24px 24px repeat-y, linear-gradient(#000 0 0) 0 0 / calc(100% - 12px) 100% no-repeat; }
+[data-desenho="ladrilho"] .heroi-placa { clip-path: polygon(0 0, 100% 0, 100% 24px, calc(100% - 24px) 24px, calc(100% - 24px) 48px, calc(100% - 48px) 48px, calc(100% - 48px) 100%, 0 100%); }
+:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) :is(.heroi-arte, .login-arte) { background: var(--arte-topo) 100% 0 / 390px 296px; image-rendering: pixelated; }
+:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"])[data-tema="escuro"] :is(.heroi-arte, .login-arte) { background-position-y: -148px; }
+:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .heroi-placa { left: 12px; bottom: 14px; min-width: 148px; min-height: 56px; box-sizing: border-box; padding: 4px 16px 8px 14px; border-radius: 4px; background: var(--placa); color: var(--placa-texto); box-shadow: inset 0 -4px 0 rgba(20, 10, 30, .25); }
+:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .heroi-placa b { line-height: 26px; }
+/* Mais largo que o desenho do celular: a cena vira panorama. */
+@media (min-width: 391px) {
+  :is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) :is(.heroi-arte, .login-arte) { background-image: var(--arte-larga); background-size: 1920px 296px; background-position-x: right; }
+}
+@media (min-width: 701px) { .so-celular { display: none; } .arte-canto { right: 24px; } }
+@media (max-width: 700px) { .arte-larga { display: none; } }
+
+/* A Agenda dos temas ocupa a janela: o topo e a semana ficam à vista, e só os horários rolam. */
+[data-visual] body:has(#tela-semana:not([hidden])) #app:not([hidden]) { height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: clip; }
+[data-visual] body:has(#tela-semana:not([hidden])) #cabecalho { flex: none; background: transparent; color: var(--topo-texto); }
+[data-visual] body:has(#tela-semana:not([hidden])) #cabecalho .btn-icone { color: inherit; }
+[data-visual] body:has(#tela-semana:not([hidden])) #cabecalho-enfeite { display: none; }
+[data-visual] body:has(#tela-semana:not([hidden])) #cabecalho::after { display: none; }
+[data-visual] body:has(#tela-semana:not([hidden])) main { flex: 1; min-height: 0; width: 100%; max-width: none; margin: 0; padding: 0; }
+[data-visual] #tela-semana, [data-visual] #tela-semana .cal-layout { height: 100%; }
+[data-visual] #tela-semana .cal-layout { grid-template-rows: minmax(0, 1fr); }
+[data-visual] #tela-semana .cal-principal { height: 100%; display: flex; flex-direction: column; }
+[data-visual] .heroi { margin-top: -52px; }
+[data-visual] #tela-semana .cal-cabeca { flex: none; position: static; padding: 10px 16px 0; }
+[data-visual] #tela-semana .semana-rolagem { flex: 1; min-height: 0; margin: 0; padding: 0 16px 84px; overflow: hidden auto; overscroll-behavior: contain; }
+[data-visual] #tela-semana .faixa { scroll-margin-top: 56px; }
+@media (max-width: 700px) {
+  [data-visual] #tela-semana .semana-grade { border-top: 0; }
+  [data-visual] .cal-topo { margin-bottom: 8px; }
+  [data-visual] .cal-dias { margin-bottom: 6px; }
+  [data-visual] .cal-dia-botao { border-color: transparent; }
+  [data-visual] .cal-dia-botao.hoje:not(.ativo) { border: 1px dashed var(--caramelo); }
+  [data-visual] .cal-rodape { background: var(--creme); }
+}
+@media (min-width: 701px) {
+  [data-visual] { --altura-topo: 124px; }
+  [data-visual] .heroi-placa b { font-size: 25px; }
+  [data-visual="azulejo"] .heroi-placa { width: 230px; padding-block: 6px; }
+  :is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .heroi-arte { top: auto; bottom: 0; height: 148px; }
+  .heroi .arte-larga, .heroi .arte-canto { top: auto; bottom: 0; height: 148px; }
+  :is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .heroi-placa { left: 56px; bottom: 12px; }
+  [data-visual="formas"] .heroi-placa { bottom: 14px; }
+  [data-visual="sumi"] .heroi-placa { left: 50px; bottom: 14px; }
+  [data-visual] #tela-semana .semana-rolagem { padding-bottom: 24px; }
+  /* Os nomes dos dias continuam à vista ao rolar os horários. */
+  [data-visual] :is(.semana-canto, .dia-nome) { position: sticky; top: 0; z-index: 4; background: var(--creme); }
+  [data-visual] .semana-canto { z-index: 5; }
+  [data-visual] .dia.hoje .dia-nome { background: color-mix(in srgb, var(--caramelo) 16%, var(--creme)); }
+  [data-visual] #tela-semana .faixa { scroll-margin-top: 110px; }
+}
+/* Janela baixa (celular deitado, teclado aberto): some o desenho e a barra volta a ser lisa. */
+@media (max-height: 619px) {
+  [data-visual] .heroi { display: none; }
+  [data-visual] body:has(#tela-semana:not([hidden])) #cabecalho { background: var(--barra); color: var(--barra-texto); }
+}
+@media (min-height: 620px) and (max-width: 700px) {
+  [data-visual] .titulo-dia, [data-visual] .dia-nome .dia-resumo { display: none; }
+  [data-visual] .titulo-semana { display: inline; }
+}
+
+/* Entrada */
+[data-visual] .login-arte { display: block; position: absolute; left: 0; right: 0; top: 0; height: 148px; overflow: hidden; background-color: var(--heroi, transparent); }
+[data-visual="azulejo"] .login-arte { height: 96px; }
+[data-visual] #tela-login { position: relative; padding-top: 172px; align-items: start; }
+[data-visual="azulejo"] #tela-login { padding-top: 124px; }
+[data-visual] .login-icone { display: none; }
+[data-visual] .login-semana li.hoje { border-color: transparent; }
+[data-visual] .login-semana li.hoje, [data-visual] .login-semana li.hoje b { color: var(--barra-texto); }
+@media (max-width: 899px) { :is([data-visual="formas"], [data-visual="sumi"]) .login-semana li.hoje { background: var(--caramelo); color: var(--sobre-caramelo); } :is([data-visual="formas"], [data-visual="sumi"]) .login-semana li.hoje b { color: var(--sobre-caramelo); } }
+@media (min-width: 900px) {
+  [data-visual] #tela-login { align-items: center; }
+  [data-visual] .login-semana li.hoje, [data-visual] .login-semana li.hoje b { color: var(--sobre-caramelo); }
+  :is([data-visual="formas"], [data-visual="sumi"]) .login-marca { background: var(--latte); }
+}
+
+/* ===== Flashcard: a pergunta dentro do desenho ===== */
+.sessao-arte { display: none; }
+[data-visual] #tela-flash-sessao { max-width: 560px; margin-inline: auto; }
+[data-visual] .sessao-cartao { padding: 0 0 16px; gap: 10px; }
+[data-visual] .sessao-cartao > :not(.sessao-quadro) { margin-inline: 16px; }
+[data-visual] .sessao-cartao > .erro:empty { display: none; }
+[data-visual] .sessao-quadro { position: relative; height: 326px; margin-bottom: 4px; overflow: hidden; border-radius: inherit; border-bottom-left-radius: 0; border-bottom-right-radius: 0; color: var(--perg-texto); background: var(--perg-fundo); }
+[data-visual] .sessao-arte { display: block; position: absolute; inset: 0; }
+[data-visual] .sessao-arte svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+[data-visual] #sessao-pergunta { position: absolute; left: 50%; top: var(--py); width: var(--pw); height: var(--ph); margin-left: calc(var(--pw) / -2); box-sizing: border-box; display: grid; align-content: safe center; text-align: center; text-wrap: balance; overflow: hidden; font-family: var(--fonte-titulo); font-weight: var(--peso-titulo); font-size: var(--t-perg); line-height: 1.22; }
+[data-visual] #sessao-pergunta b, [data-visual] #sessao-pergunta strong { font-weight: inherit; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+[data-visual] #sessao-pergunta :is(ul, ol) { text-align: left; margin: 0; padding-left: 22px; }
+[data-visual] #sessao-pergunta p { margin: 0 0 4px; }
+[data-visual] .media #sessao-pergunta { font-size: calc(var(--t-perg) * .8); }
+[data-visual] .pequena #sessao-pergunta { font-size: calc(var(--t-perg) * .66); line-height: 1.28; }
+[data-visual="azulejo"] { --py: 36px; --pw: min(290px, 100% - 60px); --ph: 254px; }
+[data-visual="azulejo"] .sessao-arte { background: var(--heroi); }
+[data-visual="azulejo"] #sessao-pergunta { padding: 14px 18px; background: var(--perg-fundo); border-radius: var(--r16); }
+[data-visual="formas"] { --py: 66px; --pw: 214px; --ph: 176px; }
+[data-visual="sumi"] { --py: 66px; --pw: 206px; --ph: 190px; }
+[data-visual="castelo"] { --py: 36px; --pw: 208px; --ph: 176px; }
+[data-visual="reino"] { --py: 124px; --pw: 236px; --ph: 142px; }
+[data-visual="biblioteca"] { --py: 56px; --pw: 236px; --ph: 160px; }
+:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .sessao-arte { left: 50%; right: auto; width: 430px; margin-left: -215px; background: var(--arte-cartao) 0 0 / 860px 326px; image-rendering: pixelated; }
+:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"])[data-tema="escuro"] .sessao-arte { background-position-x: -430px; }
+/* Pergunta comprida: sem desenho, em papel liso, com o texto inteiro. */
+[data-visual] .sessao-quadro.longa { height: auto; }
+[data-visual] .longa .sessao-arte { display: none; }
+[data-visual] .longa #sessao-pergunta { position: static; width: auto; height: auto; margin: 0; padding: 20px 18px; text-align: left; text-wrap: pretty; font-family: var(--fonte); font-weight: 500; font-size: 19px; line-height: 1.45; background: none; }
+[data-visual] .longa #sessao-pergunta :is(b, strong) { font-weight: 700; text-decoration: none; }
+[data-visual] .sessao-alt-letra { font-family: var(--fonte-titulo); font-weight: var(--peso-titulo); font-size: var(--t-letreiro); }
+[data-visual] #sessao-continuar { justify-content: center; }
+[data-visual] .sessao-resultado { scroll-margin-bottom: 84px; }
+@media (max-width: 899px) {
+  /* O botão que segue para o próximo fica sempre ao alcance. */
+  [data-visual] :is(#sessao-continuar, #sessao-mostrar, .sessao-botoes) { position: sticky; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 3; }
+}
+@media (min-width: 900px) and (min-height: 620px) {
+  [data-visual] #tela-flash-sessao { max-width: 980px; }
+  [data-visual] .sessao-cartao:has(.sessao-quadro:not(.longa)) { grid-template-columns: 537px minmax(0, 1fr); gap: 10px 0; padding: 0; min-height: 489px; }
+  [data-visual] .sessao-cartao .sessao-quadro:not(.longa) { grid-row: 1 / span 20; height: 489px; margin: 0; border-radius: 0; --t-perg-g: calc(var(--t-perg) * 1.42); }
+  [data-visual] .sessao-cartao:has(.sessao-quadro:not(.longa)) > :nth-child(1 of :not(.sessao-quadro):not([hidden])) { margin-top: 20px; }
+  [data-visual] .sessao-quadro:not(.longa) #sessao-pergunta { top: calc(var(--py) * 1.5); width: calc(var(--pw) * 1.5); height: calc(var(--ph) * 1.5); margin-left: calc(var(--pw) * -.75); font-size: var(--t-perg-g); }
+  [data-visual] .media #sessao-pergunta { font-size: calc(var(--t-perg-g) * .8) !important; }
+  [data-visual] .pequena #sessao-pergunta { font-size: calc(var(--t-perg-g) * .62) !important; }
+  [data-visual="azulejo"] { --pw: 298px; }
+  :is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .sessao-arte { width: 645px; margin-left: -322.5px; background-size: 1290px 489px; }
+  :is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"])[data-tema="escuro"] .sessao-arte { background-position-x: -645px; }
+}
+
+/* ===== Configurações › Aparência (vale também no Café) ===== */
+#aj-aparencia .aj-rotulo { margin: 14px 0 6px; font-size: 13px; color: var(--texto-suave); }
+#aj-aparencia h2 + .aj-rotulo { margin-top: 0; }
+.aj-temas { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 10px; }
+.aj-desenhos { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
+.aj-cores { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
+:is(.aj-temas, .aj-desenhos, .aj-cores) button { display: grid; justify-items: center; align-content: start; gap: 6px; min-width: 0; padding: 6px 6px 8px; border: 2px solid transparent; border-radius: var(--r12, 12px); background: var(--creme); color: var(--espresso); font-size: 14px; }
+:is(.aj-temas, .aj-desenhos, .aj-cores) button[aria-pressed="true"] { border-color: var(--caramelo); font-weight: 600; }
+:is(.aj-temas, .aj-desenhos, .aj-cores) button:focus-visible { outline: 2px solid var(--caramelo); outline-offset: 2px; }
+.aj-amostra { position: relative; display: block; width: 100%; height: 74px; overflow: hidden; border-radius: var(--r8, 8px); background: var(--heroi, var(--creme)); }
+.aj-desenhos .aj-amostra { height: 48px; }
+.aj-amostra:not([data-visual]) { background: linear-gradient(#3B2416 0 22px, #F5EBDD 22px) ; }
+.aj-amostra:not([data-visual])::after { content: ''; position: absolute; left: 10px; right: 10px; top: 32px; height: 32px; background: linear-gradient(#C68B59 0 14px, transparent 14px 18px, #E8D3B9 18px); }
+.aj-amostra .arte-canto { inset: auto 0 0 auto !important; width: 195px; height: 74px; }
+.aj-amostra .arte-larga, .aj-amostra .arte-selo { display: none; }
+.aj-amostra .so-celular { display: inline; }
+.aj-amostra:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) { background: var(--arte-topo) 100% 0 / 195px 148px; image-rendering: pixelated; }
+[data-tema="escuro"] .aj-amostra:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) { background-position-y: -74px; }
+.aj-cor { width: 32px; height: 32px; border-radius: 50%; box-shadow: 0 0 0 1px var(--linha); }

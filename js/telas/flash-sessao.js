@@ -3,6 +3,8 @@
 import { registrarTela, irPara } from './casca.js';
 import { criar } from './bloco.js';
 import { hojeDoApp } from './hoje-do-app.js';
+import { visualAtual } from '../tema.js';
+import { desenhoDoCartao } from '../enfeites.js';
 import { marcacaoParaHtml } from '../regras/marcacao.js';
 import { filaDaSessao, filaDoGrupo, limitesDe, responder, pergunta, resposta, confereDigitados, camposDoDigitar, opcoesDeAlternativas, confereMarcadas, certasDe, dicaDoLado } from '../regras/flash.js';
 
@@ -35,6 +37,22 @@ export function iniciarSessao({ estado }) {
   const titulo = criar('h2', { class: 'sessao-titulo' });
   const restantes = criar('div', { id: 'sessao-restantes', class: 'suave' });
   const perguntaEl = criar('div', { id: 'sessao-pergunta', class: 'sessao-texto sessao-pergunta' });
+  // Nos temas, a pergunta fica dentro de um desenho. A letra diminui até caber; se nem assim couber, o cartão fica liso (classe "longa").
+  const arte = criar('div', { class: 'sessao-arte', 'aria-hidden': 'true' });
+  const quadro = criar('div', { class: 'sessao-quadro' }, arte, perguntaEl);
+  const TAMANHOS = ['', 'media', 'pequena', 'longa'];
+  function ajustarPergunta() {
+    quadro.classList.remove(...TAMANHOS.filter(Boolean));
+    if (visualAtual().tema === 'cafe' || !quadro.clientWidth) return;
+    for (const t of TAMANHOS) {
+      quadro.classList.remove(...TAMANHOS.filter(Boolean));
+      if (t) quadro.classList.add(t);
+      if (perguntaEl.scrollHeight <= perguntaEl.clientHeight + 1 && perguntaEl.scrollWidth <= perguntaEl.clientWidth + 1) return;
+    }
+  }
+  let larguraVista = 0;
+  new ResizeObserver(() => { if (quadro.clientWidth !== larguraVista) { larguraVista = quadro.clientWidth; ajustarPergunta(); } }).observe(quadro);
+  document.fonts?.addEventListener?.('loadingdone', ajustarPergunta);
   // Dica: o botão só aparece quando o flashcard tem dica; tocando, o texto abre no lugar dele e fica até o próximo
   // cartão (serve também de observação depois de responder). Não muda nada no acerto.
   const dicaBotao = criar('button', { type: 'button', class: 'btn sessao-dica-botao', id: 'sessao-dica-botao', hidden: '' },
@@ -78,9 +96,11 @@ export function iniciarSessao({ estado }) {
   const fimVoltar = criar('button', { type: 'button', class: 'btn btn-principal', texto: 'Voltar' });
   const fim = criar('div', { id: 'sessao-fim', class: 'cartao sessao-fim', hidden: '' }, criar('h3', { texto: 'Sessão concluída' }), resumo, fimVoltar);
   const sair = criar('button', { type: 'button', class: 'btn', id: 'sessao-sair', texto: 'Sair' });
-  const cartao = criar('div', { class: 'cartao sessao-cartao' }, perguntaEl, dicaBotao, dicaEl, respostaEl, caixaAlts, caixaDigitar, resultado, continuar, mostrar, botoes, erro);
+  const cartao = criar('div', { class: 'cartao sessao-cartao' }, quadro, dicaBotao, dicaEl, respostaEl, caixaAlts, caixaDigitar, resultado, continuar, mostrar, botoes, erro);
   secao.replaceChildren(criar('div', { class: 'sessao-topo' }, titulo, restantes, sair), cartao, fim);
 
+  // Nos temas, o botão Continuar fica preso embaixo no celular: o resultado sobe até aparecer acima dele.
+  const mostrarResultado = () => { if (visualAtual().tema !== 'cafe') resultado.scrollIntoView({ block: 'nearest' }); };
   let fila = []; let pos = 0; let voltarPara = 'flashcards';
   let revisados = 0; let acertosDePrimeira = 0; let ocupado = false; let hoje = '';
   let digitarResultado = null;
@@ -101,6 +121,7 @@ export function iniciarSessao({ estado }) {
     const ehDigitar = item.flashcard.tipo === 'digitar';
     const ehAlt = item.flashcard.tipo === 'alternativas';
     html(perguntaEl, pergunta(item.flashcard, item.lado));
+    ajustarPergunta();
     dicaBotao.hidden = !dicaDoLado(item.flashcard, item.lado); dicaEl.hidden = true; dicaTexto.replaceChildren();
     respostaEl.hidden = true; respostaEl.replaceChildren();
     const aDigitar = ehDigitar ? camposDoDigitar(item.flashcard) : [];
@@ -153,7 +174,7 @@ export function iniciarSessao({ estado }) {
       resultado.replaceChildren(
         criar('b', { class: acertou ? 'sessao-certo' : 'sessao-errado', texto: acertou ? 'Acertou' : varias ? `Errou · ${acertos} de ${total}` : 'Errou' }),
         ...(acertou ? [] : [criar('div', {}, criar('span', { class: 'suave', texto: varias ? 'Certas: ' : 'Certa: ' }), criar('span', { texto: certas }))]));
-      resultado.hidden = false; continuar.hidden = false; continuar.focus();
+      resultado.hidden = false; continuar.hidden = false; continuar.focus(); mostrarResultado();
     }
     conferirAlts.addEventListener('click', revelarAlternativas);
     contarMarcadas();
@@ -181,6 +202,8 @@ export function iniciarSessao({ estado }) {
       if (!acertou) fila.push({ ...item, registro: salvo });
       pos += 1;
       desenhar();
+      // Nos temas o cartão é mais alto: a próxima pergunta começa do topo.
+      if (visualAtual().tema !== 'cafe') window.scrollTo(0, 0);
     } catch (err) {
       erro.textContent = err.message || 'Não foi possível gravar a resposta. Tente de novo.';
     } finally { ocupado = false; }
@@ -214,7 +237,7 @@ export function iniciarSessao({ estado }) {
         it.antes ? criar('div', {}, criar('b', { texto: it.antes }), ...(it.acertou ? [` ${it.certa}`] : [criar('div', {}, ...voce(it)), criar('div', {}, criar('span', { class: 'suave', texto: 'Certa: ' }), it.certa)]))
           : criar('span', {}, `${i + 1}. `, ...(it.acertou ? [it.certa] : [...voce(it), criar('span', { class: 'suave', texto: ' · Certa: ' }), it.certa])))));
     }
-    resultado.hidden = false; continuar.hidden = false; continuar.focus();
+    resultado.hidden = false; continuar.hidden = false; continuar.focus(); mostrarResultado();
   }
   conferir.addEventListener('click', fazerConferencia);
   continuar.addEventListener('click', () => { if (digitarResultado) responderAtual(digitarResultado.acertou); });
@@ -227,6 +250,8 @@ export function iniciarSessao({ estado }) {
     hoje = hojeDoApp(estado);
     const d = estado.dados;
     pos = 0; revisados = 0; acertosDePrimeira = 0;
+    const v = visualAtual();
+    arte.innerHTML = desenhoDoCartao(v.tema, v.desenho);
     // Grupo: junta os baralhos de dentro, cada um com os próprios limites.
     if (alvo.grupoId) {
       titulo.textContent = d.baralhos.find((b) => b.id === alvo.grupoId)?.nome || 'Flashcards';
