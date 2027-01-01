@@ -70,6 +70,8 @@ export function iniciarSessao({ estado }) {
   const conferir = criar('button', { type: 'button', class: 'btn btn-principal', id: 'sessao-conferir', texto: 'Conferir' });
   const caixaDigitar = criar('div', { class: 'sessao-digitar' }, listaDigitados, conferir);
   const campos = () => [...listaDigitados.querySelectorAll('.sessao-digitado')];
+  // No celular, pôr o cursor no campo abre o teclado por cima do cartão: lá quem decide a hora de escrever é a pessoa, tocando no campo.
+  const comDedo = window.matchMedia('(pointer: coarse)');
   function montarDigitados(itens) {
     const varios = itens.length > 1;
     listaDigitados.classList.toggle('varios', varios);
@@ -136,7 +138,7 @@ export function iniciarSessao({ estado }) {
     mostrar.hidden = ehDigitar || ehAlt; botoes.hidden = true; erro.textContent = '';
     caixaAlts.hidden = !ehAlt; caixaAlts.replaceChildren();
     if (ehAlt) desenharAlternativas(item.flashcard);
-    if (ehDigitar) campos()[0].focus();
+    if (ehDigitar && !comDedo.matches) campos()[0].focus();
   }
 
   // "Escolher alternativa": com uma certa, tocar já responde. Com mais de uma, o cartão avisa quantas são: marca-se e toca-se em Conferir.
@@ -216,13 +218,15 @@ export function iniciarSessao({ estado }) {
     } finally { ocupado = false; }
   }
 
+  let escrevia = false;
+  dicaBotao.addEventListener('pointerdown', () => { escrevia = listaDigitados.contains(document.activeElement); });
   dicaBotao.addEventListener('click', () => {
     const item = atual();
     if (!item) return;
     html(dicaTexto, dicaDoLado(item.flashcard, item.lado));
     dicaEl.hidden = false; dicaBotao.hidden = true;
-    // No "digitar", volta para o campo onde a pessoa estava respondendo.
-    if (!caixaDigitar.hidden && !digitarResultado) (campos().find((c) => !c.value) || campos()[0])?.focus();
+    // No "digitar", volta para o campo onde a pessoa estava respondendo (no celular, só se ela já estava escrevendo).
+    if (!caixaDigitar.hidden && !digitarResultado && (escrevia || !comDedo.matches)) (campos().find((c) => !c.value) || campos()[0])?.focus();
   });
   mostrar.addEventListener('click', revelar);
   errei.addEventListener('click', () => { reagirAResposta(false, errei); responderAtual(false); });

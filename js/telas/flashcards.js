@@ -1,5 +1,5 @@
 // Tela Flashcards (baralhos do menu), formulário de flashcard (também usado no card) e contador do menu.
-import { registrarTela } from './casca.js';
+import { registrarTela, irPara } from './casca.js';
 import { criar } from './bloco.js';
 import { criarSeletorGrupo } from './seletor-grupo.js';
 import { abrirJanela } from './janela.js';
@@ -268,10 +268,18 @@ export function iniciarFlashcards({ estado }) {
     contador.hidden = !total;
   }
 
-  // Grupos fechados neste aparelho (lista de ids).
-  const CHAVE_FECHADOS = 'agenda-baralhos-fechados';
-  const fechados = (() => { try { return new Set(JSON.parse(localStorage.getItem(CHAVE_FECHADOS) || '[]')); } catch { return new Set(); } })();
-  const guardarFechados = () => { try { localStorage.setItem(CHAVE_FECHADOS, JSON.stringify([...fechados])); } catch { /* sem armazenamento: só nesta sessão */ } };
+  // A tela abre com todos os grupos fechados; aqui ficam os que a pessoa abriu. Ao voltar de um estudo, eles continuam abertos.
+  const abertos = new Set();
+  let doEstudo = false;
+  const voltarDoEstudo = () => { doEstudo = true; irPara('flashcards'); };
+  // Abre os grupos em volta de um baralho ou grupo, para ele aparecer na lista.
+  function abrirAte(id) {
+    const vistos = new Set();
+    for (let b = estado.dados.baralhos.find((x) => x.id === id); b?.pai_id && !vistos.has(b.pai_id);) {
+      vistos.add(b.pai_id); abertos.add(b.pai_id);
+      b = estado.dados.baralhos.find((x) => x.id === b.pai_id);
+    }
+  }
 
   function itemDeBaralho(b, hojeTudo) {
     const n = estado.dados.flashcards.filter((f) => f.baralho_id === b.id).length;
@@ -280,7 +288,7 @@ export function iniciarFlashcards({ estado }) {
     nome.addEventListener('click', () => { aberto = b.id; desenhar(); });
     const estudarBtn = criar('button', { type: 'button', class: 'btn btn-principal baralho-estudar', texto: 'Estudar' });
     estudarBtn.disabled = !(c.novos + c.revisar);
-    estudarBtn.addEventListener('click', () => estudar({ baralhoId: b.id }, 'flashcards'));
+    estudarBtn.addEventListener('click', () => estudar({ baralhoId: b.id }, voltarDoEstudo));
     return criar('div', { class: 'cartao baralho-item', 'data-baralho': b.id },
       criar('div', { class: 'baralho-info' }, nome, criar('span', { class: 'suave', texto: `${n} ${n === 1 ? 'flashcard' : 'flashcards'}` }),
         criar('span', { class: 'baralho-contagem', texto: contar(c) })), estudarBtn);
@@ -288,7 +296,7 @@ export function iniciarFlashcards({ estado }) {
 
   function itemDeGrupo(no, hojeTudo) {
     const g = no.baralho;
-    const aberto = !fechados.has(g.id);
+    const aberto = abertos.has(g.id);
     const c = contagemDoGrupo(estado.dados.baralhos, hojeTudo.porBaralho, g.id, { cards: estado.dados.cards, porCard: hojeTudo.porCard });
     // Baralhos e grupos de dentro, e depois os cards cujos flashcards foram colocados neste grupo.
     const cardsAqui = cardsComFlash(estado.dados, { grupoId: g.id }).map((card) => itemDeCard(card, hojeTudo, true));
@@ -299,15 +307,15 @@ export function iniciarFlashcards({ estado }) {
     const abrir = criar('button', { type: 'button', class: 'btn-icone grupo-abrir', 'aria-expanded': String(aberto), 'aria-controls': `grupo-filhos-${g.id}`, 'aria-label': `${aberto ? 'Fechar' : 'Abrir'} o grupo ${g.nome}` },
       criar('i', { class: `ti ti-chevron-${aberto ? 'down' : 'right'}`, 'aria-hidden': 'true' }));
     abrir.addEventListener('click', () => {
-      if (fechados.has(g.id)) fechados.delete(g.id); else fechados.add(g.id);
-      guardarFechados(); desenhar();
+      if (!abertos.delete(g.id)) abertos.add(g.id);
+      desenhar();
       secao.querySelector(`.baralho-grupo[data-baralho="${g.id}"] > .baralho-grupo-linha .grupo-abrir`)?.focus();
     });
     const nome = criar('button', { type: 'button', class: 'baralho-nome grupo-nome' }, criar('i', { class: 'ti ti-folder', 'aria-hidden': 'true' }), ` ${g.nome}`);
     nome.addEventListener('click', () => editarGrupo(g));
     const estudarBtn = criar('button', { type: 'button', class: 'btn btn-principal grupo-estudar', texto: 'Estudar' });
     estudarBtn.disabled = !(c.novos + c.revisar);
-    estudarBtn.addEventListener('click', () => estudar({ grupoId: g.id }, 'flashcards'));
+    estudarBtn.addEventListener('click', () => estudar({ grupoId: g.id }, voltarDoEstudo));
     return criar('div', { class: 'baralho-grupo', 'data-baralho': g.id },
       criar('div', { class: 'cartao baralho-grupo-linha' }, abrir,
         criar('div', { class: 'baralho-info' }, nome, criar('span', { class: 'baralho-contagem', texto: contar(c) })), estudarBtn),
@@ -321,7 +329,7 @@ export function iniciarFlashcards({ estado }) {
     const pendentes = c.novos + c.revisar;
     const estudarBtn = criar('button', { type: 'button', class: 'btn btn-principal flash-card-estudar', texto: 'Estudar' });
     estudarBtn.disabled = !pendentes;
-    estudarBtn.addEventListener('click', () => estudar({ cardId: card.id }, 'flashcards'));
+    estudarBtn.addEventListener('click', () => estudar({ cardId: card.id }, voltarDoEstudo));
     const abrir = criar('button', { type: 'button', class: 'flash-card-abrir', title: 'Abrir o card' },
       criar('b', {}, ...(noGrupo ? [criar('i', { class: 'ti ti-cards', 'aria-hidden': 'true' }), ' '] : []), card.title || 'Card'),
       ...(pendentes ? [criar('span', { class: 'baralho-contagem', texto: contar(c) })] : []));
@@ -340,7 +348,11 @@ export function iniciarFlashcards({ estado }) {
       criar('p', { class: 'suave', texto: `Os flashcards de "${card.title || 'card'}" continuam no card e passam a aparecer e a ser estudados dentro do grupo.` }),
       criar('div', { class: 'campo' }, criar('span', { texto: 'Dentro do grupo' }), sel), erro, criar('div', { class: 'linha-botoes' }, salvar));
     salvar.addEventListener('click', async () => {
-      try { await estado.alterar('cards', card.id, { flash_grupo_id: sel.value || null }); fechar(); } catch (err) { erro.textContent = err.message || 'Não foi possível salvar.'; }
+      try {
+        await estado.alterar('cards', card.id, { flash_grupo_id: sel.value || null });
+        if (sel.value) { abertos.add(sel.value); abrirAte(sel.value); }
+        fechar(); desenhar();
+      } catch (err) { erro.textContent = err.message || 'Não foi possível salvar.'; }
     });
   }
 
@@ -366,23 +378,9 @@ export function iniciarFlashcards({ estado }) {
       ...(noRodape ? [criar('div', { class: 'flash-rodape' }, organizar)] : []));
   }
 
-  // Grupo novo criado pelo Organizar: aparece todo fechado (ele e os grupos de dentro); os grupos de cima abrem
-  // para ele aparecer na lista.
+  // Grupo novo criado pelo Organizar: aparece fechado, com os grupos de cima abertos.
   function mostrarGrupo(id) {
-    const novos = [id];
-    for (let i = 0; i < novos.length; i += 1) {
-      for (const g of estado.dados.baralhos) if (g.e_grupo && g.pai_id === novos[i] && !novos.includes(g.id)) novos.push(g.id);
-    }
-    novos.forEach((g) => fechados.add(g));
-    const vistos = new Set();
-    let b = estado.dados.baralhos.find((x) => x.id === id);
-    while (b?.pai_id && !vistos.has(b.pai_id)) {
-      const paiId = b.pai_id;
-      vistos.add(paiId);
-      fechados.delete(paiId);
-      b = estado.dados.baralhos.find((x) => x.id === paiId);
-    }
-    guardarFechados();
+    abrirAte(id);
     aberto = null;
     desenhar();
     const nome = secao.querySelector(`.baralho-grupo[data-baralho="${id}"] > .baralho-grupo-linha .grupo-nome`);
@@ -438,8 +436,8 @@ export function iniciarFlashcards({ estado }) {
         }
         const dados = { nome: texto, pai_id: pai.value || null, ...(deCima ? {} : { limites_do_grupo: limites.checked, ...(limites.checked ? { novos_dia: n, revisoes_dia: r } : {}) }) };
         if (grupo) await estado.alterar('baralhos', grupo.id, dados);
-        else await estado.criar('baralhos', { ...dados, e_grupo: true });
-        fechar();
+        abrirAte(grupo ? grupo.id : (await estado.criar('baralhos', { ...dados, e_grupo: true })).id);
+        fechar(); desenhar();
       } catch (err) {
         erro.textContent = /registro igual/.test(err.message || '') ? 'Já existe um baralho ou grupo com esse nome neste grupo.' : err.message || 'Não foi possível salvar.';
       }
@@ -467,7 +465,7 @@ export function iniciarFlashcards({ estado }) {
       so.focus();
       cancelarEx.addEventListener('click', () => { escolha.hidden = true; excluir.hidden = false; excluir.focus(); });
       const executar = async (fn) => {
-        try { await fn(); fechados.delete(grupo.id); guardarFechados(); fechar(); } catch (err) { erro.textContent = err.message || 'Não foi possível excluir.'; }
+        try { await fn(); fechar(); } catch (err) { erro.textContent = err.message || 'Não foi possível excluir.'; }
       };
       so.addEventListener('click', () => executar(async () => {
         for (const { id: fid, ...mudanca } of filhosAoExcluirGrupo(estado.dados.baralhos, grupo.id)) await estado.alterar('baralhos', fid, mudanca);
@@ -508,12 +506,13 @@ export function iniciarFlashcards({ estado }) {
   let ajustesAbertos = false;
   let avisoSalvo = '';
   function baralho(b) {
+    abrirAte(b.id); // ao voltar para a lista, ele está à vista
     const voltar = criar('button', { type: 'button', class: 'btn', id: 'baralho-voltar' }, criar('i', { class: 'ti ti-arrow-left', 'aria-hidden': 'true' }), ' Baralhos');
     voltar.addEventListener('click', () => { aberto = null; desenhar(); });
     const c = paraHoje(estado.dados, hoje(), estado.ajustes()).porBaralho.get(b.id) || { novos: 0, revisar: 0 };
     const estudarBtn = criar('button', { type: 'button', class: 'btn btn-principal', id: 'baralho-estudar', texto: `Estudar (${c.novos + c.revisar})` });
     estudarBtn.disabled = !(c.novos + c.revisar);
-    estudarBtn.addEventListener('click', () => estudar({ baralhoId: b.id }, 'flashcards'));
+    estudarBtn.addEventListener('click', () => estudar({ baralhoId: b.id }, voltarDoEstudo));
     const num = (id, valor, min, max, passo = '1') => { const i = criar('input', { id, type: 'number', min: String(min), max: String(max), step: passo, inputmode: 'decimal' }); i.value = String(valor); return i; };
     const nome = criar('input', { id: 'baralho-nome', type: 'text', maxlength: '60' }); nome.value = b.nome;
     const fator = num('baralho-fator', Number(b.fator), 1.3, 5, '0.1');
@@ -606,7 +605,10 @@ export function iniciarFlashcards({ estado }) {
   }
 
   // Pelo menu (ou ao voltar de uma sessão) abre sempre a lista de baralhos.
-  registrarTela('flashcards', { mostrar: () => { busca = ''; aberto = null; desenhar(); } });
+  registrarTela('flashcards', { mostrar: () => {
+    if (!doEstudo) abertos.clear();
+    doEstudo = false; busca = ''; aberto = null; desenhar();
+  } });
   estreito.addEventListener('change', () => { if (!aberto) desenhar(); });
   estado.aoMudar(() => { atualizarContador(); desenhar(); });
   atualizarContador();
