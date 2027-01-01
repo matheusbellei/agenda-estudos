@@ -48,10 +48,20 @@ if ('serviceWorker' in navigator && !window.__TEST_STORE__) {
   let dentro = false;
   let ultimoDia = null;
   let voltando = null;
-  // Ao voltar para a página: relê os dados (outro aparelho pode ter gravado) e, se o dia mudou, refaz a virada.
+  // Publicou versão nova com o app aberto? O site informa a data da publicação; a da página aberta é a de quando ela carregou.
+  // Tenta uma vez só por versão: o GitHub pode levar uns minutos para entregar a nova a todos.
+  async function haVersaoNova() {
+    const noAr = Date.parse((await fetch('./', { method: 'HEAD', cache: 'no-store' })).headers.get('last-modified'));
+    if (!(noAr > Date.parse(document.lastModified)) || sessionStorage.getItem('agenda-versao') === String(noAr)) return false;
+    sessionStorage.setItem('agenda-versao', String(noAr));
+    return true;
+  }
+  // Ao voltar para a página: se há versão nova (e ninguém está no meio de um estudo), recarrega tudo. Com a página antiga aberta,
+  // os desenhos novos apareciam no estilo antigo. Se não há, relê os dados (outro aparelho pode ter gravado) e, se o dia mudou, refaz a virada.
   // Com texto digitado e não salvo em alguma folha, espera a próxima volta para não atrapalhar quem escreve.
   async function aoVoltar() {
     if (!dentro || document.visibilityState === 'hidden' || haTextoNaoSalvo()) return;
+    if (document.querySelector('#tela-flash-sessao').hidden && await haVersaoNova().catch(() => false) && !haTextoNaoSalvo()) { location.reload(); return; }
     const hoje = isoDe(new Date());
     try {
       // A foto só é aplicada se nenhuma gravação aconteceu durante a leitura e ainda não há texto por salvar.

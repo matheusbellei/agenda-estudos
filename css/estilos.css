@@ -553,7 +553,6 @@ span.anexo-nome { color: var(--espresso); text-decoration: none; }
 #notif-prefs > .suave { margin: -4px 0 10px; font-size: 13px; }
 
 /* ===== Gráficos do acompanhamento ===== */
-.tag-estudo { color: var(--cumprido); font-size: 16px; }
 .campo-check { display: flex; align-items: center; gap: 8px; margin: 4px 0 10px; }
 .campo-check[hidden] { display: none; }
 

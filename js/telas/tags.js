@@ -113,14 +113,6 @@ export function iniciarTags({ estado }) {
           });
           return b;
         })))));
-    // A subtag segue a mãe quando a mãe conta como estudo; se a mãe não conta, a subtag pode entrar nos Dashboards sozinha.
-    const maeDaTag = parentId ? estado.dados.categories.find((c) => c.id === parentId) : null;
-    const estudo = criar('input', { type: 'checkbox', id: 'tag-estudo' });
-    estudo.checked = !!tag?.conta_estudo;
-    const herdaDaMae = Boolean(parentId && maeDaTag?.conta_estudo);
-    const campoEstudo = herdaDaMae
-      ? criar('div', { class: 'suave', id: 'tag-estudo-herdado', texto: `Herdado de ${maeDaTag.name}: conta como estudo` })
-      : criar('label', { class: 'campo-check' }, estudo, criar('span', { texto: 'Conta como estudo (entra nos Dashboards)' }));
     const erro = criar('div', { class: 'erro', id: 'tag-erro', role: 'alert' });
     const salvar = criar('button', { type: 'button', class: 'btn btn-principal', id: 'tag-salvar', texto: 'Salvar' });
     const cancelar = criar('button', { type: 'button', class: 'btn', id: 'tag-cancelar', texto: 'Cancelar' });
@@ -130,7 +122,6 @@ export function iniciarTags({ estado }) {
       criar('label', { class: 'campo' }, criar('span', { texto: 'Nome' }), nome),
       criar('div', { class: 'campo' }, criar('span', { texto: 'Cor' }), cor.el),
       criar('div', { class: 'campo' }, criar('span', { texto: 'Ícone' }), icones),
-      campoEstudo,
       erro, criar('div', { class: 'linha-botoes' }, salvar, cancelar));
     nome.focus();
 
@@ -145,7 +136,7 @@ export function iniciarTags({ estado }) {
       }
       ocupado = true; salvar.disabled = true; erro.textContent = '';
       try {
-        const campos = { name: texto, color: cor.valor(), icon: icone, ...(herdaDaMae ? {} : { conta_estudo: estudo.checked }) };
+        const campos = { name: texto, color: cor.valor(), icon: icone };
         if (tag) await estado.alterar('categories', tag.id, campos);
         else {
           const criada = await estado.criar('categories', { ...campos, parent_id: parentId });
@@ -222,12 +213,6 @@ export function iniciarTags({ estado }) {
     ];
   }
 
-  function marcas(tag) {
-    const saida = [];
-    if (tag.conta_estudo) saida.push(criar('i', { class: 'ti ti-book tag-estudo', title: 'Conta como estudo', 'aria-label': 'Conta como estudo' }));
-    return saida;
-  }
-
   function desenhar() {
     const todas = estado.dados.categories;
     const maes = todas.filter((c) => !c.parent_id).sort(porNome);
@@ -238,10 +223,10 @@ export function iniciarTags({ estado }) {
     lista.replaceChildren(...maes.map((t) => {
       const subs = todas.filter((c) => c.parent_id === t.id).sort(porNome);
       const bloco = criar('div', { class: `cartao tag-bloco${t.archived ? ' tag-arquivada' : ''}`, 'data-tag': t.id, style: `--cor: ${corDaTag(t)}` },
-        criar('div', { class: 'tag-topo' }, bolinha(t), criar('span', { class: 'tag-nome', texto: t.name }), ...marcas(t), ...acoes(t)),
+        criar('div', { class: 'tag-topo' }, bolinha(t), criar('span', { class: 'tag-nome', texto: t.name }), ...acoes(t)),
         ...(t.archived ? [criar('div', { class: 'suave', texto: 'Arquivada' })] : []),
         criar('div', { class: 'tag-subs' }, ...subs.map((s) => criar('div', { class: `tag-linha sub-linha${s.archived ? ' tag-arquivada' : ''}`, 'data-tag': s.id },
-          bolinha(s), criar('span', { class: 'tag-nome', texto: s.archived ? `${s.name} (arquivada)` : s.name }), ...marcas(s), ...acoes(s)))));
+          bolinha(s), criar('span', { class: 'tag-nome', texto: s.archived ? `${s.name} (arquivada)` : s.name }), ...acoes(s)))));
       if (!t.archived) {
         const sub = criar('button', { type: 'button', class: 'btn btn-mini tag-nova-subtag', 'aria-label': `Nova subtag em ${t.name}` },
           criar('i', { class: 'ti ti-plus', 'aria-hidden': 'true' }), 'Subtag');

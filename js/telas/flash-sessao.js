@@ -25,7 +25,7 @@ export async function gravarResposta(estado, item, acertou, hoje) {
   const salvo = atual
     ? await estado.alterar('flash_lados', atual.id, r.patch)
     : await estado.criar('flash_lados', { flashcard_id: item.flashcard.id, lado: item.lado, ...r.patch });
-  // O resumo do dia só alimenta os Dashboards: se falhar, a resposta (já gravada no lado) vale do mesmo jeito.
+  // O resumo do dia (hoje sem tela que o mostre) é à parte: se falhar, a resposta (já gravada no lado) vale do mesmo jeito.
   if (r.primeiraDoDia) {
     try { await estado.somarDiaFlash(hoje, acertou); } catch (err) { console.warn('Resumo do dia dos flashcards não gravado:', err); }
   }
