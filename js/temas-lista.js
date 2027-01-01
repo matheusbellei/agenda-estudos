@@ -15,7 +15,7 @@ export const TEMAS = [
     ['grafite', 'Grafite', ['#525960', '#ACB2B7', '#BBB7AE']],
   ] },
   { id: 'castelo', nome: 'Castelo', cores: [
-    ['ametista', 'Ametista', ['#3A2268', '#55359A', '#CFD1DD']],
+    ['ametista', 'Ametista', ['#4B346F', '#644492', '#E1D9F4']],
     ['rubi', 'Rubi', ['#6D2734', '#903445', '#F6D4D7']],
     ['safira', 'Safira', ['#203F7C', '#2A54A4', '#CFDFFB']],
     ['esmeralda', 'Esmeralda', ['#005034', '#016946', '#CBE6D7']],

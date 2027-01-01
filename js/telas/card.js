@@ -7,6 +7,7 @@ import { progresso } from '../regras/fila.js';
 import { abrirFormularioFlash, itemDeFlash } from './flashcards.js';
 import { estudar } from './flash-sessao.js';
 import { irPara as irParaTela } from './casca.js';
+import { pintarBarra } from '../tema.js';
 import { paraHoje } from '../regras/flash.js';
 import { hojeDoApp } from './hoje-do-app.js';
 import { caminhosNoMarkdown, comEnderecos, semEnderecos, nomeParaCaminho } from '../regras/anexos.js';
@@ -35,7 +36,7 @@ export function iniciarCard({ estado: real, store }) {
   const fundo = criar('div', { id: 'card-fundo', class: 'card-fundo', hidden: '' });
   document.body.append(fundo, folha);
   fundo.addEventListener('click', () => fechar());
-  new MutationObserver(() => { fundo.hidden = folha.hidden; }).observe(folha, { attributes: true, attributeFilter: ['hidden'] });
+  new MutationObserver(() => { fundo.hidden = folha.hidden; pintarBarra(); }).observe(folha, { attributes: true, attributeFilter: ['hidden'] });
 
   let cardId = null;
   let nodos = null; // referências do que foi montado para o card aberto

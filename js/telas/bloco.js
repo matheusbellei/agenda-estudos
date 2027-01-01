@@ -370,6 +370,13 @@ export function abrirBloco(arg) {
     const ir = () => { fecharBloco(); abrirBloco(b); };
     if (temTextoAberto()) pedirDescarte(painel, ir); else ir();
   }
+  // Tarefas que este bloco deixa de compensar. Como o estado, só vale ao tocar em Salvar.
+  const tiradas = new Set();
+  function tirarOuDevolver(b) {
+    if (!tiradas.delete(b.id)) tiradas.add(b.id);
+    mostrarPendencia();
+    caixaPendencia.querySelector(`[data-tirar="${b.id}"]`).focus(); // o cartão foi trocado: quem usa o teclado continua nele
+  }
   // Se este bloco compensa tarefas, mostra quais. Se é compensado, o que falta ou quem o compensou.
   // "Não vou repor" é o não feito com a mensagem no texto. Como os botões de estado, só vale ao tocar em Salvar.
   function mostrarPendencia() {
@@ -377,7 +384,7 @@ export function abrirBloco(arg) {
     const quem = quemCompensou(arg, estado.dados.blocks);
     const compensa = compensadosPor({ ...arg, status: estadoEscolhido }, estado.dados.blocks);
     caixaPendencia.hidden = estadoEscolhido !== 'compensated' && !naoVai && !compensa.length;
-    if (compensa.length) { caixaPendencia.replaceChildren(cartaoCompensa(compensa, abrirOutro)); return; }
+    if (compensa.length) { caixaPendencia.replaceChildren(cartaoCompensa(compensa, tiradas, { aoAbrir: abrirOutro, aoTirar: tirarOuDevolver })); return; }
     caixaPendencia.replaceChildren(cartaoPendencia(naoVai ? 'nao' : quem ? 'ok' : 'falta', {
       titulo: naoVai ? '' : quem ? quem.title || 'Bloco' : 'Falta compensar',
       detalhe: quem ? quandoFoi(quem) : '',
@@ -469,7 +476,7 @@ export function abrirBloco(arg) {
   const outrosCampos = () => JSON.stringify([data.value, inicio.value, fim.value, categoriaValor(), lembrete.value, cardId, baralhoId]);
   const camposAntes = outrosCampos();
   // Pergunta antes de descartar o que não foi salvo: o título digitado (o sugerido pelo card não conta), o estado e os outros campos.
-  temTextoAberto = () => (titulo.value.trim() !== (arg.title || '').trim() && titulo.value !== tituloAuto) || estadoMudou() || outrosCampos() !== camposAntes;
+  temTextoAberto = () => (titulo.value.trim() !== (arg.title || '').trim() && titulo.value !== tituloAuto) || estadoMudou() || tiradas.size > 0 || outrosCampos() !== camposAntes;
 
   const valores = () => {
     const card = estado.dados.cards.find((c) => c.id === cardId);
@@ -484,7 +491,12 @@ export function abrirBloco(arg) {
 
   // Com card é estudo (conta no progresso do card); sem card é compromisso. O baralho é só vínculo.
   const doCard = () => ({ card_id: cardId, baralho_id: baralhoId, item_id: null, kind: cardId ? 'study' : 'commitment' });
-  const gravarExistente = () => estado.alterar('blocks', arg.id, { ...valores(), date: data.value, ...doCard(), ...patchEstado() });
+  const gravarExistente = async () => {
+    const gravado = await estado.alterar('blocks', arg.id, { ...valores(), date: data.value, ...doCard(), ...patchEstado() });
+    // Só solta a que ainda aponta para este bloco: outro aparelho pode ter trocado quem a compensou.
+    for (const b of estado.dados.blocks.filter((x) => tiradas.has(x.id) && x.compensado_em === arg.id)) await gravarBloco(estado, b, { compensado_em: null });
+    return gravado;
+  };
 
   // Grava o que estiver na folha, como o Salvar, e vai ao calendário escolher o bloco que compensou este.
   function escolherQuemCompensou() {

@@ -125,7 +125,7 @@ main > section:empty { min-height: 50vh; }
 #tela-ajustes h2 { margin-bottom: 4px; }
 #tela-ajustes .sub { margin: 16px 0 6px; color: var(--texto-suave); }
 .linha-campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.chip-categoria { font-weight: 500; }
+.chip-categoria { background: var(--cor); color: var(--texto-cat); font-weight: 500; }
 .seletor-cor { margin-top: 10px; }
 .cor-opcoes { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; max-width: 320px; }
 .cor-opcao { aspect-ratio: 1; min-width: 28px; border-radius: var(--rc, 50%); border: 2px solid var(--espuma); box-shadow: 0 0 0 1px var(--linha); padding: 0; }
@@ -145,7 +145,7 @@ main > section:empty { min-height: 50vh; }
 .tag-linha .tag-nome { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tag-subs { display: grid; padding-left: 22px; }
 .tag-linha { padding: 6px 0; border-top: 1px solid var(--linha); }
-.tag-bolinha { width: 32px; height: 32px; border-radius: var(--rc, 50%); display: grid; place-items: center; flex: none; font-size: 17px; }
+.tag-bolinha { background: var(--cor); color: var(--texto-cat); width: 32px; height: 32px; border-radius: var(--rc, 50%); display: grid; place-items: center; flex: none; font-size: 17px; }
 .tag-linha .tag-bolinha { width: 26px; height: 26px; font-size: 14px; }
 .tag-bloco .btn-icone { font-size: 18px; padding: 6px; }
 .tag-arquivada { opacity: .6; }
@@ -856,7 +856,7 @@ body:has(#tela-quadro:not([hidden])) .quadro-colunas { margin-inline: -12px; pad
 .fq-caixa { width: 18px; height: 18px; flex: none; padding: 0; border: 1.5px solid var(--borda-campo); border-radius: 5px; background: transparent; color: var(--sobre-caramelo); font-size: 12px; font-weight: 700; line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
 .fq-caixa.on { background: var(--caramelo); border-color: var(--caramelo); }
 .fq-caixa.parcial { border-color: var(--caramelo); color: var(--caramelo); }
-.fq-ponto { width: 9px; height: 9px; flex: none; border-radius: var(--rc, 50%); }
+.fq-ponto { background: var(--cor); width: 9px; height: 9px; flex: none; border-radius: var(--rc, 50%); }
 .fq-nome { flex: 1; min-width: 0; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fq-linha.nivel-0 .fq-nome { font-weight: 600; }
 .fq-contagem { font-size: 12px; color: var(--texto-suave); font-variant-numeric: tabular-nums; }
@@ -1210,8 +1210,8 @@ span.org-arvore-seta { cursor: default; }
 .pend-respostas .btn { min-height: 46px; padding: 0 8px; border-radius: var(--r12, 12px); justify-content: center; font-weight: 600; }
 .pend-link { flex: none; min-height: 46px; padding: 0 4px; border: 0; background: none; font-size: 14px; font-weight: 500; text-decoration: underline; text-underline-offset: 2px; }
 .pend-titulo { font-weight: 600; }
-.pend-tarefa { min-height: 44px; padding: 10px 0 0; border: 0; border-top: 1px dashed var(--compensado); background: none; text-align: left; }
-.pend-texto:focus-visible, .pend-link:focus-visible, .pend-tarefa:focus-visible { outline: 2px solid var(--caramelo); outline-offset: 2px; border-radius: var(--r8, 6px); }
+.pend-tarefa { padding-top: 10px; border-top: 1px dashed var(--compensado); }
+.pend-texto:focus-visible, .pend-link:focus-visible { outline: 2px solid var(--caramelo); outline-offset: 2px; border-radius: var(--r8, 6px); }
 
 /* A lista: no celular, a folha de baixo de sempre; no computador, embaixo do botão, com o calendário à vista. */
 #pendencias-janela h3 { padding-bottom: 0; font-family: var(--fonte-titulo); font-size: 19px; }

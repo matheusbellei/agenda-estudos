@@ -201,8 +201,8 @@ export function iniciarTags({ estado }) {
     const b = criar('span', { class: 'tag-bolinha', 'aria-hidden': 'true' },
       criar('i', { class: `ti ti-${/^[a-z0-9-]{1,40}$/.test(tag.icon || '') ? tag.icon : 'tag'}` }));
     const cor = corDaTag(tag);
-    b.style.background = cor;
-    b.style.color = corDoTexto(cor.toUpperCase());
+    b.style.setProperty('--cor', cor);
+    b.style.setProperty('--texto-cat', corDoTexto(cor.toUpperCase()));
     return b;
   }
 

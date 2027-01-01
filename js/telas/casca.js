@@ -1,5 +1,6 @@
 // Casca do app: login, abas e troca de telas.
 import { desativarAoSair } from '../notificacoes.js';
+import { pintarBarra } from '../tema.js';
 
 const telas = {};
 // Agenda (item do menu) = Semana.
@@ -17,6 +18,7 @@ export function irPara(nome) {
   document.querySelectorAll('#menu [data-tela]').forEach((b) => b.classList.toggle('ativo', b.dataset.tela === item));
   $('#cabecalho-titulo').textContent = TITULOS[nome] || '';
   abrirMenu(false);
+  pintarBarra();
   if (telas[nome]) telas[nome].mostrar();
 }
 
@@ -31,6 +33,7 @@ function mostrarLogin(mensagem = '') {
   $('#app').hidden = true;
   $('#tela-login').hidden = false;
   $('#login-erro').textContent = mensagem;
+  pintarBarra();
 }
 
 // O app só aparece depois que os dados carregaram; se falhar, o usuário continua no login com o motivo.

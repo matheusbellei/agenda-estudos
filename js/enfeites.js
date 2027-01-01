@@ -117,13 +117,15 @@ export function desenhoDoTopo(tema, desenho, { feito = 1, diaDaSemana = 0 } = {}
   return '';
 }
 
-// Cartão do flashcard: a pergunta fica dentro do desenho.
+// Cartão do flashcard: a pergunta fica dentro do desenho. Cada um vem em duas alturas; o css/temas.css mostra a baixa em telas curtas.
 export function desenhoDoCartao(tema, desenho) {
   if (tema === 'azulejo') return azulejos(desenho);
   if (tema === 'formas') {
     const r = ramo(9, 9, RAMO, 0.92);
-    return `<svg viewBox="0 0 358 326" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><circle cx="179" cy="156" r="136" style="fill: color-mix(in srgb, var(--sol) 36%, var(--perg-fundo))"/><path d="M-200 326V280C-100 250 -60 290 0 276C46 244 92 268 150 262C214 254 270 286 358 246C420 230 480 262 560 240V326z" fill="var(--morro-b)"/><path d="M-200 326V296C-120 286 -60 312 0 304C70 282 150 306 220 296C280 288 320 300 358 286C430 272 500 296 560 280V326z" fill="var(--morro-a)"/><g transform="translate(312 304) rotate(-47) scale(.95) translate(-206 -150)">${r}</g><g transform="translate(44 310) scale(-.62 .62) rotate(-45) translate(-206 -150)">${r}</g></svg>`;
+    const sol = (cy, raio) => `<circle cx="179" cy="${cy}" r="${raio}" style="fill: color-mix(in srgb, var(--sol) 36%, var(--perg-fundo))"/>`;
+    return `<svg class="arte-alta" viewBox="0 0 358 326" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${sol(156, 136)}<path d="M-200 326V280C-100 250 -60 290 0 276C46 244 92 268 150 262C214 254 270 286 358 246C420 230 480 262 560 240V326z" fill="var(--morro-b)"/><path d="M-200 326V296C-120 286 -60 312 0 304C70 282 150 306 220 296C280 288 320 300 358 286C430 272 500 296 560 280V326z" fill="var(--morro-a)"/><g transform="translate(312 304) rotate(-47) scale(.95) translate(-206 -150)">${r}</g><g transform="translate(44 310) scale(-.62 .62) rotate(-45) translate(-206 -150)">${r}</g></svg>`
+      + `<svg class="arte-baixa" viewBox="0 0 358 200" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${sol(132, 124)}<path d="M-200 200V170C-100 150 -60 176 0 168C46 148 92 164 150 160C214 155 270 176 358 148C420 138 480 158 560 146V200z" fill="var(--morro-b)"/><path d="M-200 200V182C-120 176 -60 192 0 187C70 174 150 189 220 183C280 178 320 186 358 176C430 168 500 182 560 172V200z" fill="var(--morro-a)"/><g transform="translate(308 192) rotate(-50) scale(.66) translate(-206 -150)">${r}</g><g transform="translate(44 194) scale(-.5 .5) rotate(-48) translate(-206 -150)">${r}</g></svg>`;
   }
-  if (tema === 'sumi') return `<svg viewBox="0 0 358 326" aria-hidden="true">${enso()}${selo(300, 276, '学', 34)}</svg>`;
+  if (tema === 'sumi') return `<svg class="arte-alta" viewBox="0 0 358 326" aria-hidden="true">${enso()}${selo(300, 276, '学', 34)}</svg><svg class="arte-baixa" viewBox="0 0 358 200" aria-hidden="true"><g transform="translate(179 100) scale(1.22 .7) translate(-179 -160)">${enso()}</g>${selo(326, 170, '学', 24)}</svg>`;
   return '';
 }
