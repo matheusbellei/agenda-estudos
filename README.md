@@ -78,7 +78,7 @@ Faça nesta ordem (se pular a ordem, telas novas dão erro até as migrações r
 3. Ainda no SQL Editor, rode `supabase/migracao-2026-11-modelos-revisoes.sql`. As três podem rodar de novo sem problema.
 4. Publique o código novo no GitHub (`git add .`, `git commit -m "rodadas 2, 3 e 4"`, `git push`).
 5. Atualize a função dos avisos: em **Edge Functions › lembretes**, abra o código, apague tudo, cole o conteúdo novo de `supabase/functions/lembretes/index.ts` e clique em **Deploy**. O agendamento e os segredos continuam os mesmos. Sem isso, o aviso da revisão da semana e o aviso do fim de cada fase do foco não chegam.
-6. No app, em **Tags**, edite as tags que contam como estudo e marque **Conta como estudo** (e, se quiser, a meta por semana). Em **Configurações › Geral** ficam o tema (claro/escuro), os tempos do modo foco, os dias da revisão espaçada e a opção dos modelos de semana.
+6. No app, crie as tags em **Tags**. Em **Configurações › Geral** ficam a aparência (tema, cor e claro/escuro), os limites dos flashcards dos cards e o backup.
 
 ### Rodada 5: agenda simples (28/11/2026)
 

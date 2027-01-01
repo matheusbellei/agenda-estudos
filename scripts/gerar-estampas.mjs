@@ -404,8 +404,8 @@ const PIXEL = {
 ###########.###.###.##.####.###.
 ###########.###.###.##.####.###.` },
 };
-// As cores dos livros no alto das listas (largura em pontos, cor), na mesma ordem do desenho acima.
-const LIVROS = [[3, '#4C7F78'], [4, '#3D5F98'], [4, '#B08A4A'], [4, '#8A4A6E'], [4, '#5B7B9A'], [3, '#A5613E'], [5, '#6A55A0'], [5, '#7A8A50']];
+// Os livros no alto das listas, na ordem do desenho acima: largura em pontos e quanto levam da cor do tema (em %).
+const LIVROS = [[3, 70], [4, 100], [4, 45], [4, 80], [4, 55], [3, 95], [5, 65], [5, 38]];
 const FORCA = { '#': 1, '+': 0.62 };
 
 const cabecalho = (l, a, extra = '') => `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${l} ${a}'${extra}>`;
@@ -547,7 +547,7 @@ ffffffffffffffff
 r...rr......rr..
 ................
 ................` },
-  biblioteca: { // pena: escreve, em tinta dourada, a linha que vem da hora
+  biblioteca: { // pena: escreve, em tinta mágica da cor do tema, a linha que vem da hora
     ponta: `
 ............ll
 ..........llbb
@@ -578,14 +578,14 @@ IIIIgIIIIIIIIIII
 DDDDDDDDDDDDDDDD
 .........I......` },
 };
-const OURO = { G: '#6E4A12', y: '#F8D768', g: '#D2962B' };
 // Cores por cor do tema ('' vale para todas). MEIO é a altura, em pixels, em que a linha passa.
 const CORES_LINHA = {
-  castelo: { '': { W: '#F6F9FE', S: '#76839E', P: '#4E2D1B', p: '#8C5A34', ...OURO } },
+  castelo: Object.fromEntries(Object.entries({ ametista: ['#5E457A', '#AD87D8', '#DECAF6', '#322843', '#61527C', '#837C93'], rubi: ['#7C3B47', '#DB7A8A', '#FAC4CB', '#432327', '#7D4A50', '#94787B'], safira: ['#325384', '#6B9CE6', '#BBD6FE', '#202E47', '#455B82', '#758196'], esmeralda: ['#1F6045', '#55B087', '#B4E0C9', '#163527', '#386650', '#70867A'], corvo: ['#454750', '#9498A5', '#D5D7DF', '#2C2E32', '#595A62', '#7F8084'] })
+    .map(([c, [G, g, y, P, p, S]]) => [c, { W: '#F8FAFC', G, g, y, P, p, S }])),
   reino: Object.fromEntries(Object.entries({ aurora: ['#70243A', '#C23B4A', '#E09893'], vulcao: ['#36235F', '#5A3A8C', '#AC97B4'], floresta: ['#1F584C', '#2F9A6A', '#97C7A3'], gelo: ['#2E5284', '#4A8FD0', '#A4C2D6'], ouro: ['#6A4D2B', '#B8862E', '#DBBD85'] })
     .map(([c, [s, b, l]]) => [c, { s, b, l, h: '#F3E6BE', H: '#BFA878', y: '#FFD94A', K: '#2B0F14', t: '#FFFFFF', ...(c === 'gelo' ? { O: '#FFFFFF', o: '#C9F1FF', f: '#4FB4E8', r: '#2C6CA6' } : { O: '#FFF3B0', o: '#FFC94A', f: '#F07A2A', r: '#B5341F' }) }])),
-  biblioteca: Object.fromEntries(Object.entries({ safira: ['#2F4B80', '#4C8DF0', '#A9C8FA'], ametista: ['#55359A', '#A56BEA', '#D6BBF7'], esmeralda: ['#1F6B50', '#3FBF8C', '#A5E4CB'], rubi: ['#8E2B42', '#EE5F78', '#F9B6C1'], ambar: ['#8A5A14', '#F2A93C', '#FAD9A3'] })
-    .map(([c, [s, b, l]]) => [c, { s, b, l, w: '#FBF4E0', k: '#2A2230', I: '#FFDF87', g: '#FFF8DC', D: '#4B3560' }])),
+  biblioteca: Object.fromEntries(Object.entries({ safira: ['#2F4B80', '#4C8DF0', '#A9C8FA', '#CBE0FE', '#EFF6FF', '#243D62'], ametista: ['#55359A', '#A56BEA', '#D6BBF7', '#E7D5FE', '#F8F2FF', '#46335B'], esmeralda: ['#1F6B50', '#3FBF8C', '#A5E4CB', '#BBEBD2', '#ECF9F2', '#174733'], rubi: ['#8E2B42', '#EE5F78', '#F9B6C1', '#FED1D6', '#FEF1F3', '#5D2C34'], ambar: ['#6F491B', '#C78E4C', '#EECEAD', '#F9D7B4', '#FDF3EA', '#533613'] })
+    .map(([c, [s, b, l, I, g, D]]) => [c, { s, b, l, w: '#FBF4E0', k: '#2A2230', I, g, D }])),
 };
 const MEIO = { castelo: 10, reino: 16, biblioteca: 24 };
 // Azulejos: um cordão de peças pequenas, com contorno claro (a) e miolo na cor do tema (b). Formas: um ramo.
@@ -608,7 +608,7 @@ for (const [tema, d] of Object.entries(PIXEL)) {
   PEQUENOS[tema].forEach((t, i) => guardar(v, `p${i + 1}`, doPixel(t)));
   GRANDES[tema].forEach((t, i) => { guardar(v, `g${i + 1}`, doPixel(t)); v[`g${i + 4}`] = `var(--g${i + 1})`; v[`g${i + 4}-t`] = `var(--g${i + 1}-t)`; });
   for (const [nome, texto] of Object.entries(d)) guardar(v, nome, doPixel(texto));
-  if (tema === 'biblioteca') { let x = 0; v['alto-cor'] = `repeating-linear-gradient(90deg, ${LIVROS.map(([n, cor]) => `color-mix(in oklab, ${cor} 70%, var(--barra)) ${x * 2}px ${(x += n) * 2}px`).join(', ')})`; }
+  if (tema === 'biblioteca') { let x = 0; v['alto-cor'] = `repeating-linear-gradient(90deg, ${LIVROS.map(([n, forca]) => `color-mix(in oklab, var(--caramelo) ${forca}%, var(--latte)) ${x * 2}px ${(x += n) * 2}px`).join(', ')})`; }
   for (const [cor, paleta] of Object.entries(CORES_LINHA[tema])) {
     const ponta = doPixel(LINHA[tema].ponta, paleta); const linha = { 'agora-ponta': uri(ponta.svg), 'agora-corpo': uri(doPixel(LINHA[tema].corpo, paleta).svg) };
     Object.assign(v, { 'agora-l': `${ponta.l}px`, 'agora-a': `${ponta.a}px`, 'agora-meio': `${MEIO[tema]}px` });
