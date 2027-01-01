@@ -1,14 +1,12 @@
 // Aparência escolhida neste aparelho.
 // - Claro, Escuro ou Automático (segue o celular/computador): localStorage "agenda-tema".
 // - Tema (Café, o original, ou um dos da lista), com a cor e, nos Azulejos, o desenho: localStorage "agenda-visual".
-// - Animações: localStorage "agenda-animacoes".
 // O <head> do index.html aplica os dois antes de pintar; aqui eles são trocados e acompanhados.
 import { TEMAS, DESENHOS } from './temas-lista.js';
 import { azulejos } from './enfeites.js';
 
 const CHAVE = 'agenda-tema';
 const CHAVE_VISUAL = 'agenda-visual';
-const CHAVE_ANIMACOES = 'agenda-animacoes';
 const raiz = document.documentElement;
 const escuroNoAparelho = () => { try { return window.matchMedia('(prefers-color-scheme: dark)').matches; } catch { return false; } };
 
@@ -74,19 +72,9 @@ export function aplicarVisual(escolha) {
   document.dispatchEvent(new CustomEvent('visual-mudou'));
 }
 
-// Quanto o app se mexe: "tudo" (uso e cenas), "uso" (só o que ajuda a usar) ou "nada", como no controle financeiro.
-// Sem escolha guardada, quem pede menos movimento no aparelho começa em "nada". No <html>, data-anima falta quando é "nada".
+// As animações são sempre completas: não há opção nas Configurações. Só param se o aparelho pedir menos movimento, e aí data-anima falta no <html>.
 const menosMovimento = () => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return true; } };
-export function animacoesAtuais() {
-  let nivel = null;
-  try { nivel = localStorage.getItem(CHAVE_ANIMACOES); } catch { /* sem armazenamento */ }
-  return ['tudo', 'uso', 'nada'].includes(nivel) ? nivel : menosMovimento() ? 'nada' : 'tudo';
-}
-function animar() { const nivel = animacoesAtuais(); if (nivel === 'nada') delete raiz.dataset.anima; else raiz.dataset.anima = nivel; }
-export function aplicarAnimacoes(nivel) {
-  try { localStorage.setItem(CHAVE_ANIMACOES, nivel); } catch { /* sem armazenamento */ }
-  animar();
-}
+function animar() { if (menosMovimento()) delete raiz.dataset.anima; else raiz.dataset.anima = 'tudo'; }
 
 pintar();
 animar();

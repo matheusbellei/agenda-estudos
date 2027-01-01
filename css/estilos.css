@@ -232,7 +232,7 @@ main > section:empty { min-height: 50vh; }
 .menu-item.perigo { color: var(--nao-feito); }
 
 /* Card aberto */
-body.sem-rolagem { overflow: hidden; }
+body.sem-rolagem { overflow: hidden; padding-right: var(--rolagem, 0); }
 .folha-card { position: fixed; inset: 0; z-index: 40; background: var(--creme); overflow-y: auto; overscroll-behavior: contain; }
 .card-cabecalho { position: sticky; top: 0; z-index: 2; background: var(--barra); color: var(--barra-texto); padding: 8px 10px 10px; }
 .card-cabecalho-linha { display: flex; align-items: center; gap: 6px; max-width: 720px; margin: 0 auto; }

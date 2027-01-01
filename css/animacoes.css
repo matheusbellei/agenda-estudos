@@ -1,5 +1,5 @@
-/* Movimento do app. Quanto se mexe está no <html> (js/tema.js): [data-anima] vale para o que ajuda a usar, e [data-anima="tudo"], para as
-   cenas, a linha do agora e a festa. Sem o atributo, o app fica parado. As velocidades são as mesmas do controle financeiro.
+/* Movimento do app. Vale com data-anima="tudo" no <html> (js/tema.js). Sem o atributo, quando o aparelho pede menos movimento, o app fica parado.
+   As velocidades são as mesmas do controle financeiro.
    O que se repete o dia todo (tocar num botão, abrir o menu, trocar de dia) dura até 250 ms; a demora e a festa ficam para o que é raro.
    As cenas vivas, os estouros e a carta que vira estão em js/animacoes.js. */
 :root { --sai: cubic-bezier(.23, 1, .32, 1); --gaveta: cubic-bezier(.32, .72, 0, 1); }
@@ -43,7 +43,6 @@
 }
 
 /* Troca de tema: o novo se abre em círculo a partir do botão tocado (revelar(), em js/animacoes.js), sem segurar os toques. */
-::view-transition { pointer-events: none; }
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 
 /* ===== Chegada de cada tela (chegar(), em js/animacoes.js) ===== */
@@ -59,12 +58,12 @@
 /* ===== Cenas vivas: por cima do desenho parado do topo, no mesmo lugar e tamanho (css/temas.css) ===== */
 .cena { display: none; image-rendering: pixelated; }
 [data-anima="tudo"]:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .cena { display: block; position: absolute; top: 0; right: 0; width: 390px; height: 148px; }
-@media (min-width: 391px) { [data-anima="tudo"]:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .heroi > .cena { width: 1920px; } }
+/* Em panorama: o desenho e, à direita dele, o vizinho, para janela mais larga que 1920 px. */
+@media (min-width: 391px) { [data-anima="tudo"]:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .heroi > .cena { width: 3840px; right: auto; left: min(0px, 100% - 1920px); } }
 @media (min-width: 391px) and (max-width: 700px) {
-  [data-anima="tudo"] .heroi > .cena { right: auto !important; }
-  [data-visual="castelo"] .heroi > .cena { left: calc(50vw - 890px); }
-  [data-visual="reino"] .heroi > .cena { left: calc(50vw - 1244px); }
-  [data-visual="biblioteca"] .heroi > .cena { left: calc(50vw - 1400px); }
+  [data-anima][data-visual="castelo"] .heroi > .cena { left: calc(50vw - 890px); }
+  [data-anima][data-visual="reino"] .heroi > .cena { left: calc(50vw - 1244px); }
+  [data-anima][data-visual="biblioteca"] .heroi > .cena { left: calc(50vw - 1400px); }
 }
 @media (min-width: 701px) { [data-anima="tudo"]:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .heroi > .cena { top: auto; bottom: 0; } }
 /* No flashcard, a tira do cartão alto tem 326 px de altura; a do baixo, 200. No computador, uma vez e meia. */

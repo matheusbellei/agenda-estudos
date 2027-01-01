@@ -89,7 +89,7 @@ const morrosLargos = '<svg class="arte-larga" viewBox="0 0 1200 148" preserveAsp
 // ---- Sumi-ê: montanhas em aguada e um galho de ameixeira cujas flores se abrem conforme o dia é cumprido.
 function serra(y, amp, base, x0, x1, fases, passo = 9) {
   const pts = [];
-  for (let x = x0; x <= x1 + passo; x += passo) {
+  for (let x = x0; x <= x1 + 2 * passo; x += passo) { // passa da borda: com um passo só, a serra da frente acabava antes dela
     const ent = Math.min(1, (x - x0) / 90);
     pts.push([x, base - (base - y + amp * fases.reduce((s, [f, g, a]) => s + a * Math.sin(f * x + g), 0)) * ent]);
   }
