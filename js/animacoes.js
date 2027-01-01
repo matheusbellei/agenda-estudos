@@ -1,11 +1,10 @@
 // Movimento do app: cenas vivas, estouros de festa, cartas que viram e folhas que descem ao fechar. O resto é CSS (css/animacoes.css).
-// Quanto se mexe está no <html> (js/tema.js): data-anima="tudo", "uso" (sem as cenas e a festa) ou, sem o atributo, nada.
+// Se o app se mexe está no <html> (js/tema.js): data-anima="tudo" ou, sem o atributo, parado (o aparelho pede menos movimento).
 import { azulejosSoltos } from './enfeites.js';
 
 const raiz = document.documentElement;
 const EM_PIXEL = ['castelo', 'reino', 'biblioteca'];
 export const animado = () => 'anima' in raiz.dataset;
-const comCenas = () => raiz.dataset.anima === 'tudo';
 const descansa = () => 'descanso' in raiz.dataset;
 const SAIDA = 'cubic-bezier(.23, 1, .32, 1)';
 
@@ -30,7 +29,7 @@ export function criarCena(palco, qual, { parada = false } = {}) {
   function escolher() {
     const { visual, cor, tema } = raiz.dataset;
     const nome = qual();
-    const novo = !comCenas() || !visual ? '' : EM_PIXEL.includes(visual) ? `temas/${visual}-${cor}-${nome}-${tema === 'escuro' ? 'noite' : 'dia'}.webp` : visual;
+    const novo = !animado() || !visual ? '' : EM_PIXEL.includes(visual) ? `temas/${visual}-${cor}-${nome}-${tema === 'escuro' ? 'noite' : 'dia'}.webp` : visual;
     if (novo === atual) return;
     parar(); atual = novo; tira = null; el.width = 0;
     if (!novo.endsWith('.webp')) { entrar(); return; }
@@ -38,7 +37,7 @@ export function criarCena(palco, qual, { parada = false } = {}) {
     imagem.onload = () => {
       if (atual !== novo) return;
       tira = imagem; altura = ALTURAS[nome]; total = imagem.naturalHeight / altura; q = 0;
-      el.width = imagem.naturalWidth; el.height = altura;
+      el.width = imagem.naturalWidth * (nome === 'larga' ? 2 : 1); el.height = altura; // o panorama leva um vizinho ao lado
       entrar();
     };
     imagem.src = novo;
@@ -48,7 +47,12 @@ export function criarCena(palco, qual, { parada = false } = {}) {
     if (parada || !avista) return;
     if (tira) { q = raiz.dataset.visual === 'reino' ? 31 : VOLTA; pintar(); rodar(); } else if (atual && !atual.endsWith('.webp')) { esperar(); if (atual === 'azulejo') acontecer(); }
   }
-  const pintar = () => ctx.drawImage(tira, 0, -q * altura);
+  function pintar() {
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(tira, 0, -q * altura);
+    if (el.width === tira.width) return;
+    if (raiz.dataset.visual === 'castelo') ctx.setTransform(1, 0, 0, 1, tira.width, 0); else ctx.setTransform(-1, 0, 0, 1, el.width, 0); // o vizinho: igual no Castelo, espelhado nos outros
+    ctx.drawImage(tira, 0, -q * altura);
+  }
   function andar() {
     if (document.hidden) return;
     q += 1;
@@ -61,7 +65,7 @@ export function criarCena(palco, qual, { parada = false } = {}) {
   // Temas em vetor: de tempos em tempos, um acontecimento.
   function esperar() { parar(); if (!descansa()) relogio = setTimeout(() => { if (!document.hidden) acontecer(); esperar(); }, 8000 + Math.random() * 5000); }
   function acontecer() {
-    if (!comCenas()) return;
+    if (!animado()) return;
     if (tira && parada) { if (!relogio) rodar(); return; }
     // Chamado no meio da volta, entra no mesmo ponto da batida das asas e das bandeiras, que se repete a cada 8 quadros.
     if (tira) { if (q < VOLTA) q = VOLTA + (raiz.dataset.visual === 'biblioteca' ? 0 : q % 8); return; }
@@ -134,7 +138,7 @@ function desenharFesta(agora) {
 
 // Estouro em (x, y), na tela. `n` peças, `forca` da velocidade, `espera` em ms.
 export function estourar(x, y, { n = 22, forca = 1, espera = 0 } = {}) {
-  const festa = comCenas() && FESTAS[raiz.dataset.visual];
+  const festa = animado() && FESTAS[raiz.dataset.visual];
   if (!festa) return;
   const estilo = getComputedStyle(raiz);
   const cores = festa.cores.map((c) => (c.startsWith('--') ? estilo.getPropertyValue(c).trim() : c));
@@ -213,7 +217,17 @@ export async function revelar(origem, mudar, preparos) {
   await Promise.race([Promise.allSettled(preparos), new Promise((ok) => { setTimeout(ok, 700); })]);
   if (vez !== pedido) return; // tocou em outro tema enquanto este chegava
   const raio = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
-  document.startViewTransition(mudar).ready.then(() => raiz.animate({ clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${raio}px at ${x}px ${y}px)`] },
+  const t = document.startViewTransition(mudar);
+  // Durante a abertura, o navegador entrega o toque à página, e não ao botão: ela termina na hora e o toque vai para o que está embaixo.
+  const repassar = (e) => {
+    if (e.target !== raiz) return;
+    t.skipTransition();
+    const alvo = document.elementFromPoint(e.clientX, e.clientY);
+    if (alvo && alvo !== raiz) alvo.click();
+  };
+  document.addEventListener('click', repassar);
+  t.finished.catch(() => {}).then(() => setTimeout(() => document.removeEventListener('click', repassar), 400)); // quem encostou o dedo no fim da abertura solta depois dela
+  t.ready.then(() => raiz.animate({ clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${raio}px at ${x}px ${y}px)`] },
     { duration: 560, easing: 'cubic-bezier(.45, 0, .2, 1)', pseudoElement: '::view-transition-new(root)' }), () => {});
 }
 
@@ -252,6 +266,9 @@ function sair(camada, conteudo) {
   setTimeout(() => casca.remove(), 220);
 }
 export function animarFolhas() {
+  // No computador, a barra de rolagem some quando uma folha abre. A largura dela fica guardada, e a página reserva o lugar
+  // (body.sem-rolagem, em css/estilos.css): sem isso, tudo o que está atrás andava para o lado.
+  new ResizeObserver(() => { if (!document.body.classList.contains('sem-rolagem')) raiz.style.setProperty('--rolagem', `${window.innerWidth - raiz.clientWidth}px`); }).observe(raiz);
   const folhas = '.menu-camada, .pop-camada, .folha-card';
   const aoEsvaziar = (registros) => {
     const camada = registros[0].target;

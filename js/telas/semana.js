@@ -112,9 +112,14 @@ export function iniciarSemana({ estado }) {
     if (noTopo.iso === iso) girarNumero(heroiResumo, r.texto); else heroiResumo.textContent = r.texto;
     const novo = { qual: v.tema + v.desenho, iso, pct: r.pct };
     if (['qual', 'iso', 'pct'].every((k) => noTopo[k] === novo[k])) return;
-    const antes = noTopo.qual === novo.qual && noTopo.iso === iso ? noTopo.pct : r.pct; // folhas e flores novas brotam
+    const mesmaCena = noTopo.qual === novo.qual;
+    const antes = mesmaCena && noTopo.iso === iso ? noTopo.pct : r.pct; // folhas e flores novas brotam
     noTopo = novo;
-    heroiArte.innerHTML = desenhoDoTopo(v.tema, v.desenho, { feito: r.pct / 100, antes: antes / 100, diaDaSemana: new Date(`${iso}T12:00`).getDay() });
+    const desenho = criar('div');
+    desenho.innerHTML = desenhoDoTopo(v.tema, v.desenho, { feito: r.pct / 100, antes: antes / 100, diaDaSemana: new Date(`${iso}T12:00`).getDay() });
+    if (!mesmaCena) { heroiArte.replaceChildren(...desenho.childNodes); return; }
+    // A mesma cena em outro dia, ou com mais um bloco cumprido: mudam as folhas e o selo. O sol, o vento e a onda dos azulejos seguem de onde estão.
+    for (const parte of ['.ramo', '.arte-selo']) heroiArte.querySelector(parte)?.replaceChildren(...desenho.querySelector(parte).childNodes);
   }
 
   const grade = criar('div', { class: 'semana-grade', id: 'sem-grade' });
