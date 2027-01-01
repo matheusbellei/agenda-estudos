@@ -26,9 +26,10 @@ export function prepararLogin() {
   document.querySelector('#login-semana').replaceChildren(...diasDaSemana(hoje).map((iso, i) =>
     item(iso === hoje ? 'hoje' : iso < hoje ? 'passou' : '', SIGLAS[i], String(Number(iso.slice(8))))));
 
-  // Faixa ilustrada do tema (no Café ela não aparece).
-  const v = visualAtual();
-  document.querySelector('#login-arte').innerHTML = desenhoDoTopo(v.tema, v.desenho, { diaDaSemana: agora.getDay() });
+  // Faixa ilustrada do tema (no Café ela não aparece). Quem troca o tema e sai da conta sem recarregar vê a do tema novo.
+  const desenharArte = () => { const v = visualAtual(); document.querySelector('#login-arte').innerHTML = desenhoDoTopo(v.tema, v.desenho, { diaDaSemana: agora.getDay() }); };
+  desenharArte();
+  document.addEventListener('visual-mudou', desenharArte);
 
   const senha = document.querySelector('#login-senha');
   const ver = document.querySelector('#login-ver-senha');

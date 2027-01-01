@@ -45,9 +45,15 @@ function pintar() {
   if (enfeite) enfeite.innerHTML = v.tema === 'azulejo' ? azulejos(v.desenho) : '';
   // Temas em pixel: o cartão do flashcard já fica baixado, para não abrir a primeira pergunta sem o desenho.
   if (['castelo', 'reino', 'biblioteca'].includes(v.tema)) new Image().src = `temas/${v.tema}-${v.cor}-cartao.png`;
-  // A barra do celular acompanha a cor do cabeçalho.
-  const barra = getComputedStyle(raiz).getPropertyValue('--barra').trim();
-  if (barra) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', barra);
+  pintarBarra();
+}
+
+// A barra do celular (hora e bateria) continua a cor que está no alto da tela: a do desenho na Agenda e na entrada dos temas
+// (--barra-do-celular, em css/temas.css), a do cabeçalho nas outras. Chamada a cada troca de tela.
+export function pintarBarra() {
+  const estilo = getComputedStyle(raiz);
+  const cor = (estilo.getPropertyValue('--barra-do-celular') || estilo.getPropertyValue('--barra')).trim();
+  if (cor) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', cor);
 }
 
 export function aplicarTema(tema) {
@@ -67,4 +73,5 @@ pintar();
 // No Automático, o app muda junto quando o aparelho troca de tema.
 try {
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (temaAtual() === 'auto') pintar(); });
+  window.matchMedia('(max-height: 619px)').addEventListener('change', pintarBarra); // janela baixa: o desenho do topo some
 } catch { /* navegador sem matchMedia */ }

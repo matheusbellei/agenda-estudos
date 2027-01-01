@@ -110,8 +110,9 @@ export function iniciarSemana({ estado }) {
   }
 
   const grade = criar('div', { class: 'semana-grade', id: 'sem-grade' });
+  const rolagem = criar('div', { class: 'semana-rolagem', tabindex: '-1' }, grade);
   secao.replaceChildren(criar('div', { class: 'cal-layout' },
-    criar('div', { class: 'cal-principal' }, heroi, criar('div', { class: 'cal-cabeca' }, topo, faixaDeDias), criar('div', { class: 'semana-rolagem' }, grade), aviso, rodape)));
+    criar('div', { class: 'cal-principal' }, heroi, criar('div', { class: 'cal-cabeca' }, topo, faixaDeDias), rolagem, aviso, rodape)));
   estreito.addEventListener('change', () => { if (!secao.hidden) desenhar(); });
 
   // Camada de blocos de cada dia -> o que é preciso para achar a hora de um ponto tocado no corpo de um bloco.
@@ -302,6 +303,7 @@ export function iniciarSemana({ estado }) {
     });
     // Quanto algum bloco passa do fim do dia (em px): ver o fim do desenho.
     let sobraEmbaixo = 0;
+    const comDesenho = []; // o desenho do tema que cada bloco ganhou, para os vizinhos não repetirem
     dias.forEach((iso, k) => {
       const c = k + 2; // coluna da grade
       const doDia = todos.filter((b) => b.date === iso);
@@ -363,6 +365,11 @@ export function iniciarSemana({ estado }) {
       vertical.forEach((v) => { sobraEmbaixo = Math.max(sobraEmbaixo, v.topo + v.altura - linhas * alturaFaixa); });
       dispostos.forEach((b, n) => {
         const el = elementoBloco(b, { compacto: true });
+        // Desenho do tema: o primeiro dos seis que os dois blocos de cima e os do dia ao lado, na mesma hora, não têm.
+        const vizinhos = comDesenho.filter((x) => (x.c === c ? x.n >= n - 2 : x.c === c - 1 && x.b.start_min < b.end_min && x.b.end_min > b.start_min)).map((x) => x.figura);
+        const figura = [0, 1, 2, 3, 4, 5].map((i) => (n + c * 2 + i) % 6 + 1).find((f) => !vizinhos.includes(f)) || 1;
+        comDesenho.push({ b, c, n, figura });
+        el.dataset.figura = String(figura);
         if (b.fundo) el.classList.add('bloco-fundo');
         // Por cima de outro (dentro dele ou em cascata): contorno na cor da página para separar.
         else if (b.camada >= 1000 || b.recuo > 0) el.classList.add('bloco-sobre');
@@ -416,6 +423,8 @@ export function iniciarSemana({ estado }) {
     if (detail.antes && diasDaSemana(referencia)[0] === diasDaSemana(detail.antes)[0]) referencia = detail.agora;
     if (!secao.hidden) desenhar();
   });
-  registrarTela('semana', { mostrar: () => { if (semanaPedida) { referencia = semanaPedida; diaSel = semanaPedida; semanaPedida = null; } desenhar(); } });
+  registrarTela('semana', { mostrar: () => { if (semanaPedida) { referencia = semanaPedida; diaSel = semanaPedida; semanaPedida = null; } desenhar();
+    // Nos temas, quem rola é esta caixa, e não a página: com o foco nela, Page Down e as setas do teclado funcionam ao abrir.
+    if (visualAtual().tema !== 'cafe') rolagem.focus({ preventScroll: true }); } });
   estado.aoMudar(() => { if (!secao.hidden) desenhar(); atualizarPendencias(); });
 }

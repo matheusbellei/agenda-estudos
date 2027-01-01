@@ -1,18 +1,27 @@
 /* Formas, letras e desenhos dos temas. Tudo aqui depende de [data-visual] no <html>: sem ele, vale o Café (só estilos.css).
    As cores ficam em temas-cores.css; os desenhos em vetor, em js/enfeites.js; as cenas em pixel, na pasta temas/. */
 
-/* ===== Letras e cantos de cada tema ===== */
+/* ===== Letras e cantos de cada tema =====
+   --fonte: textos, campos e botões. --fonte-titulo: títulos e números dos dias. As duas vêm dos links do Google Fonts no index.html. */
 :root[data-visual] { --altura-topo: 148px; --peso-titulo: 400; --t-barra: 20px; --t-titulo: 19px; --t-nome: 17px; --t-grande: 25px; --t-perg: 28px; --t-letreiro: 16px; }
+:root[data-visual="azulejo"] { --fonte: 'Nunito', system-ui, sans-serif; --altura-letra: .505; }
 :root[data-visual="azulejo"][data-desenho="petala"] { --fonte-titulo: 'Young Serif', Georgia, serif; --r8: 9px 3px; --r10: 12px 4px; --r12: 14px 4px; --r14: 16px 4px; --r16: 26px 6px; --rp: 14px 5px; --raio: 20px 5px; --rfolha: 28px 6px 0 0; }
 :root[data-visual="azulejo"][data-desenho="estrela"] { --fonte-titulo: 'El Messiri', Georgia, serif; --peso-titulo: 600; --r8: 9px 9px 3px 3px; --r10: 12px 12px 4px 4px; --r12: 14px 14px 4px 4px; --r14: 16px 16px 4px 4px; --r16: 28px 28px 6px 6px; --rp: 14px 14px 5px 5px; --raio: 22px 22px 5px 5px; --rfolha: 32px 32px 0 0; }
 :root[data-visual="azulejo"][data-desenho="escama"] { --fonte-titulo: 'Gabriela', Georgia, serif; --r8: 3px 3px 9px 9px; --r10: 4px 4px 12px 12px; --r12: 4px 4px 14px 14px; --r14: 4px 4px 16px 16px; --r16: 6px 6px 28px 28px; --rp: 5px 5px 14px 14px; --raio: 5px 5px 22px 22px; --rfolha: 6px 6px 0 0; }
-:root[data-visual="azulejo"][data-desenho="ladrilho"] { --fonte-titulo: 'Jost', system-ui, sans-serif; --peso-titulo: 600; --r8: 0 0 9px 0; --r10: 0 0 13px 0; --r12: 0 0 15px 0; --r14: 0 0 18px 0; --r16: 0 0 30px 0; --rp: 0 0 13px 0; --raio: 0 0 24px 0; --rfolha: 0 30px 0 0; }
-:root[data-visual="formas"] { --fonte-titulo: 'Outfit', system-ui, sans-serif; --r8: 12px; --r10: 16px; --r12: 18px; --r14: 18px; --r16: 26px; --raio: 24px; --rfolha: 28px 28px 0 0; }
-:root[data-visual="sumi"] { --fonte-titulo: 'Shippori Mincho', Georgia, serif; --peso-titulo: 500; --r8: 2px 7px 3px 6px; --r10: 3px 10px 4px 9px; --r12: 3px 11px 4px 10px; --r14: 3px 12px 4px 11px; --r16: 4px 16px 5px 14px; --rp: 4px 14px 6px 12px; --raio: 4px 14px 5px 12px; --rfolha: 5px 18px 0 0; }
-:root:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) { --fonte-titulo: 'Jersey 10', system-ui, sans-serif; --letreiro: var(--fonte-titulo); --t-barra: 27px; --t-titulo: 26px; --t-nome: 24px; --t-grande: 34px; --t-perg: 34px; --t-letreiro: 24px;
+:root[data-visual="azulejo"][data-desenho="ladrilho"] { --fonte: 'Jost', system-ui, sans-serif; --altura-letra: .49; --fonte-titulo: var(--fonte); --peso-titulo: 600; --r8: 0 0 9px 0; --r10: 0 0 13px 0; --r12: 0 0 15px 0; --r14: 0 0 18px 0; --r16: 0 0 30px 0; --rp: 0 0 13px 0; --raio: 0 0 24px 0; --rfolha: 0 30px 0 0; }
+:root[data-visual="formas"] { --fonte: 'Outfit', system-ui, sans-serif; --altura-letra: .505; --fonte-titulo: var(--fonte); --r8: 12px; --r10: 16px; --r12: 18px; --r14: 18px; --r16: 26px; --raio: 24px; --rfolha: 28px 28px 0 0; }
+:root[data-visual="sumi"] { --fonte: 'Zen Kaku Gothic New', system-ui, sans-serif; --fonte-titulo: 'Shippori Mincho', Georgia, serif; --peso-titulo: 500; --r8: 2px 7px 3px 6px; --r10: 3px 10px 4px 9px; --r12: 3px 11px 4px 10px; --r14: 3px 12px 4px 11px; --r16: 4px 16px 5px 14px; --rp: 4px 14px 6px 12px; --raio: 4px 14px 5px 12px; --rfolha: 5px 18px 0 0; }
+:root:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) { --fonte-titulo: 'Jersey 10', system-ui, sans-serif; --letreiro: var(--fonte-titulo); --t-barra: 28px; --t-titulo: 28px; --t-nome: 28px; --t-grande: 28px; --t-perg: 24px; --t-letreiro: 28px; --altura-letra: .546;
   --r8: 3px; --r10: 4px; --r12: 4px; --r14: 4px; --r16: 8px; --rp: 4px; --raio: 6px; --rc: 4px; --rfolha: 8px 8px 0 0; }
-:root[data-visual="castelo"] { --letreiro: 'Jacquard 24', Georgia, serif; --t-barra: 30px; }
+:root[data-visual="castelo"] { --fonte: 'Grenze', Georgia, serif; --letreiro: 'Grenze Gotisch', Georgia, serif; --t-barra: 30px; }
+:root[data-visual="reino"] { --fonte: 'Alegreya Sans', system-ui, sans-serif; }
+:root[data-visual="biblioteca"] { --fonte: 'Bitter', Georgia, serif; }
+/* --altura-letra iguala a altura das minúsculas entre as letras: a da Inter (.546) nas estreitas e um pouco menor nas largas, que assim ocupam a mesma largura. Números sempre alinhados. */
+[data-visual] body { font-size-adjust: var(--altura-letra, .52); font-feature-settings: 'lnum'; }
+/* Sinais (setas, ✓, ×) na letra do aparelho: nem toda letra de tema tem esses desenhos. */
+[data-visual] :is(.btn-icone, .cal-nav, #sem-ant, #sem-prox, .fq-seta, .fq-caixa, .alt-tirar, .alt-certa, .filtro-ativo-x, .chip-data-limpar, .cartao-nota, .bloco-marca, .pend-marca, .bloco-estudo-check, #sem-pendencias > [aria-hidden]) { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size-adjust: none; }
 
+[data-visual] :is(h1, h2, #cabecalho-titulo, .coluna-nome, #card-titulo, .pop-valor, #pendencias-janela h3, .cal-dia-botao b, .dia-nome b, .login-semana li b, .heroi-placa b, .sessao-alt-letra, #sessao-pergunta, .ti) { font-size-adjust: none; }
 [data-visual] :is(h1, h2, #cabecalho-titulo, .coluna-nome, #card-titulo, .pop-valor, #pendencias-janela h3) { font-weight: var(--peso-titulo); letter-spacing: 0; }
 [data-visual] h2 { font-size: var(--t-titulo); }
 [data-visual] h1, [data-visual] .sessao-titulo { font-size: var(--t-grande); line-height: 1.15; }
@@ -22,12 +31,8 @@
 [data-visual] .pop-valor { font-size: var(--t-grande); }
 [data-visual] :is(.login-marca h1) { font-family: var(--letreiro, var(--fonte-titulo)); font-size: calc(var(--t-grande) + 8px); }
 [data-visual] :is(.cal-dia-botao b, .dia-nome b, .login-semana li b) { font-family: var(--fonte-titulo); font-weight: var(--peso-titulo); font-size: var(--t-nome); line-height: 24px; }
-[data-visual] :is(.btn-principal, .btn-caramelo) { font-family: var(--fonte-titulo); font-weight: var(--peso-titulo); font-size: var(--t-letreiro); line-height: 1.3; }
-[data-visual] :is(.baralho-item, .flash-card-item, .pend, .baralho-grupo-linha) .btn-principal { padding-block: 7px; }
 
-/* A letra do desenho Estrela nasce alta: um respiro em cima centraliza o texto nos botões. */
-[data-desenho="estrela"] :is(.btn-principal, .btn-caramelo) { padding-top: 13px; padding-bottom: 7px; }
-@media (max-width: 359px) { [data-visual] .cal-rodape .btn { padding-inline: 8px; gap: 4px; } [data-visual] .cal-rodape .btn:not(.btn-caramelo) { font-size: 14px; } [data-visual] { --t-letreiro: min(20px, 1.3em); } }
+@media (max-width: 359px) { [data-visual] .cal-rodape .btn { padding-inline: 8px; gap: 4px; } [data-visual] .cal-rodape .btn:not(.btn-caramelo) { font-size: 14px; } }
 
 /* ===== Peças comuns ===== */
 [data-visual] .btn-principal { background: var(--caramelo); border-color: transparent; color: var(--sobre-caramelo); }
@@ -40,12 +45,28 @@
 [data-visual] .card-progresso .barra-mini > span { background: var(--barra-texto); }
 [data-visual] #menu { z-index: 1; }
 [data-visual] .dia.hoje .dia-nome b { background: var(--caramelo); color: var(--sobre-caramelo); }
+[data-visual] .dia.hoje .dia-nome :is(span, .dia-resumo) { color: var(--espresso); }
 [data-visual] .bloco-sem-categoria:not(.bloco-fundo) { color: var(--espresso); }
+/* Folga embaixo do título, para não cortar a perna do g, do j e do ç. Em duas linhas, só um fio: mais que isso mostra o alto da terceira. */
+[data-visual] .bloco-titulo { padding-bottom: .25em; margin-bottom: -.25em; }
+[data-visual] .bloco-compacto:not(.bloco-curto, .bloco-uma-hora) .bloco-titulo { padding-bottom: .05em; margin-bottom: -.05em; }
 [data-visual] .madrugada { background: var(--espuma); }
-[data-visual] .notas-editor .toastui-editor-defaultUI { overflow: clip; }
-[data-visual] .notas-editor .toastui-editor-defaultUI-toolbar { border-radius: 0; }
-[data-visual] .resultado-titulo { font-weight: var(--peso-titulo); font-size: var(--t-nome); line-height: 1.2; }
+[data-visual] .notas-editor :is(.toastui-editor-toolbar, .toastui-editor-defaultUI-toolbar) { border-radius: inherit; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+[data-visual] .notas-editor .toastui-editor-ok-button { background-color: var(--caramelo); color: var(--sobre-caramelo); }
+[data-visual] .notas-editor .toastui-editor-tooltip { background-color: var(--espresso); color: var(--creme); }
+[data-visual] .notas-editor .toastui-editor-tooltip .arrow { background-color: var(--espresso); }
+[data-visual] .resultado-titulo { font-family: var(--fonte); }
 [data-visual] ::selection { background: rgba(var(--caramelo-rgb), .3); }
+/* O que era cinza do sistema entra na paleta: dicas dos campos, barra de rolagem, caixinhas de marcar e o Cancelar do editor. */
+[data-visual] ::placeholder { color: var(--texto-suave); opacity: 1; }
+:root[data-visual] { scrollbar-color: var(--borda-campo) transparent; }
+[data-visual] input[type="checkbox"] { appearance: none; display: inline-grid; place-content: center; flex: none; box-sizing: border-box; width: 20px; height: 20px; padding: 0; border: 1.5px solid var(--borda-campo); border-radius: var(--r8); background: var(--creme); cursor: pointer; }
+[data-visual="formas"] input[type="checkbox"] { border-radius: 6px; }
+[data-visual] input[type="checkbox"]:is(:checked, :indeterminate) { border-color: var(--caramelo); background: var(--caramelo); color: var(--sobre-caramelo); }
+[data-visual] input[type="checkbox"]:is(:checked, :indeterminate)::before { content: '✓'; font: 700 13px/1 system-ui, sans-serif; }
+[data-visual] input[type="checkbox"]:indeterminate::before { content: '–'; }
+[data-visual] .item-feito:checked { border-color: var(--cumprido) !important; background: var(--cumprido) !important; color: var(--espuma) !important; }
+[data-visual] .notas-editor .toastui-editor-close-button { border-color: var(--linha); background: var(--espuma); color: var(--espresso); }
 
 /* Beirada decorada embaixo da barra, em todas as telas menos na Agenda (lá o desenho é o próprio topo). */
 [data-visual] :is(#cabecalho, .card-cabecalho)::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; pointer-events: none; }
@@ -55,8 +76,8 @@
 [data-visual="azulejo"] #cabecalho-enfeite { display: block; position: absolute; left: 0; right: 0; top: 100%; height: 24px; overflow: hidden; pointer-events: none; background: var(--heroi); }
 [data-visual="azulejo"] #cabecalho-enfeite svg { width: 200%; height: 48px; transform: scale(.5); transform-origin: 0 0; }
 [data-visual="castelo"] :is(#cabecalho, .card-cabecalho)::after { height: 8px; background: repeating-linear-gradient(90deg, var(--barra) 0 14px, transparent 14px 24px); }
-[data-visual="reino"] :is(#cabecalho, .card-cabecalho)::after { height: 10px; background: conic-gradient(from -45deg at 50% 100%, transparent 0 0), linear-gradient(135deg, var(--barra) 50%, transparent 50%) 0 0 / 10px 10px, linear-gradient(-135deg, var(--barra) 50%, transparent 50%) 0 0 / 10px 10px; border-top: 2px solid var(--corda); }
-[data-visual="biblioteca"] :is(#cabecalho, .card-cabecalho)::after { height: 6px; background: linear-gradient(var(--corda) 0 2px, #6B452C 2px 4px, #3A2419 4px); }
+[data-visual="reino"] :is(#cabecalho, .card-cabecalho)::after { height: 10px; background: linear-gradient(135deg, var(--barra) 50%, transparent 50%) 0 0 / 10px 10px, linear-gradient(-135deg, var(--barra) 50%, transparent 50%) 0 0 / 10px 10px; border-top: 2px solid var(--corda); }
+[data-visual="biblioteca"] :is(#cabecalho, .card-cabecalho)::after { height: 6px; background: linear-gradient(var(--corda) 0 2px, var(--barra-realce) 2px 4px, color-mix(in srgb, var(--barra) 60%, #000) 4px); }
 [data-visual="formas"] :is(#cabecalho, .card-cabecalho)::after { height: 10px; background: radial-gradient(circle at 50% 0, var(--barra) 9px, transparent 9.6px) 0 0 / 24px 10px; }
 [data-visual="sumi"] :is(#cabecalho, .card-cabecalho)::after { height: 7px; margin: 0 12px; background: var(--tinta); opacity: .8; clip-path: polygon(0 45%, 6% 12%, 22% 26%, 41% 8%, 63% 22%, 84% 10%, 100% 38%, 91% 52%, 70% 62%, 48% 54%, 27% 78%, 9% 66%); }
 [data-visual]:is([data-visual="formas"], [data-visual="sumi"]) #menu { border-bottom: 1px solid var(--linha); }
@@ -69,14 +90,62 @@
   :is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) :is(button, .btn, .chip, .cartao, .cartao-card, .coluna, .bloco, .livre, input, select, textarea, .menu-folha, .pop, .chip-data, .data-btn, .escolha-botao, .escolha-lista, .sel-lista, .madrugada, .item, .anexo, .pend, .quadro-tags, .tag-bolinha, .cal-escolha, .login-form, .login-palco, .login-semana li, .sessao-alt, .sessao-alt-letra, .filtro-ativo, .modelo-abas, .org-abas, .aj-abas, .aj-amostra, .folha-card, .cal-pend-n, .fq-caixa, .agora span, .heroi-placa, .sessao-quadro) { corner-shape: notch; }
   :is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) :is(.relogio, .relogio *) { corner-shape: round; }
 }
-:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) :is(.btn, .cal-dia-botao, .cartao-card, .chips-escolha button) { box-shadow: inset 0 -4px 0 rgba(20, 10, 30, .14); }
+:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) :is(.btn, .cal-dia-botao, .cartao-card:not(.fantasma), .chips-escolha button) { box-shadow: inset 0 -4px 0 rgba(20, 10, 30, .14); }
 :is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) :is(.btn-principal, .btn-caramelo) { box-shadow: inset 0 -4px 0 rgba(20, 10, 30, .3); }
 :is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .btn-texto { box-shadow: none; }
-:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .dia-blocos .bloco-planejado:not(.bloco-fundo) { box-shadow: inset 0 -4px 0 rgba(20, 10, 30, .18); }
+:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .dia-blocos :is(.bloco-planejado, .bloco-cumprido):not(.bloco-fundo) { box-shadow: inset 0 -4px 0 rgba(20, 10, 30, .18); }
 :is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) :is(.coluna, .modelo-abas, .org-abas) { box-shadow: inset 0 4px 0 rgba(20, 10, 30, .08); }
-:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .agora::after { content: ''; position: absolute; right: 2px; top: -17px; width: 32px; height: 32px; background: var(--icone-agora) 0 0 / 32px; image-rendering: pixelated; }
 :is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .dia-barra { height: 6px; }
 :is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .fq-caixa { border-radius: 2px; }
+/* ===== Uma paleta só: a cor da tag entra no tom do tema =====
+   Fica o matiz que a pessoa escolheu; a claridade e a força vêm do tema (--tag-l e --tag-c), com um pouco do tom dele por cima.
+   Assim azul, verde e roxo convivem em qualquer tema, e o texto em cima é sempre o do tema, legível em qualquer cor. */
+:root[data-visual] { --tag-l: .83; --tag-c: .08; --tag-viva: .62; }
+:root[data-visual][data-tema="escuro"] { --tag-l: .42; --tag-c: .08; --tag-viva: .74; }
+@supports (color: oklch(from red l c h)) {
+  [data-visual] :is(.bloco, .chip-categoria, .tag-bolinha, .tag-bloco, .baralho-item, .filtro-ativo, .fq-ponto) {
+    --cor-t: color-mix(in oklab, oklch(from var(--cor, var(--mocha)) var(--tag-l) min(c, var(--tag-c)) h) 72%, var(--latte));
+    --cor-v: oklch(from var(--cor, var(--mocha)) var(--tag-viva) min(c, .13) h); }
+  [data-visual] :is(.chip-categoria, .tag-bolinha, .bloco-cat) { background: var(--cor-t); color: var(--espresso); }
+  [data-visual] .bloco-cat { border-color: transparent !important; }
+  [data-visual] .dia-blocos .bloco-sobre.bloco-cat { border-color: color-mix(in oklab, var(--espresso) 45%, var(--cor-t)) !important; }
+  [data-visual] .bloco-fundo.bloco-cat { background: repeating-linear-gradient(135deg, color-mix(in oklab, var(--cor-t) 72%, var(--creme)) 0 6px, color-mix(in oklab, var(--cor-t) 46%, var(--creme)) 6px 12px) !important; border-color: color-mix(in oklab, var(--cor-v) 55%, var(--creme)) !important; }
+  [data-visual] .fq-ponto { background: var(--cor-v); }
+  [data-visual] .filtro-ativo { border-left-color: var(--cor-v); }
+  /* Cumprido: o bloco segue na cor da tag, mais calmo, e o único aviso é o selo. */
+  [data-visual] .bloco-cumprido:not(.bloco-fundo) { background: color-mix(in oklab, var(--cor-t) 46%, var(--espuma)); color: var(--espresso); border-color: transparent !important; }
+}
+/* Estado do bloco: um selo, na forma do tema, no canto de baixo. */
+[data-visual] .bloco-marca { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--cumprido); color: var(--espuma); font-size: 11px; line-height: 1; }
+[data-visual] .bloco-nao-feito .bloco-marca { background: var(--nao-feito); color: var(--espuma); }
+[data-visual] .bloco-compensado .bloco-marca { background: var(--compensado); color: var(--espuma); }
+[data-visual] .bloco-cumprido .bloco-marca { color: var(--espuma); }
+[data-visual] .dia-blocos .bloco .bloco-marca { width: 18px; }
+[data-visual] .dia-blocos .bloco:not(.bloco-curto, .bloco-substituido) .bloco-marca { inset: auto 10px 7px auto; line-height: 1; }
+/* Com a etiqueta "Falta compensar", o selo diria a mesma coisa de novo; nas outras etiquetas, ela deixa o lugar dele livre. */
+[data-visual] .bloco-compensado:has(> .bloco-etiqueta) .bloco-marca { display: none; }
+[data-visual] .dia-blocos .bloco:not(.bloco-compensado):has(> .bloco-marca) .bloco-etiqueta { max-width: calc(100% - 24px); }
+/* Coluna estreita (tablet, meia tela): não cabe um selo embaixo do título; ele vai para o lado da hora. */
+@media (min-width: 701px) and (max-width: 960px) {
+  [data-visual] .dia-blocos .bloco:not(.bloco-curto, .bloco-uma-hora, .bloco-substituido) .bloco-marca { inset: 8px 8px auto auto; }
+  [data-visual] .dia-blocos .bloco:not(.bloco-curto, .bloco-uma-hora):has(> .bloco-marca) .bloco-hora { max-width: calc(100% - 20px); }
+}
+
+/* ===== Linha do agora: cada tema tem a sua (os desenhos ficam em temas-estampas.css) ===== */
+[data-visual] .agora { border-top: 0; }
+[data-visual] .agora span { top: -7px; z-index: 1; background: var(--caramelo); color: var(--sobre-caramelo); font-size: 12px; font-weight: 600; }
+[data-visual] .agora::before { content: ''; position: absolute; left: 0; right: 0; box-sizing: border-box; }
+/* Espada, sopro do dragão e pena com tinta mágica: a ponta fica na direita e o corpo se repete até a hora. */
+:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .agora::before { top: calc(1px - var(--agora-meio)); height: var(--agora-a); padding-right: var(--agora-l); background: var(--agora-ponta) right top / var(--agora-l) 100% no-repeat border-box, var(--agora-corpo) right top / auto 100% repeat-x content-box; }
+/* Azulejos: cordão de peças, com contorno claro para aparecer em qualquer cor de tag. */
+[data-visual="azulejo"] .agora::before, [data-visual="azulejo"] .agora::after { top: -4px; height: 10px; background: var(--espuma); mask: var(--agora-a) 0 0 / 20px 10px repeat-x; }
+[data-visual="azulejo"] .agora::after { content: ''; position: absolute; left: 0; right: 0; background: var(--caramelo); mask-image: var(--agora-b); }
+/* Formas: um ramo. Sumi-ê: uma pincelada com flor, e a hora num carimbo. */
+[data-visual="formas"] .agora::before { top: -6px; height: 14px; padding-right: 18px; background: var(--tinta); mask: var(--agora-ponta) right top / 18px 14px no-repeat border-box, var(--agora-corpo) right top / 36px 14px repeat-x content-box; }
+[data-visual="sumi"] .agora::before { top: -3px; right: 8px; height: 8px; background: var(--tinta); mask: var(--alto) 0 0 / 100% 100%; }
+[data-visual="sumi"] .agora::after { content: ''; position: absolute; right: 2px; top: -7px; width: 16px; height: 16px; background: radial-gradient(circle, var(--espuma) 1.6px, var(--sol) 2.2px); mask: var(--flor) 0 0 / 100% 100%; }
+[data-visual="sumi"] .agora span { background: var(--nao-feito); color: var(--espuma); }
+
 /* Quadro: cada lista tem no alto a marca do tema. */
 :is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .coluna { border-top: 4px solid var(--corda); }
 [data-visual="formas"] .coluna { border-top: 0; }
@@ -90,7 +159,7 @@
     background: var(--flores, none) var(--tom, currentColor); background-position: var(--onde); background-size: var(--forma-t, var(--estampa-t)); background-repeat: no-repeat;
     mask: var(--forma, var(--estampa)) var(--onde) / var(--forma-t, var(--estampa-t)) no-repeat; }
   /* Tags e baralhos: no canto de baixo, atrás de tudo (nos baralhos, pequeno, para caber embaixo do botão Estudar). */
-  [data-visual] :is(.tag-bloco, .baralho-item) { position: relative; isolation: isolate; --tom: var(--cor, var(--caramelo)); --forca: .3; }
+  [data-visual] :is(.tag-bloco, .baralho-item) { position: relative; isolation: isolate; --tom: var(--cor-v, var(--cor, var(--caramelo))); --forca: .4; }
   [data-visual] :is(.tag-bloco, .baralho-item)::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; }
   [data-visual] :is(.bloco-curto, .baralho-item)::after { --forma: var(--estampa-p, var(--estampa)); --forma-t: var(--estampa-p-t, var(--estampa-t)); }
 
@@ -107,9 +176,13 @@
   [data-visual] .dia-blocos .bloco-curto > .bloco-cabeca:only-child { flex: 1 1 auto; max-width: 100%; height: 100%; }
   [data-visual] .dia-blocos .bloco-curto:has(> .bloco-cabeca:only-child)::after { content: ''; flex: 0 0 var(--vaga); height: 100%; margin-right: calc(-1 * var(--px)); }
 
+  /* Com selo embaixo, o desenho fica à esquerda dele. */
+  [data-visual] .dia-blocos .bloco-uma-hora:has(> .bloco-marca) { --lado: 34px; }
+  @media (max-width: 700px), (min-width: 961px) { [data-visual] .dia-blocos .bloco:has(> .bloco-marca):not(.bloco-compensado:has(> .bloco-etiqueta)) { --lado: 34px; } }
+
   /* Em pixel, o castelo e os livros ficam de pé no chão do bloco, e o dragão voa um pouco acima. */
   :is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) :is(.bloco, .tag-bloco, .baralho-item) { --lado: 12px; }
-  :is([data-visual="castelo"], [data-visual="biblioteca"]) .bloco-planejado:not(.bloco-uma-hora) { --chao: 4px; }
+  :is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .bloco { --chao: 4px; }
   [data-visual="castelo"] .dia-blocos .bloco-curto { --vaga: 68px; }
   [data-visual="biblioteca"] .dia-blocos .bloco-curto { --vaga: 62px; }
   [data-visual="reino"] :is(.bloco:not(.bloco-uma-hora, .bloco-curto), .tag-bloco) { --chao: 8px; --alt: 42px; }
@@ -117,11 +190,20 @@
   [data-visual="reino"] .baralho-item { --chao: 1px; }
   /* Azulejos: as peças cobrem o canto e somem em direção ao texto. */
   [data-visual="azulejo"] :is(.dia-blocos .bloco:not(.bloco-fundo, .bloco-substituido), .tag-bloco:not(.tag-arquivada), .baralho-item)::after {
-    mask: var(--estampa) right bottom / var(--estampa-t), radial-gradient(var(--canto, 130px 62px) at 100% 100%, #000 34%, transparent); mask-composite: intersect; }
+    mask: var(--estampa) right bottom / var(--estampa-t), var(--recorte, radial-gradient(var(--canto, 130px 62px) at 100% 100%, #000 34%, transparent)), linear-gradient(to top, #000 var(--teto, 100%), transparent 0), linear-gradient(to left, #000 calc(var(--largo, 100%) - 20px), transparent var(--largo, 100%)); mask-composite: intersect; }
+  [data-visual="azulejo"] .tag-bloco { --teto: 46px; }
+  [data-visual="azulejo"] .baralho-item { --teto: 24px; --largo: 88px; }
+  /* Seis recortes das mesmas peças, para blocos vizinhos não repetirem: canto, coluna, barrado, peça grande, escada e xadrez. */
+  [data-visual="azulejo"] :is([data-figura="2"], :is(.tag-bloco, .baralho-item):nth-child(6n + 2)) { --recorte: linear-gradient(to left, #000 28px, transparent 28px); }
+  [data-visual="azulejo"] :is([data-figura="3"], :is(.tag-bloco, .baralho-item):nth-child(6n + 3)) { --recorte: linear-gradient(to top, #000 14px, transparent 14px), linear-gradient(to left, #000 30%, transparent 90%); }
+  [data-visual="azulejo"] :is([data-figura="4"], :is(.tag-bloco, .baralho-item):nth-child(6n + 4)) { --estampa-t: 56px 56px; --recorte: linear-gradient(to left, #000 56px, transparent 56px); }
+  [data-visual="azulejo"] :is([data-figura="5"], :is(.tag-bloco, .baralho-item):nth-child(6n + 5)) { --recorte: linear-gradient(to top left, #000 49.5%, transparent 50%) right bottom / 112px 56px no-repeat; }
+  [data-visual="azulejo"] :is([data-figura="6"], :is(.tag-bloco, .baralho-item):nth-child(6n + 6)) { --recorte: repeating-conic-gradient(#000 0 25%, transparent 0 50%) right bottom / 56px 56px, linear-gradient(to left, #000 50%, transparent); }
   [data-visual="azulejo"] .bloco { --canto: 130px 100%; }
+  [data-visual="azulejo"] .dia-blocos .bloco-uma-hora { --sobe: 0px; --alt: 24px; }
   [data-visual="azulejo"] .bloco-curto { --canto: 90px 200%; --vaga: 76px !important; }
   /* Minimalistas: na cor da tag. No Sumi-ê, o galho é de tinta e só as flores levam a cor. */
-  [data-visual="formas"] .bloco-cat { --tom: var(--cor); --forca: .4; }
+  [data-visual="formas"] .bloco { --tom: var(--cor-v, var(--cor)); --forca: .5; }
   [data-visual="formas"] .dia-blocos .bloco-uma-hora::after { --forma-t: 72px 30px; }
   [data-visual="sumi"] :is(.dia-blocos .bloco, .tag-bloco, .baralho-item) { --tom: var(--tinta); --forca: .75; }
   [data-visual="sumi"] .dia-blocos .bloco { --alt: 46px; --sobe: -6px; --chao: 2px; }
@@ -130,11 +212,14 @@
 
   /* Bloco com etiqueta (Falta compensar...): no celular vai o desenho pequeno, ao lado dela. */
   @media (max-width: 700px) {
+    :is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .dia-blocos .bloco-uma-hora { --chao: 0px; }
     [data-visual] .dia-blocos .bloco:has(> .bloco-etiqueta:last-child)::after { content: ''; position: absolute; right: 0; bottom: 0; width: 66px; height: 28px; --chao: 0px; --canto: 66px 40px; --forma: var(--estampa-p, var(--estampa)); --forma-t: var(--estampa-p-t, var(--estampa-t)); }
     [data-visual] .dia-blocos .bloco-etiqueta { max-width: calc(100% - 64px); }
   }
   /* No computador as colunas são estreitas: os blocos de uma linha ficam sem desenho, e os de uma hora levam o pequeno. */
   @media (min-width: 701px) {
+    [data-visual] .dia-blocos .bloco-curto { padding-inline: 10px; gap: 6px; }
+    [data-visual] .dia-blocos .bloco-curto .bloco-cabeca { gap: 6px; }
     [data-visual] .dia-blocos .bloco { --px: 12px; --py: 9px; }
     [data-visual] .dia-blocos .bloco-curto:has(> .bloco-cabeca:only-child)::after { display: none; }
     [data-visual] .dia-blocos .bloco.bloco-uma-hora { --alt: 26px; --sobe: -2px; }
@@ -146,18 +231,18 @@
   }
 }
 /* Tags: a marca de cada tag tem a forma do tema (escudo, ovo de dragão, livro, peça de azulejo, folha e carimbo). */
-:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .tag-bolinha { border-radius: 0; corner-shape: round; -webkit-mask: var(--selo) center / 100% 100%; mask: var(--selo) center / 100% 100%; }
+:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) :is(.tag-bolinha, .bloco-marca) { border-radius: 0; corner-shape: round; -webkit-mask: var(--selo) center / 100% 100%; mask: var(--selo) center / 100% 100%; }
 [data-visual="biblioteca"] .tag-bolinha { padding-left: 5px; }
-[data-desenho="petala"] .tag-bolinha { border-radius: 60% 16%; }
-[data-desenho="estrela"] .tag-bolinha { border-radius: 0; clip-path: polygon(50% 0, 65% 14%, 85% 15%, 86% 35%, 100% 50%, 86% 65%, 85% 85%, 65% 86%, 50% 100%, 35% 86%, 15% 85%, 14% 65%, 0 50%, 14% 35%, 15% 15%, 35% 14%); }
-[data-desenho="escama"] .tag-bolinha { border-radius: 12% 12% 50% 50%; }
-[data-desenho="ladrilho"] .tag-bolinha { border-radius: 0 0 60% 0; }
-[data-visual="formas"] .tag-bolinha { border-radius: 62% 10% 62% 10%; }
+[data-desenho="petala"] :is(.tag-bolinha, .bloco-marca) { border-radius: 60% 16%; }
+[data-desenho="estrela"] :is(.tag-bolinha, .bloco-marca) { border-radius: 0; clip-path: polygon(50% 0, 65% 14%, 85% 15%, 86% 35%, 100% 50%, 86% 65%, 85% 85%, 65% 86%, 50% 100%, 35% 86%, 15% 85%, 14% 65%, 0 50%, 14% 35%, 15% 15%, 35% 14%); }
+[data-desenho="escama"] :is(.tag-bolinha, .bloco-marca) { border-radius: 12% 12% 50% 50%; }
+[data-desenho="ladrilho"] :is(.tag-bolinha, .bloco-marca) { border-radius: 0 0 60% 0; }
+[data-visual="formas"] :is(.tag-bolinha, .bloco-marca) { border-radius: 62% 10% 62% 10%; }
 [data-visual="sumi"] .tag-bolinha { border-radius: 3px 8px 4px 7px; outline: 1px solid rgba(255, 255, 255, .5); outline-offset: -3px; }
 
 /* Quadro: cada lista tem no alto um pedaço do tema (ameias, crista do dragão, livros, azulejos, sol nascendo e pincelada). */
 [data-visual] .quadro-colunas { padding-top: 20px; margin-top: -10px; isolation: isolate; }
-[data-visual] .coluna { position: relative; }
+[data-visual] .coluna { position: relative; min-width: 0; }
 [data-visual] .coluna:not(.coluna-nova)::before { content: ''; position: absolute; pointer-events: none; }
 :is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .coluna:not(.coluna-nova)::before { left: 6px; right: 6px; bottom: calc(100% + 4px); height: 16px; background: var(--alto-cor, var(--corda)); -webkit-mask: var(--alto) 0 100% / var(--alto-t) round no-repeat; mask: var(--alto) 0 100% / var(--alto-t) round no-repeat; }
 [data-visual="biblioteca"] .coluna:not(.coluna-nova)::before { width: round(down, 100% - 12px, 64px); } /* nenhum livro cortado na ponta da prateleira */
@@ -169,12 +254,6 @@
 [data-visual="sumi"] .coluna:not(.coluna-nova) { border-top: 0; }
 [data-visual="sumi"] .coluna:not(.coluna-nova)::before { inset: -3px 0 auto; height: 6px; background: var(--tinta); -webkit-mask: var(--alto) 0 0 / 100% 100%; mask: var(--alto) 0 0 / 100% 100%; }
 
-/* Minimalistas: blocos planejados em cor suave, com um ponto na cor da tag. */
-:is([data-visual="formas"], [data-visual="sumi"]) .dia-blocos .bloco-cat:not(.bloco-fundo) { background: color-mix(in srgb, var(--cor) 20%, var(--espuma)); color: var(--espresso); border-color: transparent !important; }
-:is([data-visual="formas"], [data-visual="sumi"])[data-tema="escuro"] .dia-blocos .bloco-cat:not(.bloco-fundo) { background: color-mix(in srgb, var(--cor) 34%, var(--espuma)); }
-:is([data-visual="formas"], [data-visual="sumi"]) .bloco-cat:not(.bloco-fundo) .bloco-titulo::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 7px; border-radius: 50%; background: var(--cor); }
-:is([data-visual="formas"], [data-visual="sumi"]) .dia-blocos .bloco-sobre.bloco-cat { border-color: color-mix(in srgb, var(--cor) 60%, var(--espuma)) !important; }
-
 /* ===== Topo ilustrado: Agenda e entrada ===== */
 .heroi, .titulo-semana, .login-arte { display: none; }
 [data-visual] .heroi { display: block; position: relative; flex: none; height: var(--altura-topo); overflow: hidden; background: var(--heroi, var(--creme)); color: var(--topo-texto); }
@@ -184,21 +263,26 @@
 .arte-selo { inset: auto auto 6px 14px !important; width: 26px; height: 26px; }
 .heroi-placa { position: absolute; left: 16px; bottom: 26px; display: flex; flex-direction: column; font-size: 14px; line-height: 20px; }
 .heroi-placa b { font-family: var(--fonte-titulo); font-weight: var(--peso-titulo); font-size: 26px; line-height: 32px; }
-[data-visual="sumi"] .heroi-placa { bottom: 34px; }
+[data-visual="formas"] .heroi-placa, [data-visual="sumi"] .heroi-placa { bottom: 34px; }
 [data-visual="azulejo"] .heroi-arte { top: 52px; }
 [data-visual="azulejo"] .heroi::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 52px; background: var(--barra); }
 [data-visual="azulejo"] .heroi-placa { left: 0; top: 52px; bottom: 0; width: 196px; box-sizing: border-box; padding: 12px 16px; justify-content: center; background: var(--barra); color: var(--barra-texto); }
 [data-desenho="petala"] .heroi-placa { border-radius: 0 0 48px 0; }
 [data-desenho="estrela"] .heroi-placa { border-radius: 0 40px 40px 0; }
 [data-desenho="escama"] .heroi-placa { padding-right: 24px; -webkit-mask: radial-gradient(circle at 0 50%, #000 12px, transparent 12.5px) calc(100% + 12px) 0 / 24px 24px repeat-y, linear-gradient(#000 0 0) 0 0 / calc(100% - 12px) 100% no-repeat; mask: radial-gradient(circle at 0 50%, #000 12px, transparent 12.5px) calc(100% + 12px) 0 / 24px 24px repeat-y, linear-gradient(#000 0 0) 0 0 / calc(100% - 12px) 100% no-repeat; }
-[data-desenho="ladrilho"] .heroi-placa { clip-path: polygon(0 0, 100% 0, 100% 24px, calc(100% - 24px) 24px, calc(100% - 24px) 48px, calc(100% - 48px) 48px, calc(100% - 48px) 100%, 0 100%); }
+[data-desenho="ladrilho"] .heroi-placa { width: 220px; clip-path: polygon(0 0, 100% 0, 100% 24px, calc(100% - 24px) 24px, calc(100% - 24px) 48px, calc(100% - 48px) 48px, calc(100% - 48px) 100%, 0 100%); }
 :is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) :is(.heroi-arte, .login-arte) { background: var(--arte-topo) 100% 0 / 390px 296px; image-rendering: pixelated; }
 :is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"])[data-tema="escuro"] :is(.heroi-arte, .login-arte) { background-position-y: -148px; }
 :is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .heroi-placa { left: 12px; bottom: 14px; min-width: 148px; min-height: 56px; box-sizing: border-box; padding: 4px 16px 8px 14px; border-radius: 4px; background: var(--placa); color: var(--placa-texto); box-shadow: inset 0 -4px 0 rgba(20, 10, 30, .25); }
 :is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .heroi-placa b { line-height: 26px; }
-/* Mais largo que o desenho do celular: a cena vira panorama. */
+/* Mais largo que o desenho do celular: a cena vira panorama. Nos celulares largos, ele começa no trecho com o portão, o dragão ou a coruja. */
 @media (min-width: 391px) {
   :is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) :is(.heroi-arte, .login-arte) { background-image: var(--arte-larga); background-size: 1920px 296px; background-position-x: right; }
+}
+@media (min-width: 391px) and (max-width: 700px) {
+  [data-visual="castelo"] :is(.heroi-arte, .login-arte) { background-position-x: calc(50vw - 890px); }
+  [data-visual="reino"] :is(.heroi-arte, .login-arte) { background-position-x: calc(50vw - 1244px); }
+  [data-visual="biblioteca"] :is(.heroi-arte, .login-arte) { background-position-x: calc(50vw - 1400px); }
 }
 @media (min-width: 701px) { .so-celular { display: none; } .arte-canto { right: 24px; } }
 @media (max-width: 700px) { .arte-larga { display: none; } }
@@ -213,9 +297,13 @@
 [data-visual] #tela-semana, [data-visual] #tela-semana .cal-layout { height: 100%; }
 [data-visual] #tela-semana .cal-layout { grid-template-rows: minmax(0, 1fr); }
 [data-visual] #tela-semana .cal-principal { height: 100%; display: flex; flex-direction: column; }
-[data-visual] .heroi { margin-top: -52px; }
+/* O cabeçalho fica por cima do desenho, sem emenda; e a barra do celular (hora e bateria) leva a cor do alto dele (js/tema.js). */
+@media (min-height: 620px) {
+  [data-visual] body:has(#tela-semana:not([hidden])) #cabecalho { position: absolute; left: 0; right: 0; }
+  :root[data-visual]:not([data-visual="azulejo"], :has(#folha-card:not([hidden]))):has(:is(#tela-semana, #tela-login):not([hidden])) { --barra-do-celular: var(--heroi, var(--creme)); }
+}
 [data-visual] #tela-semana .cal-cabeca { flex: none; position: static; padding: 10px 16px 0; }
-[data-visual] #tela-semana .semana-rolagem { flex: 1; min-height: 0; margin: 0; padding: 0 16px 84px; overflow: hidden auto; overscroll-behavior: contain; }
+[data-visual] #tela-semana .semana-rolagem { flex: 1; min-height: 0; margin: 0; padding: 0 16px 84px; overflow: hidden auto; overscroll-behavior: contain; outline: none; }
 [data-visual] #tela-semana .faixa { scroll-margin-top: 56px; }
 @media (max-width: 700px) {
   [data-visual] #tela-semana .semana-grade { border-top: 0; }
@@ -226,13 +314,12 @@
   [data-visual] .cal-rodape { background: var(--creme); }
 }
 @media (min-width: 701px) {
-  [data-visual] { --altura-topo: 124px; }
   [data-visual] .heroi-placa b { font-size: 25px; }
   [data-visual="azulejo"] .heroi-placa { width: 230px; padding-block: 6px; }
   :is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .heroi-arte { top: auto; bottom: 0; height: 148px; }
   .heroi .arte-larga, .heroi .arte-canto { top: auto; bottom: 0; height: 148px; }
   :is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .heroi-placa { left: 56px; bottom: 12px; }
-  [data-visual="formas"] .heroi-placa { bottom: 14px; }
+  [data-visual="formas"] .heroi-placa { bottom: 40px; }
   [data-visual="sumi"] .heroi-placa { left: 50px; bottom: 14px; }
   [data-visual] #tela-semana .semana-rolagem { padding-bottom: 24px; }
   /* Os nomes dos dias continuam à vista ao rolar os horários. */
@@ -257,12 +344,10 @@
 [data-visual] #tela-login { position: relative; padding-top: 172px; align-items: start; }
 [data-visual="azulejo"] #tela-login { padding-top: 124px; }
 [data-visual] .login-icone { display: none; }
-[data-visual] .login-semana li.hoje { border-color: transparent; }
-[data-visual] .login-semana li.hoje, [data-visual] .login-semana li.hoje b { color: var(--barra-texto); }
-@media (max-width: 899px) { :is([data-visual="formas"], [data-visual="sumi"]) .login-semana li.hoje { background: var(--caramelo); color: var(--sobre-caramelo); } :is([data-visual="formas"], [data-visual="sumi"]) .login-semana li.hoje b { color: var(--sobre-caramelo); } }
+[data-visual] .login-semana li.hoje { border-color: transparent; background: var(--caramelo); }
+[data-visual] .login-semana li.hoje, [data-visual] .login-semana li.hoje b { color: var(--sobre-caramelo); }
 @media (min-width: 900px) {
   [data-visual] #tela-login { align-items: center; }
-  [data-visual] .login-semana li.hoje, [data-visual] .login-semana li.hoje b { color: var(--sobre-caramelo); }
   :is([data-visual="formas"], [data-visual="sumi"]) .login-marca { background: var(--latte); }
 }
 
@@ -276,8 +361,12 @@
 [data-visual] .sessao-arte { display: block; position: absolute; inset: 0; }
 [data-visual] .sessao-arte svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 [data-visual] #sessao-pergunta { position: absolute; left: 50%; top: var(--py); width: var(--pw); height: var(--ph); margin-left: calc(var(--pw) / -2); box-sizing: border-box; display: grid; align-content: safe center; text-align: center; text-wrap: balance; overflow: hidden; font-family: var(--fonte-titulo); font-weight: var(--peso-titulo); font-size: var(--t-perg); line-height: 1.22; }
+[data-visual] .sessao-quadro:not(.longa) #sessao-pergunta { overflow-wrap: normal; }
+/* A letra de pixel cansa em texto corrido: nesses temas, o que é para ler usa a letra de texto. */
+:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) :is(#sessao-pergunta, .notas-editor :is(h1, h2, h3)) { font-family: var(--fonte); font-weight: 600; font-size-adjust: var(--altura-letra); }
 [data-visual] #sessao-pergunta b, [data-visual] #sessao-pergunta strong { font-weight: inherit; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
-[data-visual] #sessao-pergunta :is(ul, ol) { text-align: left; margin: 0; padding-left: 22px; }
+[data-visual] #sessao-pergunta :is(ul, ol) { text-align: left; margin: 0; padding-left: 1.3em; }
+[data-visual] .sessao-quadro:not(.longa) #sessao-pergunta :is(ul, ol) { justify-self: center; }
 [data-visual] #sessao-pergunta p { margin: 0 0 4px; }
 [data-visual] .media #sessao-pergunta { font-size: calc(var(--t-perg) * .8); }
 [data-visual] .pequena #sessao-pergunta { font-size: calc(var(--t-perg) * .66); line-height: 1.28; }
@@ -289,14 +378,30 @@
 [data-visual="castelo"] { --py: 36px; --pw: 208px; --ph: 176px; }
 [data-visual="reino"] { --py: 124px; --pw: 236px; --ph: 142px; }
 [data-visual="biblioteca"] { --py: 56px; --pw: 236px; --ph: 160px; }
-:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .sessao-arte { left: 50%; right: auto; width: 430px; margin-left: -215px; background: var(--arte-cartao) 0 0 / 860px 326px; image-rendering: pixelated; }
+:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .sessao-arte { left: 50%; right: auto; width: 430px; margin-left: -215px; background: var(--arte-cartao) 0 0 / 860px 526px; image-rendering: pixelated; }
 :is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"])[data-tema="escuro"] .sessao-arte { background-position-x: -430px; }
+.arte-baixa { display: none; }
+/* Tela curta: desenho mais baixo, para caberem a pergunta, as alternativas e o botão Continuar. */
+@media (max-width: 899px) and (max-height: 800px), (max-height: 619px) {
+  [data-visual] .sessao-quadro { height: 200px; }
+  .arte-alta { display: none; }
+  .arte-baixa { display: block; }
+  :is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .sessao-arte { background-position-y: -326px; }
+  [data-visual="azulejo"] { --py: 22px; --pw: min(300px, 100% - 44px); --ph: 156px; }
+  [data-visual="azulejo"] #sessao-pergunta { padding: 8px 16px; }
+  [data-visual="formas"] { --py: 34px; --pw: 220px; --ph: 116px; }
+  [data-visual="sumi"] { --py: 44px; --pw: 204px; --ph: 112px; }
+  [data-visual="castelo"] { --py: 20px; --pw: 212px; --ph: 134px; }
+  [data-visual="reino"] { --py: 70px; --pw: 240px; --ph: 110px; }
+  [data-visual="biblioteca"] { --py: 26px; --pw: 240px; --ph: 140px; }
+}
 /* Pergunta comprida: sem desenho, em papel liso, com o texto inteiro. */
 [data-visual] .sessao-quadro.longa { height: auto; }
 [data-visual] .longa .sessao-arte { display: none; }
 [data-visual] .longa #sessao-pergunta { position: static; width: auto; height: auto; margin: 0; padding: 20px 18px; text-align: left; text-wrap: pretty; font-family: var(--fonte); font-weight: 500; font-size: 19px; line-height: 1.45; background: none; }
 [data-visual] .longa #sessao-pergunta :is(b, strong) { font-weight: 700; text-decoration: none; }
 [data-visual] .sessao-alt-letra { font-family: var(--fonte-titulo); font-weight: var(--peso-titulo); font-size: var(--t-letreiro); }
+:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .sessao-alt-letra { padding: 1px 0 0 2px; line-height: 1; }
 [data-visual] #sessao-continuar { justify-content: center; }
 [data-visual] .sessao-resultado { scroll-margin-bottom: 84px; }
 @media (max-width: 899px) {
@@ -312,7 +417,7 @@
   [data-visual] .media #sessao-pergunta { font-size: calc(var(--t-perg-g) * .8) !important; }
   [data-visual] .pequena #sessao-pergunta { font-size: calc(var(--t-perg-g) * .62) !important; }
   [data-visual="azulejo"] { --pw: 298px; }
-  :is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .sessao-arte { width: 645px; margin-left: -322.5px; background-size: 1290px 489px; }
+  :is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .sessao-arte { width: 645px; margin-left: -322.5px; background-size: 1290px 789px; }
   :is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"])[data-tema="escuro"] .sessao-arte { background-position-x: -645px; }
 }
 
@@ -327,8 +432,11 @@
 :is(.aj-temas, .aj-desenhos, .aj-cores) button:focus-visible { outline: 2px solid var(--caramelo); outline-offset: 2px; }
 .aj-amostra { position: relative; display: block; width: 100%; height: 74px; overflow: hidden; border-radius: var(--r8, 8px); background: var(--heroi, var(--creme)); }
 .aj-desenhos .aj-amostra { height: 48px; }
-.aj-amostra:not([data-visual]) { background: linear-gradient(#3B2416 0 22px, #F5EBDD 22px) ; }
+.aj-amostra:is([data-visual="formas"], [data-visual="sumi"]) { background: var(--creme); }
+.aj-amostra:not([data-visual]) { background: linear-gradient(#3B2416 0 22px, #F5EBDD 22px); }
 .aj-amostra:not([data-visual])::after { content: ''; position: absolute; left: 10px; right: 10px; top: 32px; height: 32px; background: linear-gradient(#C68B59 0 14px, transparent 14px 18px, #E8D3B9 18px); }
+[data-tema="escuro"] .aj-amostra:not([data-visual]) { background: linear-gradient(#2A1C13 0 22px, #15100C 22px); }
+[data-tema="escuro"] .aj-amostra:not([data-visual])::after { background: linear-gradient(#D9A273 0 14px, transparent 14px 18px, #3E2C1F 18px); }
 .aj-amostra .arte-canto { inset: auto 0 0 auto !important; width: 195px; height: 74px; }
 .aj-amostra .arte-larga, .aj-amostra .arte-selo { display: none; }
 .aj-amostra .so-celular { display: inline; }

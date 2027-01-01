@@ -551,7 +551,7 @@ export function iniciarQuadro({ estado, abrirCard }) {
       else seta.disabled = true;
       const linha = (c, nivel, nome) => criar('div', { class: `fq-linha nivel-${nivel}${selecionados.has(c.id) ? ' marcada' : ''}`, 'data-tag-linha': c.id },
         nivel === 0 ? seta : criar('span', { class: 'fq-seta' }), caixa(c, nivel),
-        criar('span', { class: 'fq-ponto', style: `background:${/^#[0-9a-f]{6}$/i.test(c.color) ? c.color : 'transparent'}` }),
+        criar('span', { class: 'fq-ponto', style: `--cor:${/^#[0-9a-f]{6}$/i.test(c.color) ? c.color : 'transparent'}` }),
         criar('span', { class: 'fq-nome', texto: nome }), criar('span', { class: 'fq-contagem', texto: String(cont.get(c.id) || 0) }));
       linhas.push(linha(m, 0, m.name));
       if (!fechado) for (const f of (q && !casa(m) ? filhasVisiveis : filhas)) linhas.push(linha(f, 1, f.name));

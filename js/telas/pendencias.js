@@ -37,16 +37,18 @@ export function cartaoPendencia(resposta, { titulo = '', detalhe = '', idade = '
   return cartao;
 }
 
-// Na folha do bloco que compensou: quais tarefas ele compensa. Tocar numa delas abre o bloco dela.
-export function cartaoCompensa(compensados, aoAbrir) {
-  const n = compensados.length;
-  return criar('div', { class: 'pend' }, criar('b', { class: 'pend-titulo', texto: `Compensa ${n} ${n === 1 ? 'tarefa' : 'tarefas'}` }), ...compensados.map((b) => {
-    const linha = criar('button', { type: 'button', class: 'pend-linha pend-tarefa', 'data-compensado': b.id },
-      criar('span', { class: 'pend-marca', 'aria-hidden': 'true', texto: MARCAS.ok }),
-      criar('span', { class: 'pend-texto' }, criar('b', { texto: b.title || 'Bloco' }), criar('span', { texto: quandoFoi(b) })),
-      criar('span', { class: 'pend-marca', 'aria-hidden': 'true', texto: '›' }));
-    linha.addEventListener('click', () => aoAbrir(b));
-    return linha;
+// Na folha do bloco que compensou: quais tarefas ele compensa. Tocar no nome abre o bloco dela; "Tirar" a devolve para "A compensar".
+// `tiradas`: as que saem ao salvar; até lá ficam na lista, com "Desfazer".
+export function cartaoCompensa(compensados, tiradas, { aoAbrir, aoTirar }) {
+  const n = compensados.filter((b) => !tiradas.has(b.id)).length;
+  return criar('div', { class: 'pend' }, criar('b', { class: 'pend-titulo', texto: n ? `Compensa ${n} ${n === 1 ? 'tarefa' : 'tarefas'}` : 'Não compensa mais nada' }), ...compensados.map((b) => {
+    const sai = tiradas.has(b.id);
+    const nome = criar('button', { type: 'button', class: 'pend-texto', 'data-compensado': b.id },
+      criar('b', { texto: b.title || 'Bloco' }), criar('span', { texto: sai ? 'Ao salvar, volta para A compensar' : quandoFoi(b) }));
+    nome.addEventListener('click', () => aoAbrir(b));
+    const botao = criar('button', { type: 'button', class: 'pend-link', 'data-tirar': b.id, 'aria-label': `${sai ? 'Desfazer' : 'Tirar'} ${b.title || 'bloco'}`, texto: sai ? 'Desfazer' : 'Tirar' });
+    botao.addEventListener('click', () => aoTirar(b));
+    return criar('div', { class: 'pend-linha pend-tarefa' }, criar('span', { class: 'pend-marca', 'aria-hidden': 'true', texto: sai ? MARCAS.falta : MARCAS.ok }), nome, botao);
   }));
 }
 

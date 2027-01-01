@@ -267,5 +267,6 @@ export function iniciarSessao({ estado }) {
     pos = 0; revisados = 0; acertosDePrimeira = 0;
     desenhar();
   };
-  registrarTela('flash-sessao', { mostrar: () => {} });
+  // Abre no topo: quem veio de uma lista rolada via a sessão começar com a pergunta escondida.
+  registrarTela('flash-sessao', { mostrar: () => window.scrollTo(0, 0) });
 }

@@ -60,8 +60,8 @@ export function chipCategoria(categoria, nome) {
   const chip = criar('span', { class: 'chip chip-categoria' });
   if (ICONE_OK.test(categoria.icon || '')) chip.append(criar('i', { class: `ti ti-${categoria.icon}`, 'aria-hidden': 'true' }));
   chip.append(document.createTextNode(nome));
-  chip.style.background = cor;
-  chip.style.color = texto;
+  chip.style.setProperty('--cor', cor);
+  chip.style.setProperty('--texto-cat', texto);
   return chip;
 }
 
@@ -290,7 +290,7 @@ export function iniciarAjustes({ estado, store }) {
   const temas = criar('div', { id: 'aj-temas', class: 'aj-temas', role: 'group', 'aria-label': 'Tema' });
   const desenhos = criar('div', { id: 'aj-desenhos', class: 'aj-desenhos', role: 'group', 'aria-label': 'Desenho' });
   const cores = criar('div', { id: 'aj-cores', class: 'aj-cores', role: 'group', 'aria-label': 'Cor' });
-  const corGuardada = {}; // a última cor vista em cada tema, para voltar a ela ao comparar temas
+  const vistos = {}; // a última cor e o último desenho vistos em cada tema, para voltar a eles ao comparar temas
   const amostra = (v) => {
     const el = criar('span', { class: 'aj-amostra', 'aria-hidden': 'true', ...(v.cor ? { 'data-visual': v.tema, 'data-cor': v.cor, 'data-desenho': v.desenho || '' } : {}) });
     el.innerHTML = desenhoDoTopo(v.tema, v.desenho || 'petala', { diaDaSemana: new Date().getDay() });
@@ -298,7 +298,7 @@ export function iniciarAjustes({ estado, store }) {
   };
   function marcarVisual() {
     const v = visualAtual();
-    corGuardada[v.tema] = v.cor;
+    vistos[v.tema] = v;
     const escolher = (nova, filhos, ativo, marca) => {
       const b = criar('button', { type: 'button', 'aria-pressed': String(ativo), ...marca }, ...filhos);
       b.addEventListener('click', () => {
@@ -310,7 +310,7 @@ export function iniciarAjustes({ estado, store }) {
       return b;
     };
     temas.replaceChildren(...[{ id: 'cafe', nome: 'Café', cores: [['']] }, ...TEMAS].map((t) => {
-      const nova = { tema: t.id, cor: corGuardada[t.id] || t.cores[0][0], desenho: v.desenho };
+      const nova = vistos[t.id] || { tema: t.id, cor: t.cores[0][0], desenho: '' };
       return escolher(nova, [amostra(nova), criar('span', { texto: t.nome })], t.id === v.tema, { 'data-visual-opcao': t.id });
     }));
     const lista = TEMAS.find((t) => t.id === v.tema)?.cores || [];
