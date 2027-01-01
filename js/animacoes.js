@@ -164,7 +164,7 @@ export function festejar(area) {
 
 // ---- Chegada de uma tela: .entrando por 1,6 s, para o desenho do topo, e .chega no que entra em fila, de cima para baixo a partir do que está à vista.
 // O que se redesenha depois, a cada mudança nos dados, já nasce no lugar. No quadro entra a faixa inteira: mover lista por lista mexe no encaixe da rolagem.
-const EM_FILA = '.dia-blocos .bloco, .quadro-colunas, .tag-bloco, .baralho-item, .resultado, .aj-painel > *';
+const EM_FILA = '.dia-blocos .bloco, .quadro-colunas, .tag-bloco, .baralho-grupo-linha, .baralho-item, #flash-dos-cards, .resultado, .aj-painel > *';
 let chegada = 0;
 export function chegar(secao) {
   clearTimeout(chegada);
