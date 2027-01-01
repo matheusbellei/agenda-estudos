@@ -17,6 +17,7 @@ export function modoVisual(markdown = '') {
 
 // Opções: `barra` (grupos de botões do Toast UI), `rotulo` (nome acessível), `id` (da caixa de texto do modo simples),
 // `alturaMin` (modo visual).
+// `destruir()` deixa o texto parado no lugar, para a folha que fecha sair inteira (js/animacoes.js); quem for usar a caixa de novo a esvazia.
 export function criarEditor(el, { markdown = '', aoMudar = () => {}, aoColarImagem, barra = BARRA, rotulo = 'Anotações', id, alturaMin = '160px' } = {}) {
   if (modoVisual(markdown)) return editorVisual(el, markdown, aoMudar, aoColarImagem, { barra, alturaMin, rotulo });
   const avisar = modoVisual() && temHtmlCru(markdown);
@@ -37,7 +38,7 @@ function editorSimples(el, markdown, aoMudar, aviso, { rotulo = 'Anotações', i
     markdown: () => area.value,
     alterado: () => area.value !== original,
     definir(md) { original = md || ''; area.value = original; },
-    destruir: () => el.replaceChildren(),
+    destruir() {},
   };
 }
 
@@ -135,8 +136,9 @@ function editorVisual(el, markdown, aoMudar, aoColarImagem, { barra = BARRA, alt
       vivo = false;
       GESTOS.forEach((g) => el.removeEventListener(g, marcar, true));
       el.removeEventListener('keydown', escBalao);
+      const parado = caixa.cloneNode(true);
       ed.destroy();
-      el.replaceChildren();
+      el.replaceChildren(parado);
     },
   };
 }

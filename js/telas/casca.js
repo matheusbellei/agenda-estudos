@@ -1,6 +1,7 @@
 // Casca do app: login, abas e troca de telas.
 import { desativarAoSair } from '../notificacoes.js';
 import { pintarBarra } from '../tema.js';
+import { chegar } from '../animacoes.js';
 
 const telas = {};
 // Agenda (item do menu) = Semana.
@@ -20,6 +21,7 @@ export function irPara(nome) {
   abrirMenu(false);
   pintarBarra();
   if (telas[nome]) telas[nome].mostrar();
+  chegar($(`#tela-${nome}`));
 }
 
 function abrirMenu(abrir) {

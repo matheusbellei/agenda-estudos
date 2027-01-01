@@ -302,7 +302,7 @@
 /* O cabeçalho fica por cima do desenho, sem emenda; e a barra do celular (hora e bateria) leva a cor do alto dele (js/tema.js). */
 @media (min-height: 620px) {
   [data-visual] body:has(#tela-semana:not([hidden])) #cabecalho { position: absolute; left: 0; right: 0; }
-  :root[data-visual]:not([data-visual="azulejo"], :has(#folha-card:not([hidden]))):has(:is(#tela-semana, #tela-login):not([hidden])) { --barra-do-celular: var(--heroi, var(--creme)); }
+  :root[data-visual]:not([data-visual="azulejo"], :has(#folha-card:not([hidden]))):has(#app[hidden], #tela-semana:not([hidden])) { --barra-do-celular: var(--heroi, var(--creme)); }
 }
 [data-visual] #tela-semana .cal-cabeca { flex: none; position: static; padding: 10px 16px 0; }
 [data-visual] #tela-semana .semana-rolagem { flex: 1; min-height: 0; margin: 0; padding: 0 16px 84px; overflow: hidden auto; overscroll-behavior: contain; outline: none; }

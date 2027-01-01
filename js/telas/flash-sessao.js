@@ -5,6 +5,7 @@ import { criar } from './bloco.js';
 import { hojeDoApp } from './hoje-do-app.js';
 import { visualAtual } from '../tema.js';
 import { desenhoDoCartao } from '../enfeites.js';
+import { criarCena, festejar, reagir, virar } from '../animacoes.js';
 import { marcacaoParaHtml } from '../regras/marcacao.js';
 import { filaDaSessao, filaDoGrupo, limitesDe, responder, pergunta, resposta, confereDigitados, camposDoDigitar, opcoesDeAlternativas, confereMarcadas, certasDe, dicaDoLado } from '../regras/flash.js';
 
@@ -40,6 +41,10 @@ export function iniciarSessao({ estado }) {
   // Nos temas, a pergunta fica dentro de um desenho. A letra diminui até caber; se nem assim couber, o cartão fica liso (classe "longa").
   const arte = criar('div', { class: 'sessao-arte', 'aria-hidden': 'true' });
   const quadro = criar('div', { class: 'sessao-quadro' }, arte, perguntaEl);
+  // A cena do cartão fica parada enquanto se lê; só se mexe depois de um acerto.
+  const telaCurta = window.matchMedia('(max-width: 899px) and (max-height: 800px), (max-height: 619px)');
+  const cena = criarCena(arte, () => (telaCurta.matches ? 'cartao-baixo' : 'cartao'), { parada: true });
+  function reagirAResposta(acertou, el) { reagir(acertou, el); if (acertou) cena.acontecer(); }
   const TAMANHOS = ['', 'media', 'pequena', 'longa'];
   function ajustarPergunta() {
     quadro.classList.remove(...TAMANHOS.filter(Boolean));
@@ -116,6 +121,7 @@ export function iniciarSessao({ estado }) {
     if (!item) {
       const pct = revisados ? Math.round((acertosDePrimeira * 100) / revisados) : 0;
       resumo.textContent = revisados ? `${revisados} ${revisados === 1 ? 'revisado' : 'revisados'} · ${pct}% de acerto` : 'Nada para estudar agora.';
+      if (revisados) festejar(fim);
       return;
     }
     const ehDigitar = item.flashcard.tipo === 'digitar';
@@ -144,7 +150,7 @@ export function iniciarSessao({ estado }) {
       criar('div', {}, criar('b', { texto: `${total} alternativas certas.` }), criar('span', { texto: ` Marque as ${total} e toque em Conferir.` })));
     const conferirAlts = criar('button', { type: 'button', class: 'btn btn-principal', id: 'sessao-alt-conferir' });
     const botoesAlt = opcoes.map((o, i) => {
-      const b = criar('button', { type: 'button', class: 'sessao-alt', 'data-certa': String(o.certa), ...(varias ? { 'aria-pressed': 'false' } : {}) },
+      const b = criar('button', { type: 'button', class: 'sessao-alt', style: `--n:${i}`, 'data-certa': String(o.certa), ...(varias ? { 'aria-pressed': 'false' } : {}) },
         criar('b', { class: 'sessao-alt-letra', texto: String.fromCharCode(65 + i) }), criar('span', { texto: o.texto }), criar('i', { class: 'sessao-alt-marca', 'aria-hidden': 'true' }));
       b.addEventListener('click', () => {
         if (digitarResultado) return;
@@ -175,6 +181,7 @@ export function iniciarSessao({ estado }) {
         criar('b', { class: acertou ? 'sessao-certo' : 'sessao-errado', texto: acertou ? 'Acertou' : varias ? `Errou · ${acertos} de ${total}` : 'Errou' }),
         ...(acertou ? [] : [criar('div', {}, criar('span', { class: 'suave', texto: varias ? 'Certas: ' : 'Certa: ' }), criar('span', { texto: certas }))]));
       resultado.hidden = false; continuar.hidden = false; continuar.focus(); mostrarResultado();
+      botoesAlt.forEach((x, j) => { if (marcadas.has(j)) reagirAResposta(opcoes[j].certa, x); });
     }
     conferirAlts.addEventListener('click', revelarAlternativas);
     contarMarcadas();
@@ -201,7 +208,7 @@ export function iniciarSessao({ estado }) {
       if (primeiraDoDia) { revisados += 1; if (acertou) acertosDePrimeira += 1; }
       if (!acertou) fila.push({ ...item, registro: salvo });
       pos += 1;
-      desenhar();
+      if (atual()) virar(quadro, desenhar); else desenhar();
       // Nos temas o cartão é mais alto: a próxima pergunta começa do topo.
       if (visualAtual().tema !== 'cafe') window.scrollTo(0, 0);
     } catch (err) {
@@ -218,8 +225,8 @@ export function iniciarSessao({ estado }) {
     if (!caixaDigitar.hidden && !digitarResultado) (campos().find((c) => !c.value) || campos()[0])?.focus();
   });
   mostrar.addEventListener('click', revelar);
-  errei.addEventListener('click', () => responderAtual(false));
-  acertei.addEventListener('click', () => responderAtual(true));
+  errei.addEventListener('click', () => { reagirAResposta(false, errei); responderAtual(false); });
+  acertei.addEventListener('click', () => { reagirAResposta(true, acertei); responderAtual(true); });
   function fazerConferencia() {
     const valores = campos().map((c) => c.value);
     if (digitarResultado || valores.every((v) => !v.trim())) return;
@@ -238,6 +245,7 @@ export function iniciarSessao({ estado }) {
           : criar('span', {}, `${i + 1}. `, ...(it.acertou ? [it.certa] : [...voce(it), criar('span', { class: 'suave', texto: ' · Certa: ' }), it.certa])))));
     }
     resultado.hidden = false; continuar.hidden = false; continuar.focus(); mostrarResultado();
+    reagirAResposta(c.acertou, listaDigitados);
   }
   conferir.addEventListener('click', fazerConferencia);
   continuar.addEventListener('click', () => { if (digitarResultado) responderAtual(digitarResultado.acertou); });
@@ -252,6 +260,7 @@ export function iniciarSessao({ estado }) {
     pos = 0; revisados = 0; acertosDePrimeira = 0;
     const v = visualAtual();
     arte.innerHTML = desenhoDoCartao(v.tema, v.desenho);
+    arte.append(cena.el);
     // Grupo: junta os baralhos de dentro, cada um com os próprios limites.
     if (alvo.grupoId) {
       titulo.textContent = d.baralhos.find((b) => b.id === alvo.grupoId)?.nome || 'Flashcards';
