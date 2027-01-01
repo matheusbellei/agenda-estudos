@@ -7,8 +7,9 @@ import { inicioDaSemana, isoDe } from '../regras/datas.js';
 import { planoDeImportacao } from '../regras/trello.js';
 import { blocosSemRepeticao } from '../regras/repeticao-antiga.js';
 import { TABELAS } from '../estado.js';
-import { temaAtual, aplicarTema, visualAtual, aplicarVisual } from '../tema.js';
-import { TEMAS, DESENHOS } from '../temas-lista.js';
+import { temaAtual, aplicarTema, visualAtual, aplicarVisual, animacoesAtuais, aplicarAnimacoes } from '../tema.js';
+import { revelar } from '../animacoes.js';
+import { TEMAS, DESENHOS, LETRAS } from '../temas-lista.js';
 import { desenhoDoTopo } from '../enfeites.js';
 
 const PALETA = [
@@ -303,9 +304,12 @@ export function iniciarAjustes({ estado, store }) {
       const b = criar('button', { type: 'button', 'aria-pressed': String(ativo), ...marca }, ...filhos);
       b.addEventListener('click', () => {
         const dentro = b.parentElement;
-        aplicarVisual(nova);
-        marcarVisual();
-        [...dentro.children].find((x) => Object.keys(marca).every((k) => x.getAttribute(k) === marca[k]))?.focus({ preventScroll: true });
+        for (const x of dentro.children) x.setAttribute('aria-pressed', String(x === b)); // responde já; o tema abre quando as letras chegarem
+        revelar(b, () => {
+          aplicarVisual(nova);
+          marcarVisual();
+          [...dentro.children].find((x) => Object.keys(marca).every((k) => x.getAttribute(k) === marca[k]))?.focus({ preventScroll: true });
+        }, (LETRAS[nova.desenho] || LETRAS[nova.tema] || LETRAS.petala).flatMap((letra) => [500, 700].map((peso) => document.fonts.load(`${peso} 16px "${letra}"`))));
       });
       return b;
     };
@@ -319,10 +323,18 @@ export function iniciarAjustes({ estado, store }) {
     desenhos.replaceChildren(...(v.tema === 'azulejo' ? DESENHOS : []).map(([id, nome]) => escolher({ ...v, desenho: id }, [amostra({ ...v, desenho: id }), criar('span', { texto: nome })], id === v.desenho, { 'data-desenho-opcao': id })));
     for (const el of [desenhos, cores]) { el.hidden = !el.children.length; el.previousElementSibling.hidden = el.hidden; }
   }
+  const animacoes = criar('div', { id: 'aj-animacoes', class: 'chips-escolha', role: 'group', 'aria-label': 'Animações' },
+    ...[['tudo', 'Completas'], ['uso', 'Só as de uso'], ['nada', 'Desligadas']].map(([nivel, t]) => {
+      const b = criar('button', { type: 'button', 'data-nivel': nivel, texto: t });
+      b.addEventListener('click', () => { aplicarAnimacoes(nivel); marcarAnimacoes(); });
+      return b;
+    }));
+  const marcarAnimacoes = () => animacoes.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.nivel === animacoesAtuais())));
+  marcarAnimacoes();
   const rotulo = (texto) => criar('p', { class: 'aj-rotulo', texto });
   const cartaoTema = criar('div', { class: 'cartao', id: 'aj-aparencia' }, criar('h2', { texto: 'Aparência' }),
-    rotulo('Tema'), temas, rotulo('Desenho'), desenhos, rotulo('Cor'), cores, rotulo('Claro ou escuro'), tema,
-    criar('p', { class: 'suave', texto: 'Automático segue o celular ou o computador. As escolhas ficam guardadas neste aparelho.' }));
+    rotulo('Tema'), temas, rotulo('Desenho'), desenhos, rotulo('Cor'), cores, rotulo('Claro ou escuro'), tema, rotulo('Animações'), animacoes,
+    criar('p', { class: 'suave', texto: 'Automático segue o celular ou o computador. As animações completas também movem o desenho do alto da Agenda e dos flashcards. As escolhas ficam guardadas neste aparelho.' }));
   marcarVisual();
   const fcNovos = criar('input', { id: 'aj-flash-card-novos', type: 'number', min: '0', max: '999', inputmode: 'numeric' });
   const fcRevisoes = criar('input', { id: 'aj-flash-card-revisoes', type: 'number', min: '0', max: '9999', inputmode: 'numeric' });

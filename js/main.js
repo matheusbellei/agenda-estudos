@@ -18,6 +18,7 @@ import { iniciarBusca } from './telas/busca.js';
 import { isoDe } from './regras/datas.js';
 import { haTextoNaoSalvo } from './telas/folhas.js';
 import { prepararLogin } from './telas/login.js';
+import { animarFolhas } from './animacoes.js';
 
 // App instalável: o service worker só entra no site publicado (nos testes o banco é simulado).
 if ('serviceWorker' in navigator && !window.__TEST_STORE__) {
@@ -45,6 +46,7 @@ if ('serviceWorker' in navigator && !window.__TEST_STORE__) {
   iniciarBloco({ estado, abrirCard, escolherBloco });
   iniciarSemana({ estado, abrirCard });
   iniciarBusca({ estado, abrirCard, mostrarDia: mostrarSemana });
+  animarFolhas();
   let dentro = false;
   let ultimoDia = null;
   let voltando = null;

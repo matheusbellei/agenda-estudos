@@ -1,12 +1,14 @@
 // Aparência escolhida neste aparelho.
 // - Claro, Escuro ou Automático (segue o celular/computador): localStorage "agenda-tema".
 // - Tema (Café, o original, ou um dos da lista), com a cor e, nos Azulejos, o desenho: localStorage "agenda-visual".
+// - Animações: localStorage "agenda-animacoes".
 // O <head> do index.html aplica os dois antes de pintar; aqui eles são trocados e acompanhados.
 import { TEMAS, DESENHOS } from './temas-lista.js';
 import { azulejos } from './enfeites.js';
 
 const CHAVE = 'agenda-tema';
 const CHAVE_VISUAL = 'agenda-visual';
+const CHAVE_ANIMACOES = 'agenda-animacoes';
 const raiz = document.documentElement;
 const escuroNoAparelho = () => { try { return window.matchMedia('(prefers-color-scheme: dark)').matches; } catch { return false; } };
 
@@ -53,7 +55,10 @@ function pintar() {
 export function pintarBarra() {
   const estilo = getComputedStyle(raiz);
   const cor = (estilo.getPropertyValue('--barra-do-celular') || estilo.getPropertyValue('--barra')).trim();
-  if (cor) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', cor);
+  if (!cor) return;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', cor);
+  // A Agenda é a primeira tela: a cor dela fica guardada para o <head> já abrir o app com ela, e não com o marrom do Café.
+  if (document.querySelector('#tela-semana:not([hidden])')) try { localStorage.setItem(`agenda-barra-${raiz.dataset.tema || 'claro'}`, cor); } catch { /* sem armazenamento */ }
 }
 
 export function aplicarTema(tema) {
@@ -69,9 +74,25 @@ export function aplicarVisual(escolha) {
   document.dispatchEvent(new CustomEvent('visual-mudou'));
 }
 
+// Quanto o app se mexe: "tudo" (uso e cenas), "uso" (só o que ajuda a usar) ou "nada", como no controle financeiro.
+// Sem escolha guardada, quem pede menos movimento no aparelho começa em "nada". No <html>, data-anima falta quando é "nada".
+const menosMovimento = () => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return true; } };
+export function animacoesAtuais() {
+  let nivel = null;
+  try { nivel = localStorage.getItem(CHAVE_ANIMACOES); } catch { /* sem armazenamento */ }
+  return ['tudo', 'uso', 'nada'].includes(nivel) ? nivel : menosMovimento() ? 'nada' : 'tudo';
+}
+function animar() { const nivel = animacoesAtuais(); if (nivel === 'nada') delete raiz.dataset.anima; else raiz.dataset.anima = nivel; }
+export function aplicarAnimacoes(nivel) {
+  try { localStorage.setItem(CHAVE_ANIMACOES, nivel); } catch { /* sem armazenamento */ }
+  animar();
+}
+
 pintar();
+animar();
 // No Automático, o app muda junto quando o aparelho troca de tema.
 try {
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (temaAtual() === 'auto') pintar(); });
   window.matchMedia('(max-height: 619px)').addEventListener('change', pintarBarra); // janela baixa: o desenho do topo some
+  window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', animar);
 } catch { /* navegador sem matchMedia */ }

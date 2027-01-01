@@ -8,6 +8,7 @@ import { diasDaSemana, somaDias, isoDe, horaTexto, rotuloSemana, rotuloDia, DIAS
 import { pendentes, podeCompensar } from '../regras/pendencias.js';
 import { visualAtual } from '../tema.js';
 import { desenhoDoTopo } from '../enfeites.js';
+import { animado, criarCena, deslizar, encher, estourar, festejar, girarNumero } from '../animacoes.js';
 import { blocosNoPeriodo, faixasDaSemana, limitesDoDia, posicionar, arrumarVertical, trechoVisivel, trechoLivreNoMinuto, inicioMaisUmaHora, trechosLivres, temBlocoAte, resumoDoDia, blocosParaMarcar, FIM_MADRUGADA } from '../regras/calendario.js';
 
 // Altura de cada faixa da grade: os blocos são desenhados numa camada por cima, proporcionais à duração.
@@ -99,14 +100,21 @@ export function iniciarSemana({ estado }) {
   const heroiDia = criar('b');
   const heroiResumo = criar('span');
   const heroi = criar('div', { class: 'heroi', id: 'sem-heroi' }, heroiArte, criar('div', { class: 'heroi-placa' }, heroiDia, heroiResumo));
+  const cena = criarCena(heroi, () => (window.matchMedia('(max-width: 390px)').matches ? 'topo' : 'larga'));
+  heroiArte.after(cena.el);
+  let noTopo = {}; // o que está desenhado: sem mudança, o desenho fica como está e o movimento dele não recomeça
   function desenharHeroi(iso, hojeIso) {
     const v = visualAtual();
-    if (v.tema === 'cafe') { heroiArte.replaceChildren(); return; }
+    if (v.tema === 'cafe') { heroiArte.replaceChildren(); noTopo = {}; return; }
     const r = resumoDoDia(blocosNoPeriodo(estado.dados.blocks, iso, iso), { passado: iso < hojeIso });
     const [semana] = rotuloDia(iso).split('-');
     heroiDia.textContent = `${semana[0].toUpperCase()}${semana.slice(1).split(',')[0]}, ${Number(iso.slice(8))}`;
-    heroiResumo.textContent = r.texto;
-    heroiArte.innerHTML = desenhoDoTopo(v.tema, v.desenho, { feito: r.pct / 100, diaDaSemana: new Date(`${iso}T12:00`).getDay() });
+    if (noTopo.iso === iso) girarNumero(heroiResumo, r.texto); else heroiResumo.textContent = r.texto;
+    const novo = { qual: v.tema + v.desenho, iso, pct: r.pct };
+    if (['qual', 'iso', 'pct'].every((k) => noTopo[k] === novo[k])) return;
+    const antes = noTopo.qual === novo.qual && noTopo.iso === iso ? noTopo.pct : r.pct; // folhas e flores novas brotam
+    noTopo = novo;
+    heroiArte.innerHTML = desenhoDoTopo(v.tema, v.desenho, { feito: r.pct / 100, antes: antes / 100, diaDaSemana: new Date(`${iso}T12:00`).getDay() });
   }
 
   const grade = criar('div', { class: 'semana-grade', id: 'sem-grade' });
@@ -239,6 +247,41 @@ export function iniciarSemana({ estado }) {
     }));
   }
 
+  // Movimento: o selo que carimba quando o estado de um bloco muda, a barra do dia que enche e a troca de dia que entra pelo lado certo.
+  const estados = new Map(); // bloco -> estado no último desenho
+  const carimbos = new Map(); // bloco -> { quando o selo bate, se as pecinhas já foram }. Vale entre desenhos: marcar o dia grava um bloco por vez
+  const novos = new Map(); // bloco que acabou de ser criado -> quando ele nasce
+  const cheias = new Map(); // dia -> quanto da barra estava cheio no último desenho
+  let vista = ''; // dia ou semana no último desenho
+  function notarMudancas(dias) {
+    const agora = performance.now();
+    for (const [id, c] of carimbos) if (agora - c.quando > 700) carimbos.delete(id);
+    for (const [id, quando] of novos) if (agora - quando > 900) novos.delete(id);
+    const primeiro = !estados.size;
+    for (const b of estado.dados.blocks) {
+      const novo = b.status || 'planned';
+      if (!primeiro && !estados.has(b.id) && dias.includes(b.date)) novos.set(b.id, agora + 180);
+      if (estados.has(b.id) && estados.get(b.id) !== novo && novo !== 'planned' && dias.includes(b.date)) carimbos.set(b.id, { quando: Math.max(agora + 240, ...[...carimbos.values()].map((c) => c.quando + 90)) });
+      estados.set(b.id, novo);
+    }
+  }
+  // O CSS bate o selo na hora certa (--atraso); aqui saem as pecinhas e, com o dia todo cumprido, a festa no desenho do topo.
+  function carimbar(el, bloco, diaFechou) {
+    const c = carimbos.get(bloco.id);
+    const atraso = Math.round(c.quando - performance.now());
+    el.classList.add('carimbou');
+    el.style.setProperty('--atraso', `${atraso}ms`);
+    if (c.solto || bloco.status !== 'done') return;
+    c.solto = true;
+    setTimeout(() => {
+      const selo = grade.querySelector(`[data-bloco="${bloco.id}"] > .bloco-marca`)?.getBoundingClientRect();
+      if (!selo) return;
+      estourar(selo.left + selo.width / 2, selo.top + selo.height / 2);
+      cena.acontecer();
+      if (diaFechou) festejar(heroi);
+    }, atraso + 150);
+  }
+
   function desenhar() {
     const dias7 = diasDaSemana(referencia);
     if (!dias7.includes(diaSel)) diaSel = dias7[0];
@@ -268,6 +311,7 @@ export function iniciarSemana({ estado }) {
     (modoDia ? rodape : topo).append(pendencias, modelos, faixaEscolha);
     const a = estado.ajustes();
     const todos = blocosNoPeriodo(estado.dados.blocks, dias7[0], dias7[6]);
+    if (animado()) notarMudancas(dias);
     if (modoDia) desenharFaixaDeDias(dias7, hojeIso, todos); else faixaDeDias.replaceChildren();
     // Um bloco fora do período configurado alarga a grade da semana toda, para ele não ficar invisível.
     const limites = limitesDoDia(todos, a.day_start_min, a.day_end_min);
@@ -312,9 +356,12 @@ export function iniciarSemana({ estado }) {
         criar('i', { class: 'ti ti-checks', 'aria-hidden': 'true' }));
       marcar.addEventListener('click', (ev) => { ev.stopPropagation(); abrirMarcarDia(iso); });
       marcar.hidden = Boolean(alvo);
+      const barra = criar('i', { style: `width:${resumo.pct}%` });
+      if (cheias.has(iso) && cheias.get(iso) !== resumo.pct) encher(barra, cheias.get(iso), resumo.pct);
+      cheias.set(iso, resumo.pct);
       const nome = criar('div', { class: 'dia-nome', style: `grid-column:${c};grid-row:1` },
         criar('span', { texto: DIAS_CURTOS[dias7.indexOf(iso)] }), criar('b', { texto: String(Number(iso.slice(8))) }),
-        criar('span', { class: 'dia-barra', role: 'img', 'aria-label': resumo.texto }, criar('i', { style: `width:${resumo.pct}%` })),
+        criar('span', { class: 'dia-barra', role: 'img', 'aria-label': resumo.texto }, barra),
         criar('span', { class: 'dia-resumo', texto: resumo.texto }),
         marcar);
       const coluna = criar('div', { class: `dia${iso === hojeIso ? ' hoje' : ''}`, 'data-data': iso }, nome);
@@ -388,10 +435,12 @@ export function iniciarSemana({ estado }) {
             if (hora) abrirBloco({ novo: true, ...hora });
           },
         });
+        if (carimbos.has(b.id)) carimbar(el, b, resumo.pct === 100);
+        if (novos.has(b.id)) { el.classList.add('novo'); el.style.setProperty('--atraso', `${Math.round(novos.get(b.id) - performance.now())}ms`); }
         camada.append(el);
       });
       if (iso === hojeIso) {
-        const el = criar('div', { class: 'agora', 'aria-hidden': 'true' }, criar('span'));
+        const el = criar('div', { class: 'agora', 'aria-hidden': 'true' }, criar('span'), criar('i')); // o <i> é a parte que se mexe (css/animacoes.css)
         camada.append(el);
         linhaAgora = { el, inicio, pxPorMin };
         posicionarAgora();
@@ -402,6 +451,9 @@ export function iniciarSemana({ estado }) {
       celulas.push(coluna);
     });
     grade.replaceChildren(...celulas);
+    const nova = modoDia ? diaSel : dias7[0];
+    if (vista && vista !== nova) deslizar(grade, grade.querySelectorAll('.dia-blocos, .livre'), nova > vista ? 1 : -1);
+    vista = nova;
     // Bloco curto que desce para depois do fim do dia (ex.: 23:55 logo depois de um que acaba 23:55): a grade ganha
     // esse espaço embaixo. Sem isso ele ficava cortado e a grade ganhava uma barra de rolagem própria.
     grade.style.paddingBottom = sobraEmbaixo > 0 ? `${Math.ceil(sobraEmbaixo)}px` : '';

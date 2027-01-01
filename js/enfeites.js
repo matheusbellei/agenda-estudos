@@ -42,6 +42,16 @@ export function azulejos(desenho) {
   const peca = desenho === 'ladrilho' ? [0, 1, 2, 3].flatMap((i) => [0, 1, 2, 3].map((j) => `<g transform="translate(${i * 48} ${j * 48})">${ladrilho(i, j)}</g>`)).join('') : guardados[desenho];
   return `<svg class="azulejos" width="100%" height="100%" aria-hidden="true"><defs><pattern id="${id}" width="${lado}" height="${lado}" patternUnits="userSpaceOnUse">${peca}</pattern></defs><rect width="100%" height="100%" fill="url(#${id})"/></svg>`;
 }
+// As mesmas peças, uma a uma, para a onda que passa virando cada azulejo (js/animacoes.js). O verso leva as cores trocadas.
+export function azulejosSoltos(desenho, largura, altura) {
+  const id = `solto-${serie++}`;
+  const lado = desenho === 'ladrilho' ? 4 : 1; // quantas peças diferentes, em cada direção
+  const um = (n) => Array.from({ length: n }, (_, k) => k);
+  const moldes = um(lado).flatMap((i) => um(lado).map((j) => `<g id="${id}-${i}-${j}"><rect width="48" height="48" fill="var(--heroi)"/>${lado > 1 ? ladrilho(i, j) : guardados[desenho]}</g>`)).join('');
+  const colunas = Math.ceil(largura / 48); const passo = Math.min(90, 1600 / colunas); // a onda atravessa a parede em até 1,6 s
+  const pecas = um(colunas).flatMap((i) => um(Math.ceil(altura / 48)).map((j) => { const molde = `<use href="#${id}-${i % lado}-${j % lado}"`; return `<svg x="${i * 48}" y="${j * 48}" width="48" height="48"><g class="peca" style="--d:${Math.round(i * passo + j * 110)}ms">${molde}/>${molde} class="verso"/></g></svg>`; })).join('');
+  return `<svg width="100%" height="100%" aria-hidden="true"><defs>${moldes}</defs>${pecas}</svg>`;
+}
 function ladrilho(i, j) {
   let s = '';
   for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) {
@@ -61,13 +71,15 @@ function folha(x, y, graus, s, cheia) {
   const P = (u, v) => `${n1(x + s * (u * Math.cos(a) - v * Math.sin(a)))} ${n1(y + s * (u * Math.sin(a) + v * Math.cos(a)))}`;
   return `<path d="M${P(0, 0)}C${P(5, -10)} ${P(20, -11)} ${P(29, 0)}C${P(20, 11)} ${P(5, 10)} ${P(0, 0)}z" fill="${cheia ? 'var(--tinta)' : 'none'}" stroke="var(--tinta)" stroke-width="1.6"/><path d="M${P(0, 0)}L${P(22, 0)}" stroke="var(--${cheia ? 'papel' : 'tinta'})"/>`;
 }
-function ramo(n, cheias, [[x0, y0], [x1, y1], [x2, y2]], s) {
+// Folha ou flor num grupo só dela: `nova` é a que acabou de se encher (css/animacoes.css a faz brotar do próprio pé).
+const parte = (x, y, i, nova, desenho) => `<g class="parte${nova ? ' nova' : ''}" style="--i:${i};transform-origin:${n1(x)}px ${n1(y)}px">${desenho}</g>`;
+function ramo(n, cheias, [[x0, y0], [x1, y1], [x2, y2]], s, tinha = cheias) {
   let o = `<path d="M${x0} ${y0}Q${x1} ${y1} ${x2} ${y2}" fill="none" stroke="var(--tinta)" stroke-width="2.2" stroke-linecap="round"/>`;
   for (let i = 0; i < n; i++) {
     const t = 0.12 + (0.88 * i) / (n - 1);
     const x = (1 - t) ** 2 * x0 + 2 * t * (1 - t) * x1 + t * t * x2; const y = (1 - t) ** 2 * y0 + 2 * t * (1 - t) * y1 + t * t * y2;
     const g = (Math.atan2(2 * (1 - t) * (y1 - y0) + 2 * t * (y2 - y1), 2 * (1 - t) * (x1 - x0) + 2 * t * (x2 - x1)) * 180) / Math.PI;
-    o += folha(x, y, i === n - 1 ? g : g + (i % 2 ? 52 : -52), s * (1.05 - 0.3 * t), i < cheias);
+    o += parte(x, y, i, i >= tinha && i < cheias, folha(x, y, i === n - 1 ? g : g + (i % 2 ? 52 : -52), s * (1.05 - 0.3 * t), i < cheias));
   }
   return o;
 }
@@ -104,16 +116,25 @@ function enso() {
     const R = 132 + (i - 13) * 0.95; const r = R + q(-0.6, 0.6); const p = (g) => `${n1(179 + R * Math.cos((g * Math.PI) / 180))} ${n1(160 + R * Math.sin((g * Math.PI) / 180))}`;
     d += `M${p(ini)}A${n1(r)} ${n1(r * 0.98)} 0 1 1 ${p(fim)}`;
   }
-  return `<path d="${d}" fill="none" stroke="var(--tinta)" stroke-width="1.35" stroke-linecap="round" opacity=".82"/>`;
+  return `<path class="enso" d="${d}" fill="none" stroke="var(--tinta)" stroke-width="1.35" stroke-linecap="round" opacity=".82"/>`;
 }
 const DIAS_KANJI = ['日', '月', '火', '水', '木', '金', '土']; // domingo a sábado
 
-// Faixa do topo (Agenda e entrada). `feito` = parte do dia já cumprida, de 0 a 1.
-export function desenhoDoTopo(tema, desenho, { feito = 1, diaDaSemana = 0 } = {}) {
-  const cheias = Math.round(9 * feito);
+// Faixa do topo (Agenda e entrada). `feito` = parte do dia já cumprida, de 0 a 1; `antes` = quanto era no desenho anterior.
+// Cada camada que se mexe (sol, morros, ramo, galho) é um <svg> inteiro: assim o navegador a move sem repintar as outras.
+const canto = (classe, desenho) => `<svg class="arte-canto ${classe}" viewBox="0 0 390 148" aria-hidden="true">${desenho}</svg>`;
+export function desenhoDoTopo(tema, desenho, { feito = 1, antes = feito, diaDaSemana = 0 } = {}) {
+  const cheias = Math.round(9 * feito); const tinha = Math.round(9 * antes);
   if (tema === 'azulejo') return azulejos(desenho);
-  if (tema === 'formas') return `${morrosLargos}<svg class="arte-canto" viewBox="0 0 390 148" aria-hidden="true"><circle cx="304" cy="70" r="54" fill="var(--sol)"/><path class="so-celular" d="M150 148C176 104 214 118 246 108C292 92 318 122 348 98C364 85 378 82 390 84V148z" fill="var(--morro-b)"/><path class="so-celular" d="M196 148C232 122 268 140 306 130C340 121 362 128 390 118V148z" fill="var(--morro-a)"/>${ramo(9, cheias, RAMO, 0.92)}</svg>`;
-  if (tema === 'sumi') return `<svg class="arte-larga" viewBox="0 0 1200 148" preserveAspectRatio="none" aria-hidden="true">${montanhas(260, 1200)}</svg><svg class="arte-canto" viewBox="0 0 390 148" aria-hidden="true"><g class="so-celular">${montanhas(120, 390)}</g>${GALHO}${FLORES.map(([x, y], i) => flor(x, y, 8.5, i < cheias)).join('')}</svg><svg class="arte-selo" viewBox="0 0 26 26" aria-hidden="true">${selo(2, 2, DIAS_KANJI[diaDaSemana], 22)}</svg>`;
+  if (tema === 'formas') {
+    return `${morrosLargos}${canto('sol', '<circle cx="304" cy="70" r="54" fill="var(--sol)"/>')}${canto('so-celular morro', '<path d="M150 148C176 104 214 118 246 108C292 92 318 122 348 98C364 85 378 82 390 84V148z" fill="var(--morro-b)"/>')}`
+      + `${canto('so-celular morro', '<path d="M196 148C232 122 268 140 306 130C340 121 362 128 390 118V148z" fill="var(--morro-a)"/>')}${canto('ramo', ramo(9, cheias, RAMO, 0.92, tinha))}`;
+  }
+  if (tema === 'sumi') {
+    const petalas = [0, 1, 2, 3, 4].map((i) => `<i class="petala" style="--i:${i}"></i>`).join('');
+    return `<svg class="arte-larga" viewBox="0 0 1200 148" preserveAspectRatio="none" aria-hidden="true">${montanhas(260, 1200)}</svg>${canto('so-celular morro', montanhas(120, 390))}`
+      + `${canto('ramo', GALHO + FLORES.map(([x, y], i) => parte(x, y, i, i >= tinha && i < cheias, flor(x, y, 8.5, i < cheias))).join(''))}<svg class="arte-selo" viewBox="0 0 26 26" aria-hidden="true">${selo(2, 2, DIAS_KANJI[diaDaSemana], 22)}</svg>${petalas}`;
+  }
   return '';
 }
 
@@ -122,7 +143,7 @@ export function desenhoDoCartao(tema, desenho) {
   if (tema === 'azulejo') return azulejos(desenho);
   if (tema === 'formas') {
     const r = ramo(9, 9, RAMO, 0.92);
-    const sol = (cy, raio) => `<circle cx="179" cy="${cy}" r="${raio}" style="fill: color-mix(in srgb, var(--sol) 36%, var(--perg-fundo))"/>`;
+    const sol = (cy, raio) => `<circle class="sol" cx="179" cy="${cy}" r="${raio}" style="fill: color-mix(in srgb, var(--sol) 36%, var(--perg-fundo))"/>`;
     return `<svg class="arte-alta" viewBox="0 0 358 326" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${sol(156, 136)}<path d="M-200 326V280C-100 250 -60 290 0 276C46 244 92 268 150 262C214 254 270 286 358 246C420 230 480 262 560 240V326z" fill="var(--morro-b)"/><path d="M-200 326V296C-120 286 -60 312 0 304C70 282 150 306 220 296C280 288 320 300 358 286C430 272 500 296 560 280V326z" fill="var(--morro-a)"/><g transform="translate(312 304) rotate(-47) scale(.95) translate(-206 -150)">${r}</g><g transform="translate(44 310) scale(-.62 .62) rotate(-45) translate(-206 -150)">${r}</g></svg>`
       + `<svg class="arte-baixa" viewBox="0 0 358 200" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${sol(132, 124)}<path d="M-200 200V170C-100 150 -60 176 0 168C46 148 92 164 150 160C214 155 270 176 358 148C420 138 480 158 560 146V200z" fill="var(--morro-b)"/><path d="M-200 200V182C-120 176 -60 192 0 187C70 174 150 189 220 183C280 178 320 186 358 176C430 168 500 182 560 172V200z" fill="var(--morro-a)"/><g transform="translate(308 192) rotate(-50) scale(.66) translate(-206 -150)">${r}</g><g transform="translate(44 194) scale(-.5 .5) rotate(-48) translate(-206 -150)">${r}</g></svg>`;
   }

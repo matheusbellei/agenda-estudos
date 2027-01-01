@@ -1,0 +1,181 @@
+/* Movimento do app. Quanto se mexe está no <html> (js/tema.js): [data-anima] vale para o que ajuda a usar, e [data-anima="tudo"], para as
+   cenas, a linha do agora e a festa. Sem o atributo, o app fica parado. As velocidades são as mesmas do controle financeiro.
+   O que se repete o dia todo (tocar num botão, abrir o menu, trocar de dia) dura até 250 ms; a demora e a festa ficam para o que é raro.
+   As cenas vivas, os estouros e a carta que vira estão em js/animacoes.js. */
+:root { --sai: cubic-bezier(.23, 1, .32, 1); --gaveta: cubic-bezier(.32, .72, 0, 1); }
+
+/* ===== Toque ===== */
+[data-anima] :is(.btn, .btn-icone, .cal-dia-botao, .sessao-alt, .cartao-card, .dia-blocos .bloco, .baralho-item, .tag-bloco, .chips-escolha button, .estado-btn) { transition: scale .16s var(--sai), translate .16s var(--sai); }
+[data-anima] :is(.btn, .btn-icone, .cal-dia-botao, .sessao-alt, .cartao-card, .dia-blocos .bloco, .estado-btn):active:not(:disabled) { scale: .97; }
+/* Em pixel, o botão afunda como uma tecla. */
+[data-anima]:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) :is(.btn, .cal-dia-botao):active:not(:disabled) { scale: none; translate: 0 2px; box-shadow: none; }
+
+/* ===== Folhas, janelas e menu ===== */
+@keyframes acender { from { opacity: 0; } }
+@keyframes apagar { to { opacity: 0; } }
+@keyframes subir { from { translate: 0 100%; } }
+@keyframes descer { to { translate: 0 100%; } }
+@keyframes abrir { from { opacity: 0; scale: .95; } }
+@keyframes fechar { to { opacity: 0; scale: .97; } }
+[data-anima] :is(.menu-fundo, .pop-fundo) { animation: acender .25s var(--sai); }
+[data-anima] :is(.menu-folha, .folha-card) { animation: subir .36s var(--gaveta); }
+[data-anima] .pop { animation: abrir .2s var(--sai); }
+.saindo { pointer-events: none; }
+[data-anima] .saindo :is(.menu-fundo, .pop-fundo) { animation: apagar .2s var(--sai) forwards; }
+[data-anima] :is(.saindo .menu-folha, .folha-card.saindo) { animation: descer .22s var(--gaveta) forwards; }
+[data-anima] .saindo .pop { animation: fechar .15s var(--sai) forwards; }
+@media (min-width: 701px) {
+  [data-anima] #pendencias-janela .menu-folha { animation: abrir .2s var(--sai); transform-origin: 100% 0; }
+  [data-anima] #pendencias-janela.saindo .menu-folha { animation: fechar .15s var(--sai) forwards; }
+}
+@media (min-width: 900px) {
+  [data-anima] .folha-card { animation: abrir .22s var(--sai); }
+  [data-anima] .folha-card.saindo { animation: fechar .15s var(--sai) forwards; }
+}
+/* O menu desenrola do cabeçalho e volta por onde veio, mesmo se fechado no meio. O fundo do card escurece e clareia do mesmo jeito. */
+[data-anima] .card-fundo { transition: opacity .2s var(--sai), display .2s allow-discrete; }
+[data-anima] .card-fundo[hidden] { opacity: 0; pointer-events: none; }
+[data-anima] #menu { clip-path: inset(-30px); transition: clip-path .2s var(--sai), display .2s allow-discrete; }
+[data-anima] #menu[hidden] { clip-path: inset(-30px -30px 100%); pointer-events: none; }
+@starting-style {
+  [data-anima] #menu:not([hidden]) { clip-path: inset(-30px -30px 100%); }
+  [data-anima] .card-fundo:not([hidden]) { opacity: 0; }
+}
+
+/* Troca de tema: o novo se abre em círculo a partir do botão tocado (revelar(), em js/animacoes.js), sem segurar os toques. */
+::view-transition { pointer-events: none; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+
+/* ===== Chegada de cada tela (chegar(), em js/animacoes.js) ===== */
+@keyframes brotar { from { opacity: 0; translate: 0 14px; } }
+@keyframes encosta { from { translate: -100% 0; } }
+@keyframes de-esquerda { from { opacity: 0; translate: -30px 0; } }
+@keyframes cair { 0% { opacity: 0; translate: 0 -28px; } 55% { opacity: 1; translate: 0 5px; } 78% { translate: 0 -2px; } }
+[data-anima] .entrando .heroi-placa { animation: de-esquerda .36s var(--sai) backwards .1s; }
+[data-anima][data-visual="azulejo"] .entrando .heroi-placa { animation: encosta .4s var(--gaveta) backwards; }
+[data-anima]:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .entrando .heroi-placa { animation: cair .44s ease-out backwards .1s; }
+[data-anima] .chega { animation: brotar .28s var(--sai) backwards var(--espera); }
+
+/* ===== Cenas vivas: por cima do desenho parado do topo, no mesmo lugar e tamanho (css/temas.css) ===== */
+.cena { display: none; image-rendering: pixelated; }
+[data-anima="tudo"]:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .cena { display: block; position: absolute; top: 0; right: 0; width: 390px; height: 148px; }
+@media (min-width: 391px) { [data-anima="tudo"]:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .heroi > .cena { width: 1920px; } }
+@media (min-width: 391px) and (max-width: 700px) {
+  [data-anima="tudo"] .heroi > .cena { right: auto !important; }
+  [data-visual="castelo"] .heroi > .cena { left: calc(50vw - 890px); }
+  [data-visual="reino"] .heroi > .cena { left: calc(50vw - 1244px); }
+  [data-visual="biblioteca"] .heroi > .cena { left: calc(50vw - 1400px); }
+}
+@media (min-width: 701px) { [data-anima="tudo"]:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .heroi > .cena { top: auto; bottom: 0; } }
+/* No flashcard, a tira do cartão alto tem 326 px de altura; a do baixo, 200. No computador, uma vez e meia. */
+[data-anima="tudo"]:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .sessao-arte .cena { width: 100%; height: 326px; }
+@media (max-width: 899px) and (max-height: 800px), (max-height: 619px) { [data-anima="tudo"]:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .sessao-arte .cena { height: 200px; } }
+@media (min-width: 900px) and (min-height: 620px) { [data-anima="tudo"]:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .sessao-arte .cena { height: 489px; } }
+.festa { position: fixed; inset: 0; z-index: 7000; width: 100vw; height: 100vh; pointer-events: none; image-rendering: pixelated; }
+
+/* Azulejos: a onda passa, cada peça vira, mostra o verso com as cores trocadas e desvira. */
+@keyframes vira-peca { 0%, 24%, 70%, 94% { transform: none; } 12%, 82% { transform: scaleX(0); } }
+@keyframes verso { 12% { visibility: visible; } 82%, 100% { visibility: hidden; } }
+.onda { position: absolute; inset: 0; background: var(--barra); --frente-petala: var(--petala); --frente-miolo: var(--miolo); }
+:has(> .onda) > .azulejos { visibility: hidden; }
+.peca { transform-origin: 24px 24px; animation: vira-peca 2.6s var(--d) backwards; }
+.peca .verso { --petala: var(--frente-miolo); --miolo: var(--frente-petala); visibility: hidden; animation: verso 2.6s step-end var(--d); }
+
+/* Num <svg>, só transform e opacity andam sem refazer a página (translate, scale e rotate, não). */
+/* Formas: o sol respira e o ramo balança; no acontecimento, o sol se põe atrás dos morros e nasce de novo, e o vento dobra o ramo. */
+@keyframes respira { 50% { transform: scale(1.06); } }
+@keyframes balanca { from { transform: rotate(-1.3deg); } to { transform: rotate(1.5deg); } }
+@keyframes poe-e-nasce { 36%, 44% { transform: translateY(132px); animation-timing-function: cubic-bezier(.34, 1.4, .64, 1); } 84% { transform: none; } }
+@keyframes vento { 18% { transform: rotate(-6deg); } 36% { transform: rotate(1deg); } 54% { transform: rotate(-5deg); } 76% { transform: rotate(2.5deg); } }
+@keyframes nascer { from { transform: translateY(120px); } }
+@keyframes subir-morro { from { transform: translateY(70px); } }
+@keyframes crescer { from { opacity: 0; transform: rotate(-14deg) scale(.5); } }
+@keyframes desabrochar { from { scale: .2; opacity: 0; } 60% { scale: 1.25; opacity: 1; } }
+[data-anima="tudo"][data-visual="formas"] .heroi-arte { isolation: isolate; } /* no computador também: o sol fica atrás dos morros e o ramo, na frente */
+[data-anima="tudo"][data-visual="formas"] .heroi .arte-larga { z-index: 1; }
+[data-anima="tudo"][data-visual="formas"] .heroi .ramo { z-index: 2; }
+[data-anima="tudo"] .heroi .sol { transform-origin: 78% 47%; animation: respira 6s ease-in-out infinite; }
+[data-anima="tudo"] .heroi .ramo { transform-origin: 53% 101%; animation: balanca 4.5s ease-in-out infinite alternate; }
+[data-anima="tudo"] .heroi.acontece .sol { animation: poe-e-nasce 2.8s ease-in; }
+[data-anima="tudo"] .heroi.acontece .ramo { animation: vento 2.8s ease-in-out; }
+[data-anima="tudo"] .entrando .heroi .sol { animation: nascer 1s var(--sai); }
+[data-anima="tudo"] .entrando .heroi .morro { animation: subir-morro .6s var(--sai); }
+[data-anima="tudo"] .entrando .heroi .ramo { animation: crescer .9s var(--sai) backwards .15s; }
+[data-anima="tudo"] .heroi .parte.nova { animation: desabrochar .5s var(--sai) backwards .45s; }
+
+/* Sumi-ê: o galho se pinta da direita para a esquerda, as flores abrem em fila e o carimbo fecha a pintura. Depois, caem pétalas. */
+@keyframes pincelar { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0); } }
+@keyframes aguada { from { opacity: 0; transform: translateX(30px); } }
+@keyframes petala { 0% { opacity: 0; transform: translate(0, 0) rotate(0); } 8%, 80% { opacity: .9; } 50% { transform: translate(calc(var(--vai) * .6), 74px) rotate(200deg) scaleX(.5); } 100% { opacity: 0; transform: translate(var(--vai), 150px) rotate(420deg); } }
+.petala { display: none; --de: min(20px + var(--i) * 34px, 100vw - 230px); --vai: max(-150px, 224px + var(--de) - 100vw); } /* nenhuma passa por trás do texto da placa, que vai até uns 215 px */
+[data-anima="tudo"] .heroi .petala { display: block; position: absolute; right: var(--de); top: calc(30px + var(--i) * 7px); width: 9px; height: 7px; border-radius: 80% 20% 70% 30%; background: var(--sol); animation: petala calc(7s + var(--i) * 1.3s) linear calc(var(--i) * -2.9s) infinite; }
+[data-anima="tudo"][data-visual="sumi"] .heroi .ramo { transform-origin: 100% 18%; }
+[data-anima="tudo"][data-visual="sumi"] .entrando .heroi .ramo { animation: pincelar .8s cubic-bezier(.6, 0, .3, 1) backwards; }
+[data-anima="tudo"][data-visual="sumi"] .entrando .heroi :is(.morro, .arte-larga) { animation: aguada .9s var(--sai); }
+[data-anima="tudo"] .entrando .heroi .parte { animation: desabrochar .45s var(--sai) backwards calc(.5s + var(--i) * 60ms); }
+[data-anima="tudo"] .entrando .heroi .arte-selo { animation: carimbo .44s var(--sai) backwards 1.05s; }
+
+/* ===== Linha do agora =====
+   A parte que se mexe fica no <i>, sempre por transform: o navegador a move sem refazer a página, e a bateria quase não sente. */
+.agora i { display: none; }
+[data-anima="tudo"][data-visual] .agora i { display: block; position: absolute; left: 0; right: 0; }
+[data-anima="tudo"] .agora i::before { content: ''; position: absolute; inset: 0; }
+[data-anima="tudo"] .agora span { z-index: 2; }
+/* Reino: o fogo corre da boca do dragão até a hora. Biblioteca: a tinta corre até a pena. */
+@keyframes corre { to { transform: translateX(-32px); } }
+:is([data-anima="tudo"][data-visual="reino"], [data-anima="tudo"][data-visual="biblioteca"]) .agora::before { background: var(--agora-ponta) right top / var(--agora-l) 100% no-repeat; }
+:is([data-anima="tudo"][data-visual="reino"], [data-anima="tudo"][data-visual="biblioteca"]) .agora i { right: var(--agora-l); top: calc(1px - var(--agora-meio)); height: var(--agora-a); overflow: hidden; }
+:is([data-anima="tudo"][data-visual="reino"], [data-anima="tudo"][data-visual="biblioteca"]) .agora i::before { right: -32px; background: var(--agora-corpo) right 32px top / auto 100% repeat-x; animation: corre .8s steps(8) infinite; }
+[data-anima="tudo"][data-visual="biblioteca"] .agora i::before { animation-duration: 1.8s; }
+@keyframes escreve { 50% { transform: translate(-2px, 1px); } }
+[data-anima="tudo"][data-visual="biblioteca"] .agora::before { animation: escreve .5s steps(1) infinite; }
+/* Castelo: um brilho percorre a lâmina. */
+@keyframes lampejo { 0% { transform: translateX(0); opacity: 1; } 30% { transform: translateX(calc(18px - 100%)); opacity: 1; } 31%, 100% { transform: translateX(calc(18px - 100%)); opacity: 0; } }
+[data-anima="tudo"][data-visual="castelo"] .agora i { left: 44px; right: 24px; top: -8px; height: 18px; }
+[data-anima="tudo"][data-visual="castelo"] .agora i::before { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' shape-rendering='crispEdges'%3E%3Cpath fill='%23fff' d='M4 0h1v9h-1zM0 4h9v1h-9zM3 3h3v3h-3z'/%3E%3C/svg%3E") 100% 50% / 18px 18px no-repeat; filter: drop-shadow(0 0 1px var(--caramelo)); animation: lampejo 4s linear infinite; }
+/* Azulejos: uma luz passa de peça em peça. Formas: o ramo ondula. Sumi-ê: de tempos em tempos o traço some e é pintado de novo, e a flor gira. */
+@keyframes luz-peca { from { transform: translateX(-60px); } to { transform: translateX(100%); } }
+@keyframes ondula { from { transform: rotate(-.3deg); } to { transform: rotate(.3deg); } }
+@keyframes repintar { 0% { transform: scaleX(0); } 8%, 96% { transform: none; opacity: 1; } 100% { transform: none; opacity: 0; } }
+@keyframes girar { to { transform: rotate(360deg); } }
+[data-anima="tudo"][data-visual="azulejo"] .agora i { z-index: 1; left: 40px; top: -4px; height: 10px; overflow: hidden; mask: var(--agora-b) 0 0 / 20px 10px repeat-x; }
+[data-anima="tudo"][data-visual="azulejo"] .agora i::before { background: linear-gradient(90deg, transparent, var(--miolo) 20px 40px, transparent 60px); animation: luz-peca 3.2s linear infinite; }
+[data-anima="tudo"][data-visual="formas"] .agora::before { transform-origin: 0 50%; animation: ondula 2.6s ease-in-out infinite alternate; }
+[data-anima="tudo"][data-visual="sumi"] .agora::before { transform-origin: 0 50%; animation: repintar 12s cubic-bezier(.4, 0, .2, 1) infinite; }
+[data-anima="tudo"][data-visual="sumi"] .agora::after { animation: girar 9s linear infinite; }
+
+/* Sem ninguém mexer por 1 minuto, a cena e a linha do agora param onde estão (js/animacoes.js). */
+[data-descanso] .heroi *, [data-descanso] .agora *, [data-descanso] .agora::before, [data-descanso] .agora::after, [data-descanso] .agora i::before { animation-play-state: paused !important; }
+
+/* ===== Cumprir um bloco: a folha desce, o selo bate e o bloco sente a batida ===== */
+@keyframes carimbo { 0% { opacity: 0; scale: 2.4; rotate: -24deg; } 42% { opacity: 1; scale: .82; rotate: 5deg; } 68% { scale: 1.14; rotate: -3deg; } 100% { opacity: 1; scale: 1; rotate: 0deg; } }
+@keyframes baque { 0%, 42% { translate: 0 0; filter: none; } 52% { translate: 0 3px; filter: brightness(1.18); } 74% { translate: 0 -1px; } 100% { translate: 0 0; filter: none; } }
+[data-anima] .carimbou > .bloco-marca { animation: carimbo .44s var(--sai) backwards var(--atraso, 0ms); }
+[data-anima] .dia-blocos .carimbou.bloco-cumprido { animation: baque .5s linear var(--atraso, 0ms); }
+/* O bloco que acabou de ser criado nasce aceso. */
+@keyframes acende-bloco { 0% { opacity: 0; scale: .94; } 22% { opacity: 1; scale: 1.01; filter: brightness(1.16); } 100% { opacity: 1; scale: 1; filter: none; } }
+[data-anima] .dia-blocos .bloco.novo { animation: acende-bloco .9s var(--sai) backwards var(--atraso, 0ms); }
+/* O número do dia ("2 de 8 cumpridos"): girarNumero(), em js/animacoes.js. */
+.gira { display: inline-block; position: relative; clip-path: inset(0 -1px); }
+.gira > :first-child { display: inline-block; }
+.gira > :last-child { position: absolute; left: 0; top: 0; }
+
+/* ===== Flashcards ===== */
+/* Ao abrir: o pergaminho, o estandarte e a página desenrolam; os azulejos se assentam; o sol nasce; o círculo é pintado de uma vez só. */
+@property --pintado { syntax: '<angle>'; inherits: false; initial-value: 360deg; }
+@keyframes desenrola-cartao { from { clip-path: inset(0 0 100%); } to { clip-path: inset(0); } }
+@keyframes pintar-circulo { from { --pintado: 0deg; } }
+[data-anima] .sessao-cartao { position: relative; }
+[data-anima] .entrando .sessao-quadro { animation: desenrola-cartao .48s var(--sai); }
+[data-anima]:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .entrando .sessao-quadro { animation-timing-function: steps(16); }
+[data-anima]:is([data-visual="formas"], [data-visual="sumi"]) .entrando .sessao-quadro { animation: none; }
+[data-anima="tudo"] .entrando .sessao-arte .sol { animation: nascer .9s var(--sai); }
+[data-anima="tudo"] :is(.entrando .sessao-arte, .sessao-arte.acontece) .enso { mask: conic-gradient(from 28deg, #000 var(--pintado), transparent 0) stroke-box; animation: pintar-circulo .9s cubic-bezier(.5, 0, .2, 1); }
+[data-anima="tudo"]:is([data-visual="formas"], [data-visual="sumi"]) .entrando #sessao-pergunta { animation: acender .5s ease backwards .3s; }
+[data-anima="tudo"] .sessao-arte.acontece .sol { transform-origin: 50% 50%; transform-box: fill-box; animation: respira 1s ease-in-out 2; }
+@keyframes certo { 40% { scale: 1.04; } }
+@keyframes desenrola { from { opacity: 0; clip-path: inset(0 0 100%); translate: 0 -8px; } to { clip-path: inset(0); } }
+[data-anima] .sessao-alt { animation: brotar .24s var(--sai) backwards calc(140ms + var(--n, 0) * 35ms); }
+[data-anima] .sessao-alt.certa { animation: certo .36s var(--sai); }
+[data-anima] :is(.sessao-resposta, .sessao-resultado, .sessao-dica):not([hidden]) { animation: desenrola .26s var(--sai); }
+[data-anima] .sessao-fim:not([hidden]) { animation: abrir .36s var(--sai); }

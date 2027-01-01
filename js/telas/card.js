@@ -126,9 +126,9 @@ export function iniciarCard({ estado: real, store }) {
 
   function ocultar() {
     fecharEscolhaAberta();
-    notasCard?.destruir();
+    for (const reg of [notasCard, notasItem?.reg]) if (reg) { reg.vivo = false; reg.editor?.destruir(); }
     notasCard = null;
-    if (notasItem) { notasItem.reg.destruir(); notasItem = null; }
+    notasItem = null;
     folha.hidden = true;
     folha.replaceChildren();
     document.body.classList.remove('sem-rolagem');

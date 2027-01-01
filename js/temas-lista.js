@@ -53,5 +53,9 @@ export const TEMAS = [
   ] },
 ];
 
+// As letras de cada tema (css/temas.css), para buscá-las antes de trocar. Nos Azulejos, por desenho.
+export const LETRAS = { cafe: ['Inter', 'Fraunces'], castelo: ['Grenze', 'Grenze Gotisch', 'Jersey 10'], reino: ['Alegreya Sans', 'Jersey 10'], biblioteca: ['Bitter', 'Jersey 10'],
+  formas: ['Outfit'], sumi: ['Zen Kaku Gothic New', 'Shippori Mincho'], petala: ['Nunito', 'Young Serif'], estrela: ['Nunito', 'El Messiri'], escama: ['Nunito', 'Gabriela'], ladrilho: ['Jost'] };
+
 // Os quatro desenhos do tema Azulejos.
 export const DESENHOS = [['petala', 'Pétala'], ['estrela', 'Estrela'], ['escama', 'Escama'], ['ladrilho', 'Ladrilho']];
